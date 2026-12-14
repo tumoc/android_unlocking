@@ -1,0 +1,4067 @@
+{
+  "generator": "REA (rea-agents@6.7.0) + Ghidra 12.1.4 Static Module Separation (v2 Clean Edition)",
+  "source_binary": {
+    "path": "F:\\MOBILedit Forensic\\MOBILeditForensic.exe",
+    "version": "9.8.0.34378",
+    "sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3"
+  },
+  "source_decompilation": {
+    "path": "F:\\mobile_edit\\MOBILeditForensic.exe.c",
+    "total_lines": 4090292,
+    "total_functions_indexed": 100096
+  },
+  "carved_files": [
+    {
+      "Path": "F:\\mobile_edit\\common_ghidra_types.h",
+      "Functions": 0,
+      "Lines": 70,
+      "Bytes": 2434,
+      "Sha256": "47bdcbe9f8a0fd534da440fe7658cd292b72f1ab0ee6ad367cfc67a94839cc65"
+    },
+    {
+      "Path": "F:\\mobile_edit\\apple_ios_unlocking\\include\\ios_unlocking_structs.h",
+      "Functions": 0,
+      "Lines": 178,
+      "Bytes": 11187,
+      "Sha256": "a1b7bae9720ab52089cabe159157651330a64b785bd654300dab599b1208061f"
+    },
+    {
+      "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_apfs_keybag.c",
+      "Functions": 89,
+      "Lines": 4482,
+      "Bytes": 145131,
+      "Sha256": "cf9f6caca329679ad89ec8c8b29f26c825ea6b977b6f3123c7a022d06be070a0"
+    },
+    {
+      "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_stream.c",
+      "Functions": 67,
+      "Lines": 8261,
+      "Bytes": 296523,
+      "Sha256": "ba3667b9d1f37054fe4e24856349f66a99f703a8889c9d0e4cf9c06b3c26bc77"
+    },
+    {
+      "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
+      "Functions": 17,
+      "Lines": 1687,
+      "Bytes": 66360,
+      "Sha256": "ed879387d92ef4cc0ce91a767d78942328aeb780a032fc79fa5c422c20ed4ea5"
+    },
+    {
+      "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
+      "Functions": 80,
+      "Lines": 4290,
+      "Bytes": 136439,
+      "Sha256": "0eb5f0ff02e118fb123452050e491fc22379253eb7e7fc3a1223a79a4e0670d5"
+    },
+    {
+      "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+      "Functions": 82,
+      "Lines": 5604,
+      "Bytes": 170901,
+      "Sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+    },
+    {
+      "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keychain_decrypt.c",
+      "Functions": 25,
+      "Lines": 2330,
+      "Bytes": 78712,
+      "Sha256": "b35c00da73c6c7fb7303550ea36f0bcdae5c3c9f94a5bec3f2c3be0b96cf10c7"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\include\\android_unlocking_structs.h",
+      "Functions": 0,
+      "Lines": 264,
+      "Bytes": 17052,
+      "Sha256": "54cd6a2d9162124cc549ba75d87a1a54f3a93247517deaf0c043c246c47cd1f2"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\01_crypto_engine_and_platform.c",
+      "Functions": 28,
+      "Lines": 1584,
+      "Bytes": 54601,
+      "Sha256": "8ed82b85dea69280b79405920e2130aee4f1e690176a6c3e4b7f183226aabebe"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
+      "Functions": 244,
+      "Lines": 14055,
+      "Bytes": 427366,
+      "Sha256": "0e5341a709b2936fa39373ff1837035b3787aab77268b4a8aa4843a0d8b964f2"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\03_tee_huawei_kirin_trustedcore.c",
+      "Functions": 16,
+      "Lines": 1366,
+      "Bytes": 50885,
+      "Sha256": "ed2d9339a7d6f86ec9c84104738162beb8e6fdd1518ff804293717d09240d39d"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\04_tee_samsung_teegris_kinibi_mdfpp.c",
+      "Functions": 50,
+      "Lines": 4472,
+      "Bytes": 147991,
+      "Sha256": "15538686cf1573d62d6743779c7b660b7428b1e6c6a261efaafdec7e6db5b617"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\05_tee_mtk_unisoc_soter_t6_trustos.c",
+      "Functions": 46,
+      "Lines": 5985,
+      "Bytes": 204137,
+      "Sha256": "e26cf347eb15fa64c16f02b11134085cc27536b4e84726fa17ca217872bd9a49"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\06_tee_optee_trusty_rpmb_avb.c",
+      "Functions": 257,
+      "Lines": 15124,
+      "Bytes": 468644,
+      "Sha256": "abe3fa6d8f050c287524bb34289d8785815f01e389b96eb8a8033277a9dd6153"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+      "Functions": 48,
+      "Lines": 3277,
+      "Bytes": 103072,
+      "Sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+      "Functions": 158,
+      "Lines": 14113,
+      "Bytes": 450016,
+      "Sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+      "Functions": 49,
+      "Lines": 2069,
+      "Bytes": 66357,
+      "Sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
+      "Functions": 23,
+      "Lines": 3084,
+      "Bytes": 115274,
+      "Sha256": "009c59c1ce26792c65a2f3acb3e9277303f79bb9a4a8475fb6ff2fc4645c5ab3"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
+      "Functions": 55,
+      "Lines": 2885,
+      "Bytes": 88338,
+      "Sha256": "9b62df833e1bfffae694c537cc429a705e26b973df37fdd27b0f12291f9dbc33"
+    }
+  ],
+  "decompiled_function_evidence_map": [
+    {
+      "obligation_id": "ios.keybag.extract_params",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x140d23310",
+      "ghidra_name": "FUN_140d23310",
+      "reconstructed_symbol": "CKeyBag_extractCrackerParams",
+      "rea_procedure_evidence_id": "ev_be1431ee1497ba719820a54694c76a539581c585094994197cc78b64fed42879",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+      "carved_owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+    },
+    {
+      "obligation_id": "ios.keybag.derive_kek",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x140d24eb0",
+      "ghidra_name": "FUN_140d24eb0",
+      "reconstructed_symbol": "CKeyBag_derivePasscodeKEK",
+      "rea_procedure_evidence_id": "ev_7f0df75662a9f60a2af55a46de8543e2c346d77d2e6917d670940902681fa317",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+      "carved_owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+    },
+    {
+      "obligation_id": "ios.keybag.ota_autounlock",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x140d25b00",
+      "ghidra_name": "FUN_140d25b00",
+      "reconstructed_symbol": "COtaKeybag_vfn2_autoUnlock",
+      "rea_procedure_evidence_id": "ev_caf466c528e3890419d856c3f329d3f9d00e12437f2b2873d53ccab77c8c19a5",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+      "carved_owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+    },
+    {
+      "obligation_id": "ios.keybag.class_dispatch",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x140d26460",
+      "ghidra_name": "FUN_140d26460",
+      "reconstructed_symbol": "CKeyBag_vfn3_unwrapForClass",
+      "rea_procedure_evidence_id": "ev_4eb169fb6bdcbaaa1f354ea5eef54a0be58f6721dbac238305633d27e6f0c77d",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+      "carved_owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+    },
+    {
+      "obligation_id": "ios.unwrap.aes_rfc3394",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x141256820",
+      "ghidra_name": "FUN_141256820",
+      "reconstructed_symbol": "CUnwrapAES_unwrap",
+      "rea_procedure_evidence_id": "ev_1af4e08e64cf5c006cd1da20439310cc14bbe3e28fc6a05469a0374c0ed8583d",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
+      "carved_owner_sha256": "0eb5f0ff02e118fb123452050e491fc22379253eb7e7fc3a1223a79a4e0670d5"
+    },
+    {
+      "obligation_id": "ios.unwrap.curve25519_class_b",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x14125a270",
+      "ghidra_name": "FUN_14125a270",
+      "reconstructed_symbol": "CUnwrapCurve25519_unwrap",
+      "rea_procedure_evidence_id": "ev_41e92032867faf6044fbc5210a9b7d1ec40ec2adb7f7e1c77d02526f7cafd974",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
+      "carved_owner_sha256": "0eb5f0ff02e118fb123452050e491fc22379253eb7e7fc3a1223a79a4e0670d5"
+    },
+    {
+      "obligation_id": "ios.backup.file_stream",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x140d31cb0",
+      "ghidra_name": "FUN_140d31cb0",
+      "reconstructed_symbol": "iTunesBackupParser_openDecryptedStream",
+      "rea_procedure_evidence_id": "ev_e5960a3dc7a435cfecba25726da8441944a0360cb6b1bd243a03b4683f836f20",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_stream.c",
+      "carved_owner_sha256": "ba3667b9d1f37054fe4e24856349f66a99f703a8889c9d0e4cf9c06b3c26bc77"
+    },
+    {
+      "obligation_id": "ios.keychain.decrypt_xml",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x140d9c5f0",
+      "ghidra_name": "FUN_140d9c5f0",
+      "reconstructed_symbol": "IosKeychainParser_decryptKeychainToXml",
+      "rea_procedure_evidence_id": "ev_c4226719372a3c3ed3f1ed948dddc48790a8b9a4625e928ca734bbfc36c5e7d9",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keychain_decrypt.c",
+      "carved_owner_sha256": "b35c00da73c6c7fb7303550ea36f0bcdae5c3c9f94a5bec3f2c3be0b96cf10c7"
+    },
+    {
+      "obligation_id": "ios.apfs.two_tier_keybag",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x14051cdf0",
+      "ghidra_name": "FUN_14051cdf0",
+      "reconstructed_symbol": "APFSKeybag_unlockContainerAndVolume",
+      "rea_procedure_evidence_id": "ev_77c925de37df287f54883ceea608225ee7bbb7da24ae3568dd78b5be8000645d",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_apfs_keybag.c",
+      "carved_owner_sha256": "cf9f6caca329679ad89ec8c8b29f26c825ea6b977b6f3123c7a022d06be070a0"
+    },
+    {
+      "obligation_id": "ios.verifier.cpu_modes",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x1403d5fa0",
+      "ghidra_name": "FUN_1403d5fa0",
+      "reconstructed_symbol": "CAppleBackupCracker_verifyCandidateCpu",
+      "rea_procedure_evidence_id": "ev_1b5c7a442e7ddeb8cf2bcecc9d944eb37f686ad3f4a33fe4c7acf4c6497c6cbc",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
+      "carved_owner_sha256": "ed879387d92ef4cc0ce91a767d78942328aeb780a032fc79fa5c422c20ed4ea5"
+    },
+    {
+      "obligation_id": "ios.verifier.gpu_buffers",
+      "module_family": "apple_ios_unlocking",
+      "virtual_address": "0x1403d4860",
+      "ghidra_name": "FUN_1403d4860",
+      "reconstructed_symbol": "CAppleBackupCracker_setupGpuBuffers",
+      "rea_procedure_evidence_id": "ev_ec73ebe372b96443a68fe87dfb3b52b3294573556d183867e743db3ac2c807e6",
+      "carved_owner_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
+      "carved_owner_sha256": "ed879387d92ef4cc0ce91a767d78942328aeb780a032fc79fa5c422c20ed4ea5"
+    },
+    {
+      "obligation_id": "android.orchestrator.detect_tee",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403ecf60",
+      "ghidra_name": "FUN_1403ecf60",
+      "reconstructed_symbol": "AndroidDecrypt_initAndDetectTee",
+      "rea_procedure_evidence_id": "ev_ac97f7576765be9f3ce23e54cf140114a2227bf884088a71531f0ecd309e4157",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
+      "carved_owner_sha256": "0e5341a709b2936fa39373ff1837035b3787aab77268b4a8aa4843a0d8b964f2"
+    },
+    {
+      "obligation_id": "android.orchestrator.fbe_stages",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403efcc0",
+      "ghidra_name": "FUN_1403efcc0",
+      "reconstructed_symbol": "AndroidDecrypt_unlockFbeHierarchy",
+      "rea_procedure_evidence_id": "ev_f96395fc72b5b047fd2e137bb3f984e7552218124afba8c229b6708a006577e6",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
+      "carved_owner_sha256": "0e5341a709b2936fa39373ff1837035b3787aab77268b4a8aa4843a0d8b964f2"
+    },
+    {
+      "obligation_id": "android.fde.parse_footer",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140456590",
+      "ghidra_name": "FUN_140456590",
+      "reconstructed_symbol": "CFullDisk_parseCryptoFooter",
+      "rea_procedure_evidence_id": "ev_446b885a16c2f5bc8e430a78632c34d50948e8ca2edc71663a6baf16a3986c93",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+      "carved_owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+    },
+    {
+      "obligation_id": "android.fde.scrypt_keymaster",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1404552d0",
+      "ghidra_name": "FUN_1404552d0",
+      "reconstructed_symbol": "CFullDisk_deriveScryptKeymasterKey",
+      "rea_procedure_evidence_id": "ev_fb5040ec3a0435d33774db09aedab8ec1899bb3803fb091498e31d2c700d126f",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+      "carved_owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+    },
+    {
+      "obligation_id": "android.fde.block_essiv_std",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140469650",
+      "ghidra_name": "FUN_140469650",
+      "reconstructed_symbol": "CFdeBlockDecryptor_decryptSector",
+      "rea_procedure_evidence_id": "ev_12e6c4b4cb3ec6104c48f2466e7031b50fc82a3ec82defde86b208952d00c2af",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+      "carved_owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+    },
+    {
+      "obligation_id": "android.fde.block_essiv_mtk",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140469880",
+      "ghidra_name": "FUN_140469880",
+      "reconstructed_symbol": "CFdeMtkBlockDecryptor_decryptSector",
+      "rea_procedure_evidence_id": "ev_c4d195917d8e27d9d0bc4e5c665fe542f62ea37512b2acc6a57490f4a57cb640",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+      "carved_owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+    },
+    {
+      "obligation_id": "android.fbe.vold_user_key",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140452ba0",
+      "ghidra_name": "FUN_140452ba0",
+      "reconstructed_symbol": "CFileBased_decryptVoldUserKey",
+      "rea_procedure_evidence_id": "ev_80ff821205058680511289aecf87a1d86aa6681d58c0af5bc1c55ee92479a7cb",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+      "carved_owner_sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
+    },
+    {
+      "obligation_id": "android.fbe.spblob_loader",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140451040",
+      "ghidra_name": "FUN_140451040",
+      "reconstructed_symbol": "CFileBased_loadSyntheticPasswordFiles",
+      "rea_procedure_evidence_id": "ev_e8f52adc7c998acf534a5b7b53c2e170380298e98cd2d69145b40d1c05d1e012",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+      "carved_owner_sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
+    },
+    {
+      "obligation_id": "android.fbe.spblob_unwrap",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1404548f0",
+      "ghidra_name": "FUN_1404548f0",
+      "reconstructed_symbol": "CFileBased_unwrapSpblobToFbeKey",
+      "rea_procedure_evidence_id": "ev_e21a66e5635640dc7b615a8942f774e4cdcbe4047203d1f73e18db99fedfa0ca",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+      "carved_owner_sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
+    },
+    {
+      "obligation_id": "android.fscrypt.factory_8variants",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140492de0",
+      "ghidra_name": "FUN_140492de0",
+      "reconstructed_symbol": "CryptContext_createFromXattrType",
+      "rea_procedure_evidence_id": "ev_bfe6cdc39e79541f07302c1389282ee4286d4ee7ea2948962166bf519a05a767",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+      "carved_owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+    },
+    {
+      "obligation_id": "android.fscrypt.v2_hkdf_sha512",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1404948c0",
+      "ghidra_name": "FUN_1404948c0",
+      "reconstructed_symbol": "CCryptContextV2_deriveHkdfSha512",
+      "rea_procedure_evidence_id": "ev_6ce68baa8c72c960a959c5a4fa62be574d00f7105eba3b2868e85d8ce9d7790d",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+      "carved_owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+    },
+    {
+      "obligation_id": "android.fscrypt.v1_samsung",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140494340",
+      "ghidra_name": "FUN_140494340",
+      "reconstructed_symbol": "CCryptContextV1Samsung_deriveInodeKey",
+      "rea_procedure_evidence_id": "ev_05b437af4feda993c7c6ba910134cea1efe2e8004679d606b816fa83b3fb935c",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+      "carved_owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+    },
+    {
+      "obligation_id": "android.fscrypt.huawei_fbe2_ufs",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1404939d0",
+      "ghidra_name": "FUN_1404939d0",
+      "reconstructed_symbol": "CCryptContextHuawei_unwrapAndSelectUfsSlot",
+      "rea_procedure_evidence_id": "ev_56270a89315b005ebcb134da92cb32e5e01905ab3772f16d2adc651c77129145",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+      "carved_owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+    },
+    {
+      "obligation_id": "android.fscrypt.filename_cts",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140493770",
+      "ghidra_name": "FUN_140493770",
+      "reconstructed_symbol": "CCryptContext_decryptFilenameCts",
+      "rea_procedure_evidence_id": "ev_04ee3c0c6d0399d45c851d45e1c322a5dc4660854decb45783dcc42cc91fc072",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+      "carved_owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+    },
+    {
+      "obligation_id": "android.tee.samsung_mdfpp",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x14048c670",
+      "ghidra_name": "FUN_14048c670",
+      "reconstructed_symbol": "MdfppKeymaster_decryptKeyBlob",
+      "rea_procedure_evidence_id": "ev_ecd7788dbe172cdc71d79d954083f98879cc3cc52674a52837883d226a3778ed",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\04_tee_samsung_teegris_kinibi_mdfpp.c",
+      "carved_owner_sha256": "15538686cf1573d62d6743779c7b660b7428b1e6c6a261efaafdec7e6db5b617"
+    },
+    {
+      "obligation_id": "android.tee.huawei_hikm",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140465b60",
+      "ghidra_name": "FUN_140465b60",
+      "reconstructed_symbol": "TrustedCore_parseHikmBlob",
+      "rea_procedure_evidence_id": "ev_b25d931f7a568d6fa0f663a3c33bf4d06c9801baad81362c91d83520bd7baf8b",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\03_tee_huawei_kirin_trustedcore.c",
+      "carved_owner_sha256": "ed2d9339a7d6f86ec9c84104738162beb8e6fdd1518ff804293717d09240d39d"
+    },
+    {
+      "obligation_id": "android.tee.optee_rpmb",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x14048ab20",
+      "ghidra_name": "FUN_14048ab20",
+      "reconstructed_symbol": "OpTeeRpmb_decryptFileFrames",
+      "rea_procedure_evidence_id": "ev_cc9b792687650f1a6287322fe082ff3716ffff24f43ffa7403f5c45a7901e0df",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\06_tee_optee_trusty_rpmb_avb.c",
+      "carved_owner_sha256": "abe3fa6d8f050c287524bb34289d8785815f01e389b96eb8a8033277a9dd6153"
+    },
+    {
+      "obligation_id": "android.verifier.physical_gpu",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403d9e00",
+      "ghidra_name": "FUN_1403d9e00",
+      "reconstructed_symbol": "CPhysicalCracker_setupGpuBuffersAndArgs",
+      "rea_procedure_evidence_id": "ev_f811974f91f6b8398c5060cd9633082e0d7e2ffd02df936f3d93e191c12ebb45",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
+      "carved_owner_sha256": "009c59c1ce26792c65a2f3acb3e9277303f79bb9a4a8475fb6ff2fc4645c5ab3"
+    },
+    {
+      "obligation_id": "android.verifier.physical_cpu",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403dcf60",
+      "ghidra_name": "FUN_1403dcf60",
+      "reconstructed_symbol": "CPhysicalCracker_verifyCandidateCpu",
+      "rea_procedure_evidence_id": "ev_5dc319ff47681c6a0570dd719c4ce4f768d06c517d035388934b280dbea06a4d",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
+      "carved_owner_sha256": "009c59c1ce26792c65a2f3acb3e9277303f79bb9a4a8475fb6ff2fc4645c5ab3"
+    },
+    {
+      "obligation_id": "android.verifier.adb_backup",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403d2520",
+      "ghidra_name": "FUN_1403d2520",
+      "reconstructed_symbol": "CAndroidBackupCracker_setupGpuBuffers",
+      "rea_procedure_evidence_id": "ev_38ee69143f7c6e8524b8869cf83cbf80aafc9d1dd990f68c297088412ea07a44",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
+      "carved_owner_sha256": "9b62df833e1bfffae694c537cc429a705e26b973df37fdd27b0f12291f9dbc33"
+    },
+    {
+      "obligation_id": "android.verifier.miui_applock",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403d7490",
+      "ghidra_name": "FUN_1403d7490",
+      "reconstructed_symbol": "CMiuiPasswordCracker_loadAccessControlKeys",
+      "rea_procedure_evidence_id": "ev_bbb2b5fefe4f1bc5efa807b5230a4e615be055b86657a120ae71b6f40455615f",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
+      "carved_owner_sha256": "9b62df833e1bfffae694c537cc429a705e26b973df37fdd27b0f12291f9dbc33"
+    }
+  ],
+  "rea_obligation_ledger": {
+    "evidence_id": "ev_bb57b9e940a6824966404501be535729064a42558200af34116a1458c76c5ba5",
+    "subject": null,
+    "provider": {
+      "id": "rea-javascript-application-workflows",
+      "name": "REA JavaScript application workflows",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.reconstruction-obligation-ledger",
+    "operation": "build_reconstruction_obligation_ledger",
+    "parameters": {
+      "ledger_id": "rol_c88d60624dfed1207cb5bb556692dede11fa7d869ab8a8c0ee62c0b235e60bf9",
+      "closure_digest": "96ef7c3e93f5f5c0629e2c4e15398d4929c5a31e8d3343d4ecdb9feaf26d9e95"
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "schema": "ReconstructionObligationLedger",
+      "ledger_id": "rol_c88d60624dfed1207cb5bb556692dede11fa7d869ab8a8c0ee62c0b235e60bf9",
+      "closure_digest": "96ef7c3e93f5f5c0629e2c4e15398d4929c5a31e8d3343d4ecdb9feaf26d9e95",
+      "status": "open",
+      "coverage": {
+        "status": "complete"
+      },
+      "summary": {
+        "total": 32,
+        "required": 32,
+        "verified": 0,
+        "required_open": 32,
+        "by_status": [
+          {
+            "key": "unowned",
+            "count": 0
+          },
+          {
+            "key": "characterized",
+            "count": 0
+          },
+          {
+            "key": "implemented",
+            "count": 32
+          },
+          {
+            "key": "verified",
+            "count": 0
+          },
+          {
+            "key": "contradicted",
+            "count": 0
+          },
+          {
+            "key": "blocked",
+            "count": 0
+          },
+          {
+            "key": "out-of-scope",
+            "count": 0
+          },
+          {
+            "key": "unknown",
+            "count": 0
+          }
+        ],
+        "by_application_layer": [
+          {
+            "key": "cli",
+            "count": 0
+          },
+          {
+            "key": "protocol",
+            "count": 0
+          },
+          {
+            "key": "electron",
+            "count": 0
+          },
+          {
+            "key": "persistence",
+            "count": 0
+          },
+          {
+            "key": "process",
+            "count": 0
+          },
+          {
+            "key": "runtime",
+            "count": 0
+          },
+          {
+            "key": "packaging",
+            "count": 0
+          },
+          {
+            "key": "native-abi",
+            "count": 32
+          },
+          {
+            "key": "application",
+            "count": 0
+          },
+          {
+            "key": "other",
+            "count": 0
+          }
+        ],
+        "by_evidence_authority": [
+          {
+            "key": "candidate",
+            "count": 0
+          },
+          {
+            "key": "observed",
+            "count": 0
+          },
+          {
+            "key": "reviewed",
+            "count": 32
+          },
+          {
+            "key": "unknown",
+            "count": 0
+          }
+        ]
+      },
+      "reports": {
+        "missing_owner_obligation_ids": [],
+        "missing_verifier_obligation_ids": [],
+        "contradicted_obligation_ids": [],
+        "residual_unknown_ids": []
+      },
+      "ownership_graph": [
+        {
+          "obligation_id": "android.orchestrator.detect_tee",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
+          "symbol": "AndroidDecrypt_initAndDetectTee (FUN_1403ecf60)"
+        },
+        {
+          "obligation_id": "android.orchestrator.fbe_stages",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
+          "symbol": "AndroidDecrypt_unlockFbeHierarchy (FUN_1403efcc0)"
+        },
+        {
+          "obligation_id": "android.tee.huawei_hikm",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\03_tee_huawei_kirin_trustedcore.c",
+          "symbol": "TrustedCore_parseHikmBlob (FUN_140465b60)"
+        },
+        {
+          "obligation_id": "android.tee.samsung_mdfpp",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\04_tee_samsung_teegris_kinibi_mdfpp.c",
+          "symbol": "MdfppKeymaster_decryptKeyBlob (FUN_14048c670)"
+        },
+        {
+          "obligation_id": "android.tee.optee_rpmb",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\06_tee_optee_trusty_rpmb_avb.c",
+          "symbol": "OpTeeRpmb_decryptFileFrames (FUN_14048ab20)"
+        },
+        {
+          "obligation_id": "android.fde.block_essiv_mtk",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+          "symbol": "CFdeMtkBlockDecryptor_decryptSector (FUN_140469880)"
+        },
+        {
+          "obligation_id": "android.fde.block_essiv_std",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+          "symbol": "CFdeBlockDecryptor_decryptSector (FUN_140469650)"
+        },
+        {
+          "obligation_id": "android.fde.parse_footer",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+          "symbol": "CFullDisk_parseCryptoFooter (FUN_140456590)"
+        },
+        {
+          "obligation_id": "android.fde.scrypt_keymaster",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+          "symbol": "CFullDisk_deriveScryptKeymasterKey (FUN_1404552d0)"
+        },
+        {
+          "obligation_id": "android.fbe.spblob_loader",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+          "symbol": "CFileBased_loadSyntheticPasswordFiles (FUN_140451040)"
+        },
+        {
+          "obligation_id": "android.fbe.spblob_unwrap",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+          "symbol": "CFileBased_unwrapSpblobToFbeKey (FUN_1404548f0)"
+        },
+        {
+          "obligation_id": "android.fbe.vold_user_key",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+          "symbol": "CFileBased_decryptVoldUserKey (FUN_140452ba0)"
+        },
+        {
+          "obligation_id": "android.fscrypt.factory_8variants",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+          "symbol": "CryptContext_createFromXattrType (FUN_140492de0)"
+        },
+        {
+          "obligation_id": "android.fscrypt.filename_cts",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+          "symbol": "CCryptContext_decryptFilenameCts (FUN_140493770)"
+        },
+        {
+          "obligation_id": "android.fscrypt.huawei_fbe2_ufs",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+          "symbol": "CCryptContextHuawei_unwrapAndSelectUfsSlot (FUN_1404939d0)"
+        },
+        {
+          "obligation_id": "android.fscrypt.v1_samsung",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+          "symbol": "CCryptContextV1Samsung_deriveInodeKey (FUN_140494340)"
+        },
+        {
+          "obligation_id": "android.fscrypt.v2_hkdf_sha512",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+          "symbol": "CCryptContextV2_deriveHkdfSha512 (FUN_1404948c0)"
+        },
+        {
+          "obligation_id": "android.verifier.physical_cpu",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
+          "symbol": "CPhysicalCracker_verifyCandidateCpu (FUN_1403dcf60)"
+        },
+        {
+          "obligation_id": "android.verifier.physical_gpu",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
+          "symbol": "CPhysicalCracker_setupGpuBuffersAndArgs (FUN_1403d9e00)"
+        },
+        {
+          "obligation_id": "android.verifier.adb_backup",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
+          "symbol": "CAndroidBackupCracker_setupGpuBuffers (FUN_1403d2520)"
+        },
+        {
+          "obligation_id": "android.verifier.miui_applock",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
+          "symbol": "CMiuiPasswordCracker_loadAccessControlKeys (FUN_1403d7490)"
+        },
+        {
+          "obligation_id": "ios.apfs.two_tier_keybag",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_apfs_keybag.c",
+          "symbol": "APFSKeybag_unlockContainerAndVolume (FUN_14051cdf0)"
+        },
+        {
+          "obligation_id": "ios.backup.file_stream",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_stream.c",
+          "symbol": "iTunesBackupParser_openDecryptedStream (FUN_140d31cb0)"
+        },
+        {
+          "obligation_id": "ios.verifier.cpu_modes",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
+          "symbol": "CAppleBackupCracker_verifyCandidateCpu (FUN_1403d5fa0)"
+        },
+        {
+          "obligation_id": "ios.verifier.gpu_buffers",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
+          "symbol": "CAppleBackupCracker_setupGpuBuffers (FUN_1403d4860)"
+        },
+        {
+          "obligation_id": "ios.unwrap.aes_rfc3394",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
+          "symbol": "CUnwrapAES_unwrap (FUN_141256820)"
+        },
+        {
+          "obligation_id": "ios.unwrap.curve25519_class_b",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
+          "symbol": "CUnwrapCurve25519_unwrap (FUN_14125a270)"
+        },
+        {
+          "obligation_id": "ios.keybag.class_dispatch",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+          "symbol": "CKeyBag_vfn3_unwrapForClass (FUN_140d26460)"
+        },
+        {
+          "obligation_id": "ios.keybag.derive_kek",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+          "symbol": "CKeyBag_derivePasscodeKEK (FUN_140d24eb0)"
+        },
+        {
+          "obligation_id": "ios.keybag.extract_params",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+          "symbol": "CKeyBag_extractCrackerParams (FUN_140d23310)"
+        },
+        {
+          "obligation_id": "ios.keybag.ota_autounlock",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+          "symbol": "COtaKeybag_vfn2_autoUnlock (FUN_140d25b00)"
+        },
+        {
+          "obligation_id": "ios.keychain.decrypt_xml",
+          "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keychain_decrypt.c",
+          "symbol": "IosKeychainParser_decryptKeychainToXml (FUN_140d9c5f0)"
+        }
+      ],
+      "dependency_graph": [],
+      "obligations": [
+        {
+          "obligation_id": "android.fbe.spblob_loader",
+          "obligation_version": 1,
+          "title": "Synthetic Password .pwd/.spblob/.secdis loader & .weaver SE detector",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140451040"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140451040 [ev_e8f52adc7c998acf534a5b7b53c2e170380298e98cd2d69145b40d1c05d1e012]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fbe.spblob_loader",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+              "symbol": "CFileBased_loadSyntheticPasswordFiles (FUN_140451040)",
+              "owner_sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140451040 [ev_e8f52adc7c998acf534a5b7b53c2e170380298e98cd2d69145b40d1c05d1e012]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fbe.spblob_loader",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fbe.spblob_loader",
+              "claim_id": "claim.android.fbe.spblob_loader",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fbe.spblob_loader"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fbe.spblob_unwrap",
+          "obligation_version": 1,
+          "title": "Keystore & application-id dual AES-256-GCM spblob unwrapper",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1404548f0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1404548f0 [ev_e21a66e5635640dc7b615a8942f774e4cdcbe4047203d1f73e18db99fedfa0ca]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fbe.spblob_unwrap",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+              "symbol": "CFileBased_unwrapSpblobToFbeKey (FUN_1404548f0)",
+              "owner_sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1404548f0 [ev_e21a66e5635640dc7b615a8942f774e4cdcbe4047203d1f73e18db99fedfa0ca]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fbe.spblob_unwrap",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fbe.spblob_unwrap",
+              "claim_id": "claim.android.fbe.spblob_unwrap",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fbe.spblob_unwrap"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fbe.vold_user_key",
+          "obligation_version": 1,
+          "title": "vold user_keys appId derivation & dual software/Keymaster AES-GCM unwrap",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140452ba0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140452ba0 [ev_80ff821205058680511289aecf87a1d86aa6681d58c0af5bc1c55ee92479a7cb]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fbe.vold_user_key",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
+              "symbol": "CFileBased_decryptVoldUserKey (FUN_140452ba0)",
+              "owner_sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140452ba0 [ev_80ff821205058680511289aecf87a1d86aa6681d58c0af5bc1c55ee92479a7cb]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fbe.vold_user_key",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fbe.vold_user_key",
+              "claim_id": "claim.android.fbe.vold_user_key",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fbe.vold_user_key"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fde.block_essiv_mtk",
+          "obligation_version": 1,
+          "title": "MediaTek absolute partition LBA ESSIV-SHA256 sector decryption",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140469880"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140469880 [ev_c4d195917d8e27d9d0bc4e5c665fe542f62ea37512b2acc6a57490f4a57cb640]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fde.block_essiv_mtk",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+              "symbol": "CFdeMtkBlockDecryptor_decryptSector (FUN_140469880)",
+              "owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140469880 [ev_c4d195917d8e27d9d0bc4e5c665fe542f62ea37512b2acc6a57490f4a57cb640]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fde.block_essiv_mtk",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fde.block_essiv_mtk",
+              "claim_id": "claim.android.fde.block_essiv_mtk",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fde.block_essiv_mtk"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fde.block_essiv_std",
+          "obligation_version": 1,
+          "title": "Standard dm-crypt ESSIV-SHA256 sector decryption",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140469650"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140469650 [ev_12e6c4b4cb3ec6104c48f2466e7031b50fc82a3ec82defde86b208952d00c2af]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fde.block_essiv_std",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+              "symbol": "CFdeBlockDecryptor_decryptSector (FUN_140469650)",
+              "owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140469650 [ev_12e6c4b4cb3ec6104c48f2466e7031b50fc82a3ec82defde86b208952d00c2af]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fde.block_essiv_std",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fde.block_essiv_std",
+              "claim_id": "claim.android.fde.block_essiv_std",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fde.block_essiv_std"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fde.parse_footer",
+          "obligation_version": 1,
+          "title": "Android FDE crypt_mnt_ftr (0xD0B5B1C4) header validation",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140456590"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140456590 [ev_446b885a16c2f5bc8e430a78632c34d50948e8ca2edc71663a6baf16a3986c93]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fde.parse_footer",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+              "symbol": "CFullDisk_parseCryptoFooter (FUN_140456590)",
+              "owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140456590 [ev_446b885a16c2f5bc8e430a78632c34d50948e8ca2edc71663a6baf16a3986c93]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fde.parse_footer",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fde.parse_footer",
+              "claim_id": "claim.android.fde.parse_footer",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fde.parse_footer"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fde.scrypt_keymaster",
+          "obligation_version": 1,
+          "title": "FDE scrypt + TEE RSA-2048 signing & master key unwrap",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1404552d0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1404552d0 [ev_fb5040ec3a0435d33774db09aedab8ec1899bb3803fb091498e31d2c700d126f]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fde.scrypt_keymaster",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
+              "symbol": "CFullDisk_deriveScryptKeymasterKey (FUN_1404552d0)",
+              "owner_sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1404552d0 [ev_fb5040ec3a0435d33774db09aedab8ec1899bb3803fb091498e31d2c700d126f]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fde.scrypt_keymaster",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fde.scrypt_keymaster",
+              "claim_id": "claim.android.fde.scrypt_keymaster",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fde.scrypt_keymaster"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fscrypt.factory_8variants",
+          "obligation_version": 1,
+          "title": "8-variant Linux fscrypt xattr context factory",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140492de0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140492de0 [ev_bfe6cdc39e79541f07302c1389282ee4286d4ee7ea2948962166bf519a05a767]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fscrypt.factory_8variants",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+              "symbol": "CryptContext_createFromXattrType (FUN_140492de0)",
+              "owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140492de0 [ev_bfe6cdc39e79541f07302c1389282ee4286d4ee7ea2948962166bf519a05a767]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fscrypt.factory_8variants",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fscrypt.factory_8variants",
+              "claim_id": "claim.android.fscrypt.factory_8variants",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fscrypt.factory_8variants"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fscrypt.filename_cts",
+          "obligation_version": 1,
+          "title": "AES-256-CBC-CTS encrypted filename decryption",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140493770"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140493770 [ev_04ee3c0c6d0399d45c851d45e1c322a5dc4660854decb45783dcc42cc91fc072]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fscrypt.filename_cts",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+              "symbol": "CCryptContext_decryptFilenameCts (FUN_140493770)",
+              "owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140493770 [ev_04ee3c0c6d0399d45c851d45e1c322a5dc4660854decb45783dcc42cc91fc072]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fscrypt.filename_cts",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fscrypt.filename_cts",
+              "claim_id": "claim.android.fscrypt.filename_cts",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fscrypt.filename_cts"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fscrypt.huawei_fbe2_ufs",
+          "obligation_version": 1,
+          "title": "Huawei AES-256-GCM xattr unwrapper & BKDR (*0x83) 30-slot UFS key selector",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1404939d0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1404939d0 [ev_56270a89315b005ebcb134da92cb32e5e01905ab3772f16d2adc651c77129145]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fscrypt.huawei_fbe2_ufs",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+              "symbol": "CCryptContextHuawei_unwrapAndSelectUfsSlot (FUN_1404939d0)",
+              "owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1404939d0 [ev_56270a89315b005ebcb134da92cb32e5e01905ab3772f16d2adc651c77129145]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fscrypt.huawei_fbe2_ufs",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fscrypt.huawei_fbe2_ufs",
+              "claim_id": "claim.android.fscrypt.huawei_fbe2_ufs",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fscrypt.huawei_fbe2_ufs"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fscrypt.v1_samsung",
+          "obligation_version": 1,
+          "title": "Samsung custom Ext4/F2FS fscrypt v1 inode key derivation (REA-restored)",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140494340"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140494340 [ev_05b437af4feda993c7c6ba910134cea1efe2e8004679d606b816fa83b3fb935c]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fscrypt.v1_samsung",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+              "symbol": "CCryptContextV1Samsung_deriveInodeKey (FUN_140494340)",
+              "owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140494340 [ev_05b437af4feda993c7c6ba910134cea1efe2e8004679d606b816fa83b3fb935c]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fscrypt.v1_samsung",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fscrypt.v1_samsung",
+              "claim_id": "claim.android.fscrypt.v1_samsung",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fscrypt.v1_samsung"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fscrypt.v2_hkdf_sha512",
+          "obligation_version": 1,
+          "title": "fscrypt v2 HKDF-SHA512 content & dirhash key derivation",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1404948c0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1404948c0 [ev_6ce68baa8c72c960a959c5a4fa62be574d00f7105eba3b2868e85d8ce9d7790d]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fscrypt.v2_hkdf_sha512",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
+              "symbol": "CCryptContextV2_deriveHkdfSha512 (FUN_1404948c0)",
+              "owner_sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1404948c0 [ev_6ce68baa8c72c960a959c5a4fa62be574d00f7105eba3b2868e85d8ce9d7790d]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fscrypt.v2_hkdf_sha512",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fscrypt.v2_hkdf_sha512",
+              "claim_id": "claim.android.fscrypt.v2_hkdf_sha512",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.fscrypt.v2_hkdf_sha512"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.orchestrator.detect_tee",
+          "obligation_version": 1,
+          "title": "REE initialization & 7-TEE hardware auto-detection",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403ecf60"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403ecf60 [ev_ac97f7576765be9f3ce23e54cf140114a2227bf884088a71531f0ecd309e4157]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.orchestrator.detect_tee",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
+              "symbol": "AndroidDecrypt_initAndDetectTee (FUN_1403ecf60)",
+              "owner_sha256": "0e5341a709b2936fa39373ff1837035b3787aab77268b4a8aa4843a0d8b964f2"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403ecf60 [ev_ac97f7576765be9f3ce23e54cf140114a2227bf884088a71531f0ecd309e4157]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.orchestrator.detect_tee",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.orchestrator.detect_tee",
+              "claim_id": "claim.android.orchestrator.detect_tee",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.orchestrator.detect_tee"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.orchestrator.fbe_stages",
+          "obligation_version": 1,
+          "title": "4-stage FBE unlock hierarchy (Metadata -> Global DE -> User0 DE -> User CE)",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403efcc0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403efcc0 [ev_f96395fc72b5b047fd2e137bb3f984e7552218124afba8c229b6708a006577e6]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.orchestrator.fbe_stages",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
+              "symbol": "AndroidDecrypt_unlockFbeHierarchy (FUN_1403efcc0)",
+              "owner_sha256": "0e5341a709b2936fa39373ff1837035b3787aab77268b4a8aa4843a0d8b964f2"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403efcc0 [ev_f96395fc72b5b047fd2e137bb3f984e7552218124afba8c229b6708a006577e6]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.orchestrator.fbe_stages",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.orchestrator.fbe_stages",
+              "claim_id": "claim.android.orchestrator.fbe_stages",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.orchestrator.fbe_stages"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.tee.huawei_hikm",
+          "obligation_version": 1,
+          "title": "Huawei Kirin TrustedCore HIKM (0x48494B4D) Keymaster blob parser",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140465b60"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140465b60 [ev_b25d931f7a568d6fa0f663a3c33bf4d06c9801baad81362c91d83520bd7baf8b]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.tee.huawei_hikm",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\03_tee_huawei_kirin_trustedcore.c",
+              "symbol": "TrustedCore_parseHikmBlob (FUN_140465b60)",
+              "owner_sha256": "ed2d9339a7d6f86ec9c84104738162beb8e6fdd1518ff804293717d09240d39d"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140465b60 [ev_b25d931f7a568d6fa0f663a3c33bf4d06c9801baad81362c91d83520bd7baf8b]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.tee.huawei_hikm",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.tee.huawei_hikm",
+              "claim_id": "claim.android.tee.huawei_hikm",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.tee.huawei_hikm"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.tee.optee_rpmb",
+          "obligation_version": 1,
+          "title": "OP-TEE RPMB AES-ECB FEK & 256B frame ESSIV-CBC secure storage decryptor",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x14048ab20"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x14048ab20 [ev_cc9b792687650f1a6287322fe082ff3716ffff24f43ffa7403f5c45a7901e0df]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.tee.optee_rpmb",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\06_tee_optee_trusty_rpmb_avb.c",
+              "symbol": "OpTeeRpmb_decryptFileFrames (FUN_14048ab20)",
+              "owner_sha256": "abe3fa6d8f050c287524bb34289d8785815f01e389b96eb8a8033277a9dd6153"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x14048ab20 [ev_cc9b792687650f1a6287322fe082ff3716ffff24f43ffa7403f5c45a7901e0df]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.tee.optee_rpmb",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.tee.optee_rpmb",
+              "claim_id": "claim.android.tee.optee_rpmb",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.tee.optee_rpmb"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.tee.samsung_mdfpp",
+          "obligation_version": 1,
+          "title": "Samsung Knox MDFPP ASN.1 KM_EKEY_BLOB & 8-ROT AAD AES-GCM decryptor",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x14048c670"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x14048c670 [ev_ecd7788dbe172cdc71d79d954083f98879cc3cc52674a52837883d226a3778ed]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.tee.samsung_mdfpp",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\04_tee_samsung_teegris_kinibi_mdfpp.c",
+              "symbol": "MdfppKeymaster_decryptKeyBlob (FUN_14048c670)",
+              "owner_sha256": "15538686cf1573d62d6743779c7b660b7428b1e6c6a261efaafdec7e6db5b617"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x14048c670 [ev_ecd7788dbe172cdc71d79d954083f98879cc3cc52674a52837883d226a3778ed]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.tee.samsung_mdfpp",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.tee.samsung_mdfpp",
+              "claim_id": "claim.android.tee.samsung_mdfpp",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.tee.samsung_mdfpp"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.verifier.adb_backup",
+          "obligation_version": 1,
+          "title": "ADB .ab backup dual-salt PBKDF2 & androidBackup.cl buffer binding",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403d2520"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403d2520 [ev_38ee69143f7c6e8524b8869cf83cbf80aafc9d1dd990f68c297088412ea07a44]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.verifier.adb_backup",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
+              "symbol": "CAndroidBackupCracker_setupGpuBuffers (FUN_1403d2520)",
+              "owner_sha256": "9b62df833e1bfffae694c537cc429a705e26b973df37fdd27b0f12291f9dbc33"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403d2520 [ev_38ee69143f7c6e8524b8869cf83cbf80aafc9d1dd990f68c297088412ea07a44]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.verifier.adb_backup",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.verifier.adb_backup",
+              "claim_id": "claim.android.verifier.adb_backup",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.verifier.adb_backup"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.verifier.miui_applock",
+          "obligation_version": 1,
+          "title": "Xiaomi MIUI access_control.key & lockscreen.password_salt parser",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403d7490"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403d7490 [ev_bbb2b5fefe4f1bc5efa807b5230a4e615be055b86657a120ae71b6f40455615f]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.verifier.miui_applock",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
+              "symbol": "CMiuiPasswordCracker_loadAccessControlKeys (FUN_1403d7490)",
+              "owner_sha256": "9b62df833e1bfffae694c537cc429a705e26b973df37fdd27b0f12291f9dbc33"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403d7490 [ev_bbb2b5fefe4f1bc5efa807b5230a4e615be055b86657a120ae71b6f40455615f]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.verifier.miui_applock",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.verifier.miui_applock",
+              "claim_id": "claim.android.verifier.miui_applock",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.verifier.miui_applock"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.verifier.physical_cpu",
+          "obligation_version": 1,
+          "title": "CPU verifier including Mode 6 (spblob AES-GCM) & Mode 8 (FDE RSA-2048)",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403dcf60"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403dcf60 [ev_5dc319ff47681c6a0570dd719c4ce4f768d06c517d035388934b280dbea06a4d]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.verifier.physical_cpu",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
+              "symbol": "CPhysicalCracker_verifyCandidateCpu (FUN_1403dcf60)",
+              "owner_sha256": "009c59c1ce26792c65a2f3acb3e9277303f79bb9a4a8475fb6ff2fc4645c5ab3"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403dcf60 [ev_5dc319ff47681c6a0570dd719c4ce4f768d06c517d035388934b280dbea06a4d]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.verifier.physical_cpu",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.verifier.physical_cpu",
+              "claim_id": "claim.android.verifier.physical_cpu",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.verifier.physical_cpu"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.verifier.physical_gpu",
+          "obligation_version": 1,
+          "title": "OpenCL androidPhysical.cl & scrypt.cl GPU buffer setup (modes 2..5, 7)",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403d9e00"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403d9e00 [ev_f811974f91f6b8398c5060cd9633082e0d7e2ffd02df936f3d93e191c12ebb45]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.verifier.physical_gpu",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
+              "symbol": "CPhysicalCracker_setupGpuBuffersAndArgs (FUN_1403d9e00)",
+              "owner_sha256": "009c59c1ce26792c65a2f3acb3e9277303f79bb9a4a8475fb6ff2fc4645c5ab3"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403d9e00 [ev_f811974f91f6b8398c5060cd9633082e0d7e2ffd02df936f3d93e191c12ebb45]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.verifier.physical_gpu",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.verifier.physical_gpu",
+              "claim_id": "claim.android.verifier.physical_gpu",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "android.verifier.physical_gpu"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.apfs.two_tier_keybag",
+          "obligation_version": 1,
+          "title": "Physical APFS Container (keys) & Volume (recs) XTS-AES-128 keybag unlock",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x14051cdf0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x14051cdf0 [ev_77c925de37df287f54883ceea608225ee7bbb7da24ae3568dd78b5be8000645d]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.apfs.two_tier_keybag",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_apfs_keybag.c",
+              "symbol": "APFSKeybag_unlockContainerAndVolume (FUN_14051cdf0)",
+              "owner_sha256": "cf9f6caca329679ad89ec8c8b29f26c825ea6b977b6f3123c7a022d06be070a0"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x14051cdf0 [ev_77c925de37df287f54883ceea608225ee7bbb7da24ae3568dd78b5be8000645d]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.apfs.two_tier_keybag",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.apfs.two_tier_keybag",
+              "claim_id": "claim.ios.apfs.two_tier_keybag",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.apfs.two_tier_keybag"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.backup.file_stream",
+          "obligation_version": 1,
+          "title": "Per-file Keybag lookup, EncryptionKeyVersion 1/2/3 & stream decompression",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140d31cb0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140d31cb0 [ev_e5960a3dc7a435cfecba25726da8441944a0360cb6b1bd243a03b4683f836f20]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.backup.file_stream",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_stream.c",
+              "symbol": "iTunesBackupParser_openDecryptedStream (FUN_140d31cb0)",
+              "owner_sha256": "ba3667b9d1f37054fe4e24856349f66a99f703a8889c9d0e4cf9c06b3c26bc77"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140d31cb0 [ev_e5960a3dc7a435cfecba25726da8441944a0360cb6b1bd243a03b4683f836f20]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.backup.file_stream",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.backup.file_stream",
+              "claim_id": "claim.ios.backup.file_stream",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.backup.file_stream"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.keybag.class_dispatch",
+          "obligation_version": 1,
+          "title": "ProtectionClass symmetric vs Curve25519 unwrapper dispatch",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140d26460"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140d26460 [ev_4eb169fb6bdcbaaa1f354ea5eef54a0be58f6721dbac238305633d27e6f0c77d]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.keybag.class_dispatch",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+              "symbol": "CKeyBag_vfn3_unwrapForClass (FUN_140d26460)",
+              "owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140d26460 [ev_4eb169fb6bdcbaaa1f354ea5eef54a0be58f6721dbac238305633d27e6f0c77d]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.keybag.class_dispatch",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.keybag.class_dispatch",
+              "claim_id": "claim.ios.keybag.class_dispatch",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.keybag.class_dispatch"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.keybag.derive_kek",
+          "obligation_version": 1,
+          "title": "Derive 32B Passcode KEK (Single & iOS 10.2+ Double PBKDF2)",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140d24eb0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140d24eb0 [ev_7f0df75662a9f60a2af55a46de8543e2c346d77d2e6917d670940902681fa317]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.keybag.derive_kek",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+              "symbol": "CKeyBag_derivePasscodeKEK (FUN_140d24eb0)",
+              "owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140d24eb0 [ev_7f0df75662a9f60a2af55a46de8543e2c346d77d2e6917d670940902681fa317]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.keybag.derive_kek",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.keybag.derive_kek",
+              "claim_id": "claim.ios.keybag.derive_kek",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.keybag.derive_kek"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.keybag.extract_params",
+          "obligation_version": 1,
+          "title": "Parse BackupKeyBag TLV & extract verification vector",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140d23310"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140d23310 [ev_be1431ee1497ba719820a54694c76a539581c585094994197cc78b64fed42879]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.keybag.extract_params",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+              "symbol": "CKeyBag_extractCrackerParams (FUN_140d23310)",
+              "owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140d23310 [ev_be1431ee1497ba719820a54694c76a539581c585094994197cc78b64fed42879]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.keybag.extract_params",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.keybag.extract_params",
+              "claim_id": "claim.ios.keybag.extract_params",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.keybag.extract_params"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.keybag.ota_autounlock",
+          "obligation_version": 1,
+          "title": "Polymorphic COtaKeybag lazy auto-unlock",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140d25b00"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140d25b00 [ev_caf466c528e3890419d856c3f329d3f9d00e12437f2b2873d53ccab77c8c19a5]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.keybag.ota_autounlock",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
+              "symbol": "COtaKeybag_vfn2_autoUnlock (FUN_140d25b00)",
+              "owner_sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140d25b00 [ev_caf466c528e3890419d856c3f329d3f9d00e12437f2b2873d53ccab77c8c19a5]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.keybag.ota_autounlock",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.keybag.ota_autounlock",
+              "claim_id": "claim.ios.keybag.ota_autounlock",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.keybag.ota_autounlock"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.keychain.decrypt_xml",
+          "obligation_version": 1,
+          "title": "Keychain keybag-uuid check & cert/genp/inet/keys decryption",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140d9c5f0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x140d9c5f0 [ev_c4226719372a3c3ed3f1ed948dddc48790a8b9a4625e928ca734bbfc36c5e7d9]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.keychain.decrypt_xml",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keychain_decrypt.c",
+              "symbol": "IosKeychainParser_decryptKeychainToXml (FUN_140d9c5f0)",
+              "owner_sha256": "b35c00da73c6c7fb7303550ea36f0bcdae5c3c9f94a5bec3f2c3be0b96cf10c7"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x140d9c5f0 [ev_c4226719372a3c3ed3f1ed948dddc48790a8b9a4625e928ca734bbfc36c5e7d9]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.keychain.decrypt_xml",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.keychain.decrypt_xml",
+              "claim_id": "claim.ios.keychain.decrypt_xml",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.keychain.decrypt_xml"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.unwrap.aes_rfc3394",
+          "obligation_version": 1,
+          "title": "RFC 3394 symmetric AES key unwrap",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x141256820"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x141256820 [ev_1af4e08e64cf5c006cd1da20439310cc14bbe3e28fc6a05469a0374c0ed8583d]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.unwrap.aes_rfc3394",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
+              "symbol": "CUnwrapAES_unwrap (FUN_141256820)",
+              "owner_sha256": "0eb5f0ff02e118fb123452050e491fc22379253eb7e7fc3a1223a79a4e0670d5"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x141256820 [ev_1af4e08e64cf5c006cd1da20439310cc14bbe3e28fc6a05469a0374c0ed8583d]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.unwrap.aes_rfc3394",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.unwrap.aes_rfc3394",
+              "claim_id": "claim.ios.unwrap.aes_rfc3394",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.unwrap.aes_rfc3394"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.unwrap.curve25519_class_b",
+          "obligation_version": 1,
+          "title": "Class B X25519 ECDH + NIST Concat KDF-SHA256 key unwrap",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x14125a270"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x14125a270 [ev_41e92032867faf6044fbc5210a9b7d1ec40ec2adb7f7e1c77d02526f7cafd974]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.unwrap.curve25519_class_b",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
+              "symbol": "CUnwrapCurve25519_unwrap (FUN_14125a270)",
+              "owner_sha256": "0eb5f0ff02e118fb123452050e491fc22379253eb7e7fc3a1223a79a4e0670d5"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x14125a270 [ev_41e92032867faf6044fbc5210a9b7d1ec40ec2adb7f7e1c77d02526f7cafd974]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.unwrap.curve25519_class_b",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.unwrap.curve25519_class_b",
+              "claim_id": "claim.ios.unwrap.curve25519_class_b",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.unwrap.curve25519_class_b"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.verifier.cpu_modes",
+          "obligation_version": 1,
+          "title": "CPU passcode verification modes 2..5",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403d5fa0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403d5fa0 [ev_1b5c7a442e7ddeb8cf2bcecc9d944eb37f686ad3f4a33fe4c7acf4c6497c6cbc]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.verifier.cpu_modes",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
+              "symbol": "CAppleBackupCracker_verifyCandidateCpu (FUN_1403d5fa0)",
+              "owner_sha256": "ed879387d92ef4cc0ce91a767d78942328aeb780a032fc79fa5c422c20ed4ea5"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403d5fa0 [ev_1b5c7a442e7ddeb8cf2bcecc9d944eb37f686ad3f4a33fe4c7acf4c6497c6cbc]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.verifier.cpu_modes",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.verifier.cpu_modes",
+              "claim_id": "claim.ios.verifier.cpu_modes",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.verifier.cpu_modes"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "ios.verifier.gpu_buffers",
+          "obligation_version": 1,
+          "title": "OpenCL appleBackup.cl PBKDF2 pad precomputation & buffer binding",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "apple_ios_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403d4860"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "location": "0x1403d4860 [ev_ec73ebe372b96443a68fe87dfb3b52b3294573556d183867e743db3ac2c807e6]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "ios.verifier.gpu_buffers",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
+              "symbol": "CAppleBackupCracker_setupGpuBuffers (FUN_1403d4860)",
+              "owner_sha256": "ed879387d92ef4cc0ce91a767d78942328aeb780a032fc79fa5c422c20ed4ea5"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "location": "0x1403d4860 [ev_ec73ebe372b96443a68fe87dfb3b52b3294573556d183867e743db3ac2c807e6]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.ios.verifier.gpu_buffers",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.ios.verifier.gpu_buffers",
+              "claim_id": "claim.ios.verifier.gpu_buffers",
+              "command": "static-ghidra-carve-sha256-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "enumerated_obligation_ids": [
+                "ios.verifier.gpu_buffers"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "static-only",
+              "detail": "No static authority characterizes the original finite behavior."
+            },
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-original-case-authority",
+              "detail": "Original positive behavior lacks static Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        }
+      ],
+      "evidence_links": [
+        "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+      ],
+      "limitations": []
+    },
+    "confidence": "inferred",
+    "authority": "analyst-inference",
+    "environment": null,
+    "limitations": [
+      "Artifact identity is unavailable for this observation."
+    ],
+    "relationship_coverage": null,
+    "locations": [],
+    "evidence_links": [
+      "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+    ]
+  },
+  "rea_coverage_evaluation": {
+    "boundary_id": "modules.ios_and_android_unlocking.v2",
+    "status": "ready",
+    "summary": {
+      "required_surfaces": 20,
+      "required_claims": 1,
+      "reasons": 0
+    },
+    "reasons": [],
+    "recommended_probes": [],
+    "evidence_ids": [
+      "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+# CMake & Build directories
+**/build/
+**/out/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+.ninja_deps
+.ninja_log
+build.ninja
+
+# Compiled binaries & MSVC artifacts
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.idb
+*.ipdb
+*.iobj
+
+# Ghidra project & monolithic decompilation dump (local workspace only)
+*.gpr
+*.rep/
+MOBILeditForensic.exe
+MOBILeditForensic.exe.c
+
+# Unrelated sibling workspace modules in F:\mobile_edit
+/apple_ios_unlocking/
+/android_tee_crypto_engine/
+
+# Scratch / archive / IDE temporary files
+android_unlocking/_archive/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.tmp
+*~

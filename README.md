@@ -1,0 +1,51 @@
+# Android Unlocking & Forensic Decryption Engine (`qunlocking` C++ Reconstruction)
+
+Tái tạo mã nguồn C++17 hoàn chỉnh cùng hệ thống build **CMake + MSVC v143 x64** và bộ kiểm thử **CTest** cho toàn bộ 11 phân hệ mở khóa / giải mã Android (`qunlocking`), đi kèm bộ tệp C giải dịch đã làm sạch và sổ cái bằng chứng **REA + Ghidra**.
+
+---
+
+## Cấu trúc Repository
+
+```text
+.
+├── common_ghidra_types.h                        # Kiểu nguyên thủy Ghidra C & layout ABI MSVC x64 STL (MsvcStdString, map, shared_ptr)
+├── Danh_Sach_Thiet_Bi_Va_Chip_Mo_Khoa.xlsx      # Ma trận 31 họ SoC/TEE & 54 thiết bị tham chiếu (nguồn sinh device_manifest.json)
+├── rea_unlocking_modules_ledger.json            # Sổ cái bằng chứng REA v2 & ánh xạ bề mặt hàm
+├── README_MODULES.md                            # Sổ tay chỉ mục địa chỉ ảo (VA) và mô tả 11 cụm mô-đun
+└── android_unlocking/
+    ├── include/
+    │   └── android_unlocking_structs.h          # Struct, enum EAndroidTeeType, vftable, crypt_mnt_ftr, fscrypt, HIKM & symbol aliases
+    ├── src/                                     # 11 tệp nguồn C giải dịch từ Ghidra đã phân cụm & làm sạch (953 VA blocks)
+    └── cpp/                                     # Mã nguồn C++17 tái tạo (29 TU), CMake build, runtime tự chứa & CTest suites
+        ├── CMakeLists.txt                       # Cấu hình CMake (qunlocking_objs, qunlocking.lib, qunlocking_tests, qunlocking_device_tests)
+        ├── CMakePresets.json                    # Preset windows-msvc-x64 (Ninja + cl.exe x64)
+        ├── vcpkg.json                           # Manifest tùy chọn khi tắt QUNLOCKING_USE_BUNDLED_RUNTIME
+        ├── include/qunlocking/                  # 12 header khai báo class hierarchy & Qt5 x64 ABI stand-in
+        ├── runtime/                             # Runtime tự chứa trên Windows CNG (bcrypt.lib) + winsqlite3.lib + Qt5 minimal ABI
+        ├── tools/gen_device_manifest.ps1        # Script sinh tests/device_manifest.json từ file Excel
+        └── tests/                               # Kiểm tra tĩnh ABI layout + 8 CTest suites mật mã + device dispatch harness
+```
+
+Chi tiết ánh xạ từng đơn vị `.c` sang `.cpp` và kiến trúc runtime xem tại [`android_unlocking/cpp/README.md`](android_unlocking/cpp/README.md).
+
+---
+
+## Yêu cầu & Hướng dẫn Build nhanh (Windows x64)
+
+- **Visual Studio 2022** (MSVC v143 `cl.exe` x64 + Windows 10/11 SDK — sử dụng sẵn `bcrypt.lib` và `winsqlite3.lib`, **không cần cài đặt thêm thư viện ngoài**).
+- **CMake >= 3.20** và **Ninja**.
+
+Mở **x64 Native Tools Command Prompt for VS 2022** và chạy:
+
+```bat
+cd android_unlocking\cpp
+cmake --preset windows-msvc-x64
+cmake --build --preset windows-msvc-x64
+ctest --preset windows-msvc-x64 --output-on-failure
+```
+
+Để tái sinh `tests/device_manifest.json` từ `Danh_Sach_Thiet_Bi_Va_Chip_Mo_Khoa.xlsx`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File android_unlocking\cpp\tools\gen_device_manifest.ps1
+```

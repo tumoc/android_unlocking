@@ -1,0 +1,39 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-msvc-x64",
+      "displayName": "Windows MSVC v143 x64 (Ninja)",
+      "description": "Compile-check all 29 reconstructed C++ units and ABI static_asserts with MSVC v143 x64",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/msvc-x64",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-msvc-x64",
+      "configurePreset": "windows-msvc-x64"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-msvc-x64",
+      "configurePreset": "windows-msvc-x64",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

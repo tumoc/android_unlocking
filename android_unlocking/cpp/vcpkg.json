@@ -1,0 +1,10 @@
+{
+  "name": "qunlocking-reconstruction",
+  "version-string": "9.8.0",
+  "description": "Reconstructed Android physical/logical unlocking & TEE decryption engine (MOBILeditForensic v9.8.0.34378)",
+  "dependencies": [
+    "openssl",
+    "sqlite3",
+    "opencl"
+  ]
+}

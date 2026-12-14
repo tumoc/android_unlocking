@@ -1,0 +1,1534 @@
+{
+    "schema_version":  1,
+    "generated_by":  "cpp/tools/gen_device_manifest.ps1",
+    "source_xlsx":  "Danh_Sach_Thiet_Bi_Va_Chip_Mo_Khoa.xlsx",
+    "note":  "Phase 1 device manifest (generated from xlsx). Harness reads this to build the dispatch plan.",
+    "tee_types":  {
+                      "0":  "NONE / REE (software-only)",
+                      "1":  "HUAWEI TrustedCore v1 (HIKM)",
+                      "2":  "HUAWEI TrustedCore v2",
+                      "3":  "MediaTek/Tencent Soter",
+                      "4":  "TrustKernel T6",
+                      "5":  "Trustonic Kinibi / t-base",
+                      "6":  "Fallback None",
+                      "7":  "OP-TEE / Fuchsia / Trusty / Beanpod",
+                      "8":  "Unisoc / Spreadtrum TrustOS",
+                      "9":  "Samsung Teegris (Knox MDFPP)"
+                  },
+    "soc_matrix":  [
+                       {
+                           "idx":  1,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6739 (Quad-core 4G)",
+                           "era":  "2017–2020",
+                           "tee_hw":  "Trustonic Kinibi / TrustKernel T6",
+                           "tee_type_codes":  [
+                                                  4,
+                                                  5
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Cổng BROM USB hỗ trợ chụp bảng JSON crypto_engine + RPMB; lưu ý bù LBA trong CFdeMtkBlockDecryptor."
+                       },
+                       {
+                           "idx":  2,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6761 (Helio A22)",
+                           "era":  "2018–2021",
+                           "tee_hw":  "TrustKernel T6 / Soter / OP-TEE",
+                           "tee_type_codes":  [
+                                                  3,
+                                                  4,
+                                                  7
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Phổ biến trên Redmi 6A, Vivo Y90/Y91i; hỗ trợ giả lập TEE dò PIN/Pattern ngoại tuyến."
+                       },
+                       {
+                           "idx":  3,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6762 / MT6765 (Helio P22 / P35 / G35)",
+                           "era":  "2018–2022",
+                           "tee_hw":  "Trustonic Kinibi / TrustKernel T6 / Soter",
+                           "tee_type_codes":  [
+                                                  3,
+                                                  4,
+                                                  5
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Một trong các dòng chip phổ biến nhất (Samsung A12/A03s, Redmi 9C, OPPO A15/A54); không có chip .weaver."
+                       },
+                       {
+                           "idx":  4,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6768 / MT6769 (Helio P65 / G70 / G80 / G85)",
+                           "era":  "2019–2022",
+                           "tee_hw":  "Trustonic Kinibi / OP-TEE / Trusty",
+                           "tee_type_codes":  [
+                                                  5,
+                                                  7
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Hỗ trợ trên các máy chưa bị OEM đốt eFuse khóa SLA/DAA và chưa có Samsung Knox Vault."
+                       },
+                       {
+                           "idx":  5,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6771 (Helio P60 / P70)",
+                           "era":  "2018–2020",
+                           "tee_hw":  "Trustonic Kinibi / TrustKernel T6",
+                           "tee_type_codes":  [
+                                                  4,
+                                                  5
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Hỗ trợ trích xuất khóa HUK/SEJ qua BROM và giải bọc keymaster_key_blob ngoại tuyến."
+                       },
+                       {
+                           "idx":  6,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6785 (Helio G90 / G90T / G95)",
+                           "era":  "2019–2021",
+                           "tee_hw":  "Trustonic Kinibi / Beanpod / OP-TEE",
+                           "tee_type_codes":  [
+                                                  5,
+                                                  7
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Áp dụng trên Redmi Note 8 Pro, Realme 6/7/8, Narzo 20 Pro/30."
+                       },
+                       {
+                           "idx":  7,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6833 (Dimensity 700 / 6020 lô đầu)",
+                           "era":  "2021–2022",
+                           "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                           "tee_type_codes":  [
+                                                  5,
+                                                  7
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Áp dụng trên các lô máy 5G đời đầu chưa đốt cầu chì khóa cổng BROM USB (Kamakiri2)."
+                       },
+                       {
+                           "idx":  8,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6853 / MT6873 (Dimensity 720 / 800 / 800U)",
+                           "era":  "2020–2021",
+                           "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                           "tee_type_codes":  [
+                                                  5,
+                                                  7
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CMtkCryptoEngine",
+                           "engine_norm":  "CMtkCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Hỗ trợ trên các model tầm trung 5G 2020–2021 chưa có chip Secure Element rời."
+                       },
+                       {
+                           "idx":  9,
+                           "vendor":  "MediaTek",
+                           "soc":  "MT6895 / MT6983 / MT6989 (Dimensity 8100 / 9000 / 9200 / 9300+)",
+                           "era":  "2022–2026",
+                           "tee_hw":  "Hardware Root-of-Trust mới + SLA/DAA cứng",
+                           "tee_type_codes":  [
+
+                                              ],
+                           "tee_codes_source":  "none",
+                           "engine":  "Không lấy được CryptoEngine",
+                           "engine_norm":  "",
+                           "engine_status":  "none",
+                           "mechanisms":  [
+                                              "NONE"
+                                          ],
+                           "note":  "MediaTek đã sửa mặt nạ BootROM ở cấp độ quang khắc và bật khóa phần cứng SLA/DAA vĩnh viễn."
+                       },
+                       {
+                           "idx":  10,
+                           "vendor":  "HiSilicon (Huawei)",
+                           "soc":  "Kirin 659 (hi6250)",
+                           "era":  "2017–2018",
+                           "tee_hw":  "Huawei TrustedCore v1",
+                           "tee_type_codes":  [
+                                                  1
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CKirinCryptoEngine",
+                           "engine_norm":  "CKirinCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Hỗ trợ trích xuất qua cổng USB VCOM / xloader (họ lỗ hổng checkm30)."
+                       },
+                       {
+                           "idx":  11,
+                           "vendor":  "HiSilicon (Huawei)",
+                           "soc":  "Kirin 710 / 710F / 710A (hi6260)",
+                           "era":  "2018–2020",
+                           "tee_hw":  "Huawei TrustedCore v1/v2 (HIKM)",
+                           "tee_type_codes":  [
+                                                  1,
+                                                  2
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CKirinCryptoEngine",
+                           "engine_norm":  "CKirinCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Giải bọc cấu trúc SHuaweiTrustedCoreHikmHeader ('HIKM' 0x48494B4D) trên P30 Lite, Honor 8X/9X."
+                       },
+                       {
+                           "idx":  12,
+                           "vendor":  "HiSilicon (Huawei)",
+                           "soc":  "Kirin 810 / Kirin 820",
+                           "era":  "2019–2020",
+                           "tee_hw":  "Huawei TrustedCore v2 (HIKM + UFS)",
+                           "tee_type_codes":  [
+                                                  1,
+                                                  2
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CKirinCryptoEngine",
+                           "engine_norm":  "CKirinCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2"
+                                          ],
+                           "note":  "Hỗ trợ trên các bản firmware chưa khóa eFuse VCOM (CVE-2021-22429 / CVE-2021-22434)."
+                       },
+                       {
+                           "idx":  13,
+                           "vendor":  "HiSilicon (Huawei)",
+                           "soc":  "Kirin 960 / Kirin 970 (hi3660 / hi3670)",
+                           "era":  "2016–2018",
+                           "tee_hw":  "Huawei TrustedCore v1/v2",
+                           "tee_type_codes":  [
+                                                  1,
+                                                  2
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CKirinCryptoEngine",
+                           "engine_norm":  "CKirinCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FDE"
+                                          ],
+                           "note":  "Chụp ufs_keys + ufs_master_key (30 khe khóa băm BKDR * 0x83) trên Mate 9/10, P10/P20, Honor 10."
+                       },
+                       {
+                           "idx":  14,
+                           "vendor":  "HiSilicon (Huawei)",
+                           "soc":  "Kirin 980 (hi3680)",
+                           "era":  "2018–2020",
+                           "tee_hw":  "Huawei TrustedCore v2 (HIKM + fbe2_ca_mk)",
+                           "tee_type_codes":  [
+                                                  1,
+                                                  2
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CKirinCryptoEngine",
+                           "engine_norm":  "CKirinCryptoEngine",
+                           "engine_status":  "applies",
+                           "mechanisms":  [
+                                              "FBE2"
+                                          ],
+                           "note":  "Áp dụng trên dòng flagship P30 / P30 Pro, Mate 20 / Mate 20 Pro, Honor 20 / View 20."
+                       },
+                       {
+                           "idx":  15,
+                           "vendor":  "HiSilicon (Huawei)",
+                           "soc":  "Kirin 990 4G / 5G (hi3690 - Lô đầu)",
+                           "era":  "2019–2020",
+                           "tee_hw":  "Huawei TrustedCore v2",
+                           "tee_type_codes":  [
+                                                  1,
+                                                  2
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CKirinCryptoEngine",
+                           "engine_norm":  "CKirinCryptoEngine",
+                           "engine_status":  "limited",
+                           "mechanisms":  [
+                                              "FBE2"
+                                          ],
+                           "note":  "Chỉ các lô sản xuất sớm (Mate 30 / P40 bản đầu) chưa bị đốt eFuse khóa USB VCOM mới trích xuất được."
+                       },
+                       {
+                           "idx":  16,
+                           "vendor":  "HiSilicon (Huawei)",
+                           "soc":  "Kirin 9000 / 9000S / 9010",
+                           "era":  "2020–2026",
+                           "tee_hw":  "TrustedCore mới + Chip SPU độc lập",
+                           "tee_type_codes":  [
+                                                  1,
+                                                  2
+                                              ],
+                           "tee_codes_source":  "keyword",
+                           "engine":  "Không lấy được CryptoEngine",
+                           "engine_norm":  "",
+                           "engine_status":  "none",
+                           "mechanisms":  [
+                                              "NONE"
+                                          ],
+                           "note":  "Đã vá hoàn toàn BootROM/xloader và tách khóa bảo mật phần cứng độc lập (Mate 40/60, Pura 70)."
+                       },
+                       {
+                           "idx":  17,
+                           "vendor":  "Unisoc (Spreadtrum)",
+                           "soc":  "SC9832E / SC9863A",
+                           "era":  "2018–2022",
+                           "tee_hw":  "Unisoc TrustOS / TrustKernel T6",
+                           "tee_type_codes":  [
+                                                  4,
+                                                  8
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CSpreadtrumCryptoEngine",
+                           "engine_norm":  "CSpreadtrumCryptoEngine",
+                           "engine_status":  "applies_plugin",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Khai thác giao thức BootROM FDL (CVE-2022-38694); yêu cầu gói plugin cz.compelson.spreadtrumInterface/1.0."
+                       },
+                       {
+                           "idx":  18,
+                           "vendor":  "Unisoc (Spreadtrum)",
+                           "soc":  "Tiger T310 (UMS312)",
+                           "era":  "2019–2022",
+                           "tee_hw":  "Unisoc TrustOS",
+                           "tee_type_codes":  [
+                                                  8
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CSpreadtrumCryptoEngine",
+                           "engine_norm":  "CSpreadtrumCryptoEngine",
+                           "engine_status":  "applies_plugin",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Đọc phân vùng teecfg + dẫn xuất khóa hwkey_derive_versioned_v2 (algo_id = 6)."
+                       },
+                       {
+                           "idx":  19,
+                           "vendor":  "Unisoc (Spreadtrum)",
+                           "soc":  "Tiger T606 / T610 / T612 / T616 (UMS9230 / UMS512)",
+                           "era":  "2020–2022",
+                           "tee_hw":  "Unisoc TrustOS",
+                           "tee_type_codes":  [
+                                                  8
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CSpreadtrumCryptoEngine",
+                           "engine_norm":  "CSpreadtrumCryptoEngine",
+                           "engine_status":  "applies_plugin",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Phổ biến trên Realme C-series, Nokia G-series, Samsung Tab A8 / Galaxy A03 (lô chip trước bản vá ROM)."
+                       },
+                       {
+                           "idx":  20,
+                           "vendor":  "Unisoc (Spreadtrum)",
+                           "soc":  "Tiger T618 / T700",
+                           "era":  "2020–2022",
+                           "tee_hw":  "Unisoc TrustOS",
+                           "tee_type_codes":  [
+                                                  8
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CSpreadtrumCryptoEngine",
+                           "engine_norm":  "CSpreadtrumCryptoEngine",
+                           "engine_status":  "applies_plugin",
+                           "mechanisms":  [
+                                              "FBE2",
+                                              "FBE"
+                                          ],
+                           "note":  "Áp dụng trên máy tính bảng và điện thoại phổ thông dùng silicon Unisoc chưa sửa mặt nạ FDL."
+                       },
+                       {
+                           "idx":  21,
+                           "vendor":  "Unisoc (Spreadtrum)",
+                           "soc":  "Unisoc T760 / T820 & Lô T6xx Silicon mới",
+                           "era":  "2023–2026",
+                           "tee_hw":  "Unisoc TrustOS + BootROM đã vá FDL",
+                           "tee_type_codes":  [
+                                                  8
+                                              ],
+                           "tee_codes_source":  "keyword",
+                           "engine":  "Không lấy được CryptoEngine",
+                           "engine_norm":  "",
+                           "engine_status":  "none",
+                           "mechanisms":  [
+                                              "NONE"
+                                          ],
+                           "note":  "Đã kiểm tra biên địa chỉ đích trong cmd_recv_data của BootROM FDL."
+                       },
+                       {
+                           "idx":  22,
+                           "vendor":  "Samsung Exynos",
+                           "soc":  "Exynos 7870 / 7884 / 7885 / 7904",
+                           "era":  "2016–2019",
+                           "tee_hw":  "Trustonic Kinibi (t-base)",
+                           "tee_type_codes":  [
+                                                  5
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CExynosSource",
+                           "engine_norm":  "CExynosSource",
+                           "engine_status":  "applies_plugin",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Yêu cầu gói plugin exynos.dll (cz.compelson.exynosInterface/1.0); hỗ trợ Samsung Knox MDFPP."
+                       },
+                       {
+                           "idx":  23,
+                           "vendor":  "Samsung Exynos",
+                           "soc":  "Exynos 8890 / 8895 (Galaxy S7 / S8 / Note 8)",
+                           "era":  "2016–2018",
+                           "tee_hw":  "Trustonic Kinibi (t-base)",
+                           "tee_type_codes":  [
+                                                  5
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CExynosSource",
+                           "engine_norm":  "CExynosSource",
+                           "engine_status":  "applies_plugin",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "FBE"
+                                          ],
+                           "note":  "Thuộc thế hệ BootROM USB DL cũ (exynos-usbdl), chưa có chip Knox Vault độc lập."
+                       },
+                       {
+                           "idx":  24,
+                           "vendor":  "Samsung Exynos",
+                           "soc":  "Exynos 9610 / 9611 (Galaxy A50 / A51 / M31)",
+                           "era":  "2019–2020",
+                           "tee_hw":  "Samsung Teegris / Kinibi",
+                           "tee_type_codes":  [
+                                                  5,
+                                                  9
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CExynosSource",
+                           "engine_norm":  "CExynosSource",
+                           "engine_status":  "applies_plugin",
+                           "mechanisms":  [
+                                              "FBE"
+                                          ],
+                           "note":  "Giả lập Trustlet samsung_ta (KEYMST) & tzGetKeyEx; phụ thuộc phiên bản bản vá S-Boot."
+                       },
+                       {
+                           "idx":  25,
+                           "vendor":  "Samsung Exynos",
+                           "soc":  "Exynos 9810 / 9820 / 9825 (S9 / S10 / Note 10)",
+                           "era":  "2018–2019",
+                           "tee_hw":  "Samsung Teegris (Knox MDFPP)",
+                           "tee_type_codes":  [
+                                                  9
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CExynosSource",
+                           "engine_norm":  "CExynosSource",
+                           "engine_status":  "limited",
+                           "mechanisms":  [
+                                              "FBE"
+                                          ],
+                           "note":  "Chưa có chip Knox Vault (.weaver), nhưng các bản cập nhật S-Boot mới có thể chặn nạp ramdisk."
+                       },
+                       {
+                           "idx":  26,
+                           "vendor":  "Samsung Exynos",
+                           "soc":  "Exynos 2100 / 2200 / 2400 / 1380 / 1480",
+                           "era":  "2021–2026",
+                           "tee_hw":  "Teegris + Chip độc lập Samsung Knox Vault (.weaver)",
+                           "tee_type_codes":  [
+                                                  9
+                                              ],
+                           "tee_codes_source":  "keyword",
+                           "engine":  "Chặn phần cứng SPU",
+                           "engine_norm":  "Chặn phần cứng SPU",
+                           "engine_status":  "none",
+                           "mechanisms":  [
+                                              "NONE"
+                                          ],
+                           "note":  "Từ Galaxy S21+ và A35/A55, khóa Synthetic Password nằm trong chip Knox Vault (báo lỗi 'Weaver synthetic password not supported')."
+                       },
+                       {
+                           "idx":  27,
+                           "vendor":  "Qualcomm",
+                           "soc":  "MSM8909 / MSM8917 / MSM8937 / MSM8953 (SD 210/425/430/625)",
+                           "era":  "2015–2018",
+                           "tee_hw":  "QSEE đời cũ / Mã hóa thuần phần mềm",
+                           "tee_type_codes":  [
+                                                  0
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CEdlSource (EDL 9008)",
+                           "engine_norm":  "CEdlSource",
+                           "engine_status":  "limited",
+                           "mechanisms":  [
+                                              "FDE",
+                                              "SCRYPT"
+                                          ],
+                           "note":  "Tải ảnh đĩa qua Firehose Programmer chưa khóa VIP; MOBILedit KHÔNG có bộ giả lập QSEE phần cứng."
+                       },
+                       {
+                           "idx":  28,
+                           "vendor":  "Qualcomm",
+                           "soc":  "SDM636 / SDM660 / MSM8996 / MSM8998 (SD 636/660/820/835)",
+                           "era":  "2016–2018",
+                           "tee_hw":  "Qualcomm QSEE + QFPROM",
+                           "tee_type_codes":  [
+                                                  0
+                                              ],
+                           "tee_codes_source":  "explicit",
+                           "engine":  "CEdlSource (EDL 9008)",
+                           "engine_norm":  "CEdlSource",
+                           "engine_status":  "limited",
+                           "mechanisms":  [
+                                              "NONE"
+                                          ],
+                           "note":  "Khóa gốc Qualcomm QFPROM nối cứng vào mạch CE, không xuất ra bảng JSON crypto_engine được."
+                       },
+                       {
+                           "idx":  29,
+                           "vendor":  "Qualcomm",
+                           "soc":  "Snapdragon 7xx / 8xx / 8 Gen 1–4 (Android 10–15+)",
+                           "era":  "2019–2026",
+                           "tee_hw":  "Qualcomm QSEE + StrongBox / Weaver + Sahara VIP",
+                           "tee_type_codes":  [
+                                                  0
+                                              ],
+                           "tee_codes_source":  "keyword",
+                           "engine":  "Không giả lập được QSEE",
+                           "engine_norm":  "",
+                           "engine_status":  "none",
+                           "mechanisms":  [
+                                              "NONE"
+                                          ],
+                           "note":  "Bắt buộc FBE gắn cứng phần cứng QSEE/StrongBox + kiểm tra chữ ký Firehose VIP."
+                       },
+                       {
+                           "idx":  30,
+                           "vendor":  "Google",
+                           "soc":  "Google Tensor G1 / G2 / G3 / G4",
+                           "era":  "2021–2026",
+                           "tee_hw":  "Trusty + Chip độc lập Titan M2 (.weaver)",
+                           "tee_type_codes":  [
+                                                  7
+                                              ],
+                           "tee_codes_source":  "keyword",
+                           "engine":  "Không hỗ trợ",
+                           "engine_norm":  "",
+                           "engine_status":  "none",
+                           "mechanisms":  [
+                                              "NONE"
+                                          ],
+                           "note":  "Toàn bộ dòng Pixel dùng chip Titan M/M2 lưu khóa trong Weaver HAL ngoài phạm vi ổ cứng."
+                       },
+                       {
+                           "idx":  31,
+                           "vendor":  "Apple (Đối chiếu)",
+                           "soc":  "Apple A10 – A18 Pro (iPhone 7 -> iPhone 16)",
+                           "era":  "2016–2026",
+                           "tee_hw":  "Secure Enclave Processor (SEP) + Khóa UID",
+                           "tee_type_codes":  [
+
+                                              ],
+                           "tee_codes_source":  "none",
+                           "engine":  "CKeyBag (Chỉ iTunes Backup)",
+                           "engine_norm":  "CKeyBag",
+                           "engine_status":  "none",
+                           "mechanisms":  [
+                                              "BACKUP"
+                                          ],
+                           "note":  "MOBILedit không mở khóa màn hình iPhone; chỉ dò mật khẩu sao lưu iTunes ngoại tuyến (10^7 vòng SHA-256)."
+                       }
+                   ],
+    "devices":  [
+                    {
+                        "idx":  1,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi 6 / Redmi 6A",
+                        "model":  "M1804C3DG / M1804C3CG",
+                        "soc":  "MT6762 (Helio P22) / MT6761 (Helio A22)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "TrustKernel T6 / Kinibi",
+                        "tee_type_codes":  [
+                                               4,
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ chụp CPhysicalCryptoEngine qua BROM và dò PIN/Pattern ngoại tuyến."
+                    },
+                    {
+                        "idx":  2,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi 9 / Redmi 9 Prime",
+                        "model":  "M2004J19G",
+                        "soc":  "MT6769V (Helio G80)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Không có chip .weaver; hỗ trợ giả lập TEE mở khóa FBE (.spblob + .secdis)."
+                    },
+                    {
+                        "idx":  3,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi 9A / Redmi 9C / Redmi 9AT",
+                        "model":  "M2006C3LG / M2006C3MG",
+                        "soc":  "MT6762G / MT6765G (Helio G25 / G35)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "TrustKernel T6 / Soter",
+                        "tee_type_codes":  [
+                                               3,
+                                               4
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Dòng máy phổ thông rất phổ biến; trích xuất được HUK + RPMB đầy đủ."
+                    },
+                    {
+                        "idx":  4,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi 10 / Redmi 10 2022",
+                        "model":  "21061119AG / 21121119SG",
+                        "soc":  "MT6769H (Helio G88)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Áp dụng trên các bản chưa khóa cứng cầu chì BROM."
+                    },
+                    {
+                        "idx":  5,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi 10A / Redmi 12C",
+                        "model":  "220233L2G / 22120RN86G",
+                        "soc":  "MT6762G (G25) / MT6769Z (Helio G85)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Sử dụng TrustZone trên SoC, không có chip bảo mật độc lập Weaver."
+                    },
+                    {
+                        "idx":  6,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi Note 8 Pro",
+                        "model":  "M1906G7G",
+                        "soc":  "MT6785 (Helio G90T)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / Beanpod",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ chụp CPhysicalCryptoEngine và giải mã FBE đầy đủ."
+                    },
+                    {
+                        "idx":  7,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi Note 9 / Redmi 10X 4G",
+                        "model":  "M2003J15SG",
+                        "soc":  "MT6769Z (Helio G85)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ giả lập TEE mở khóa FBE (.spblob/.secdis) ngoại tuyến."
+                    },
+                    {
+                        "idx":  8,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi Note 9T 5G",
+                        "model":  "M2007J22G",
+                        "soc":  "MT6853 (Dimensity 800U)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Thuộc thế hệ Dimensity 5G đời đầu hỗ trợ trích xuất cấp thấp."
+                    },
+                    {
+                        "idx":  9,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi Note 10S / POCO M5s",
+                        "model":  "M2101K7BG / 2207117BPG",
+                        "soc":  "MT6785 (Helio G95)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Giải bọc được Keymaster & Gatekeeper HMAC để dò nhanh trên GPU."
+                    },
+                    {
+                        "idx":  10,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi Note 10 5G / POCO M3 Pro 5G",
+                        "model":  "M2103K19G / M2103K19PG",
+                        "soc":  "MT6833 (Dimensity 700)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Áp dụng trên lô silicon MT6833 chưa đốt eFuse tắt BROM."
+                    },
+                    {
+                        "idx":  11,
+                        "brand":  "Xiaomi",
+                        "name":  "Redmi Note 4 / Redmi 5 Plus",
+                        "model":  "2016102 / MEG7",
+                        "soc":  "MSM8953 (Snapdragon 625)",
+                        "chip_vendor":  "Qualcomm",
+                        "tee_hw":  "QSEE cũ / FDE",
+                        "tee_type_codes":  [
+                                               0
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "limited",
+                        "status_raw":  "Giới hạn (Chỉ FDE cũ)",
+                        "note":  "Tải dump qua EDL Firehose; chỉ dò được nếu máy dùng FDE không khóa cứng QSEE."
+                    },
+                    {
+                        "idx":  12,
+                        "brand":  "Xiaomi",
+                        "name":  "Xiaomi 13 / 14 / 15 (Flagship mới)",
+                        "model":  "2211133G / 23127PN0CG",
+                        "soc":  "Snapdragon 8 Gen 2 / Gen 3",
+                        "chip_vendor":  "Qualcomm",
+                        "tee_hw":  "QSEE + StrongBox + VIP",
+                        "tee_type_codes":  [
+                                               0
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "none",
+                        "status_raw":  "Không áp dụng được",
+                        "note":  "Khóa cứng bởi Sahara VIP, QFPROM và FBE phần cứng."
+                    },
+                    {
+                        "idx":  13,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A03s",
+                        "model":  "SM-A037F / SM-A037M",
+                        "soc":  "MT6765 (Helio P35)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi",
+                        "tee_type_codes":  [
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Dòng Samsung giá rẻ dùng chip MediaTek, KHÔNG có chip Knox Vault (.weaver)."
+                    },
+                    {
+                        "idx":  14,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A03",
+                        "model":  "SM-A035F / SM-A035G",
+                        "soc":  "Unisoc T606 (UMS9230)",
+                        "chip_vendor":  "Unisoc",
+                        "tee_hw":  "Unisoc TrustOS",
+                        "tee_type_codes":  [
+                                               8
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Hỗ trợ qua CSpreadtrumCryptoEngine + plugin Spreadtrum (lô trước vá FDL)."
+                    },
+                    {
+                        "idx":  15,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A04 / Galaxy A04e",
+                        "model":  "SM-A045F / SM-A042F",
+                        "soc":  "MT6765 (Helio P35)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi",
+                        "tee_type_codes":  [
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Không có Knox Vault SPU; phụ thuộc trạng thái eFuse BROM theo bản vá mới."
+                    },
+                    {
+                        "idx":  16,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A10 / A20 / A30 / A40",
+                        "model":  "SM-A105F / A205F / A305F",
+                        "soc":  "Exynos 7884 / 7885 / 7904",
+                        "chip_vendor":  "Samsung Exynos",
+                        "tee_hw":  "Trustonic Kinibi (MDFPP)",
+                        "tee_type_codes":  [
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Sử dụng TrustZone truyền thống chưa có Knox Vault; yêu cầu plugin Exynos."
+                    },
+                    {
+                        "idx":  17,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A12 (Bản gốc MediaTek)",
+                        "model":  "SM-A125F",
+                        "soc":  "MT6765 (Helio P35)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi",
+                        "tee_type_codes":  [
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ giải mã Samsung FBE v1 Ext4/F2FS qua CMtkCryptoEngine."
+                    },
+                    {
+                        "idx":  18,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A12 Nacho / Galaxy A13 4G",
+                        "model":  "SM-A127F / SM-A135F",
+                        "soc":  "Exynos 850 (S5E3830)",
+                        "chip_vendor":  "Samsung Exynos",
+                        "tee_hw":  "Samsung Teegris",
+                        "tee_type_codes":  [
+                                               9
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "limited",
+                        "status_raw":  "Giới hạn (Tùy bản vá S-Boot)",
+                        "note":  "Phụ thuộc phiên bản bootloader S-Boot và plugin Exynos của Compelson."
+                    },
+                    {
+                        "idx":  19,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A22 4G / Galaxy A31 / Galaxy A32 4G",
+                        "model":  "SM-A225F / A315F / A325F",
+                        "soc":  "MT6769V (Helio G80) / MT6768 (P65)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi",
+                        "tee_type_codes":  [
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Không có chip Knox Vault; giải mã được CCryptContextV1SamsungExt4/F2fs."
+                    },
+                    {
+                        "idx":  20,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A50 / Galaxy A51 / Galaxy M31",
+                        "model":  "SM-A505F / A515F / M315F",
+                        "soc":  "Exynos 9610 / Exynos 9611",
+                        "chip_vendor":  "Samsung Exynos",
+                        "tee_hw":  "Samsung Teegris (MDFPP)",
+                        "tee_type_codes":  [
+                                               9
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Hỗ trợ giải bọc KM_EKEY_BLOB Knox MDFPP qua CAndroidDecryptTeegrisTee."
+                    },
+                    {
+                        "idx":  21,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy Tab A8 10.5 (2021)",
+                        "model":  "SM-X200 / SM-X205",
+                        "soc":  "Unisoc Tiger T618",
+                        "chip_vendor":  "Unisoc",
+                        "tee_hw":  "Unisoc TrustOS",
+                        "tee_type_codes":  [
+                                               8
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Áp dụng trên các lô chip T618 trước bản sửa silicon FDL BootROM."
+                    },
+                    {
+                        "idx":  22,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy S7 / S8 / S9 (Bản Quốc tế Exynos)",
+                        "model":  "SM-G930F / G950F / G960F",
+                        "soc":  "Exynos 8890 / 8895 / 9810",
+                        "chip_vendor":  "Samsung Exynos",
+                        "tee_hw":  "Trustonic Kinibi / Teegris",
+                        "tee_type_codes":  [
+                                               5,
+                                               9
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Đời trước Knox Vault; hỗ trợ cả FDE lẫn FBE đời đầu qua CExynosSource."
+                    },
+                    {
+                        "idx":  23,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy S21 / S22 / S23 / S24 / S25 Series",
+                        "model":  "SM-G991B / S901B / S911B / S928B",
+                        "soc":  "Exynos 2100–2400 / Snapdragon 8 Gen 1–4",
+                        "chip_vendor":  "Samsung / Qualcomm",
+                        "tee_hw":  "Chip độc lập Knox Vault (.weaver)",
+                        "tee_type_codes":  [
+
+                                           ],
+                        "tee_codes_source":  "none",
+                        "status":  "none",
+                        "status_raw":  "Không áp dụng được",
+                        "note":  "Tất cả đều dùng chip vật lý Knox Vault SPU (.weaver) -> chặn hoàn toàn thử ngoại tuyến."
+                    },
+                    {
+                        "idx":  24,
+                        "brand":  "Samsung",
+                        "name":  "Galaxy A35 5G / Galaxy A55 5G / A56 5G",
+                        "model":  "SM-A356B / SM-A556B",
+                        "soc":  "Exynos 1380 / 1480 / 1580",
+                        "chip_vendor":  "Samsung Exynos",
+                        "tee_hw":  "Chip độc lập Knox Vault (.weaver)",
+                        "tee_type_codes":  [
+
+                                           ],
+                        "tee_codes_source":  "none",
+                        "status":  "none",
+                        "status_raw":  "Không áp dụng được",
+                        "note":  "Samsung đã đưa chip Knox Vault (.weaver) xuống cả phân khúc tầm trung Galaxy A mới."
+                    },
+                    {
+                        "idx":  25,
+                        "brand":  "Huawei",
+                        "name":  "Huawei P10 / P10 Plus / Mate 9",
+                        "model":  "VTR-L09 / VKY-L29 / MHA-L29",
+                        "soc":  "Kirin 960 (hi3660)",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v1",
+                        "tee_type_codes":  [
+                                               1
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Trích xuất khóa qua USB VCOM và giải mã FDE / FBE đời đầu."
+                    },
+                    {
+                        "idx":  26,
+                        "brand":  "Huawei",
+                        "name":  "Huawei P20 / P20 Pro / Mate 10 Pro",
+                        "model":  "EML-L29 / CLT-L29 / BLA-L29",
+                        "soc":  "Kirin 970 (hi3670)",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2 (HIKM)",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Chụp bảng 30 khe khóa ufs_keys + ufs_master_key và giải mã Huawei FBE2."
+                    },
+                    {
+                        "idx":  27,
+                        "brand":  "Huawei",
+                        "name":  "Huawei P30 / P30 Pro",
+                        "model":  "ELE-L29 / VOG-L29",
+                        "soc":  "Kirin 980 (hi3680)",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2 (HIKM)",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ đầy đủ CKirinCryptoEngine + CCryptContextHuawei AES-256-GCM."
+                    },
+                    {
+                        "idx":  28,
+                        "brand":  "Huawei",
+                        "name":  "Huawei Mate 20 / Mate 20 Pro / Mate 20 X",
+                        "model":  "HMA-L29 / LYA-L29 / EVR-L29",
+                        "soc":  "Kirin 980 (hi3680)",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2 (HIKM)",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ giả lập TrustedCore giải bọc HIKM blob và dò PIN/Pattern."
+                    },
+                    {
+                        "idx":  29,
+                        "brand":  "Huawei",
+                        "name":  "Huawei P30 Lite / Nova 3i / Y9 (2019)",
+                        "model":  "MAR-LX1M / INE-LX2 / JKM-LX2",
+                        "soc":  "Kirin 710 / 710F",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v1/v2",
+                        "tee_type_codes":  [
+                                               1,
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Dòng tầm trung Huawei rất phổ biến tại Việt Nam; hỗ trợ đầy đủ."
+                    },
+                    {
+                        "idx":  30,
+                        "brand":  "Huawei",
+                        "name":  "Huawei Nova 5T",
+                        "model":  "YAL-L21",
+                        "soc":  "Kirin 980 (hi3680)",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Cấu trúc tương đương P30; hỗ trợ chụp KirinCryptoEngine."
+                    },
+                    {
+                        "idx":  31,
+                        "brand":  "Huawei",
+                        "name":  "Huawei Nova 7i / P40 Lite",
+                        "model":  "JNY-LX1 / JNY-LX2",
+                        "soc":  "Kirin 810",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Áp dụng trên các lô máy chưa bị đốt eFuse khóa VCOM."
+                    },
+                    {
+                        "idx":  32,
+                        "brand":  "Huawei",
+                        "name":  "Huawei Mate 30 / P40 Pro (Lô đầu)",
+                        "model":  "TAS-L29 / ELS-NX9",
+                        "soc":  "Kirin 990 4G / 5G",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "limited",
+                        "status_raw":  "Giới hạn (Tùy lô eFuse)",
+                        "note":  "Chỉ các lô xuất xưởng sớm chưa đốt cầu chì VCOM mới trích xuất được."
+                    },
+                    {
+                        "idx":  33,
+                        "brand":  "Huawei",
+                        "name":  "Huawei Mate 40 / Mate 60 / Pura 70",
+                        "model":  "NOH-NX9 / ALN-AL00 / HBN-LX9",
+                        "soc":  "Kirin 9000 / 9000S / 9010",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "TrustedCore mới + eFuse khóa VCOM",
+                        "tee_type_codes":  [
+                                               1,
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "none",
+                        "status_raw":  "Không áp dụng được",
+                        "note":  "Đã vá hoàn toàn BootROM/xloader ở cấp silicon."
+                    },
+                    {
+                        "idx":  34,
+                        "brand":  "Honor",
+                        "name":  "Honor 8X / Honor 9X / Honor 10 Lite",
+                        "model":  "JSN-L22 / STK-LX2 / HRY-LX1",
+                        "soc":  "Kirin 710 / 710F",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v1/v2",
+                        "tee_type_codes":  [
+                                               1,
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Dùng chung kiến trúc KirinCryptoEngine với Huawei."
+                    },
+                    {
+                        "idx":  35,
+                        "brand":  "Honor",
+                        "name":  "Honor 10 / Honor Play / View 10",
+                        "model":  "COL-L29 / COR-L29 / BKL-L09",
+                        "soc":  "Kirin 970",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ đầy đủ giải mã FBE2 + 30-slot UFS."
+                    },
+                    {
+                        "idx":  36,
+                        "brand":  "Honor",
+                        "name":  "Honor 20 / Honor 20 Pro / View 20",
+                        "model":  "YAL-L21 / YAL-L41 / PCT-L29",
+                        "soc":  "Kirin 980",
+                        "chip_vendor":  "HiSilicon",
+                        "tee_hw":  "Huawei TrustedCore v2",
+                        "tee_type_codes":  [
+                                               2
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ đầy đủ qua CKirinCryptoEngine."
+                    },
+                    {
+                        "idx":  37,
+                        "brand":  "OPPO",
+                        "name":  "OPPO A1k / A11k / A12 / A15 / A15s",
+                        "model":  "CPH1923 / CPH2083 / CPH2185",
+                        "soc":  "MT6762 / MT6765 (Helio P22 / P35)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "TrustKernel T6 / Kinibi",
+                        "tee_type_codes":  [
+                                               4,
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ chụp CPhysicalCryptoEngine qua BROM MediaTek."
+                    },
+                    {
+                        "idx":  38,
+                        "brand":  "OPPO",
+                        "name":  "OPPO A16 / A17 / A31 / A54 / A55 4G",
+                        "model":  "CPH2269 / CPH2477 / CPH2015 / CPH2239",
+                        "soc":  "MT6765 (Helio G35 / P35)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / T6",
+                        "tee_type_codes":  [
+                                               4,
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Giải mã được FBE v1/v2 (.spblob/.secdis) và dò PIN/Pattern trên GPU."
+                    },
+                    {
+                        "idx":  39,
+                        "brand":  "OPPO",
+                        "name":  "OPPO F7 / F9 / F11 / F11 Pro",
+                        "model":  "CPH1819 / CPH1823 / CPH1911",
+                        "soc":  "MT6771 (Helio P60 / P70)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / T6",
+                        "tee_type_codes":  [
+                                               4,
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ cả FDE (bù LBA MediaTek) lẫn FBE."
+                    },
+                    {
+                        "idx":  40,
+                        "brand":  "OPPO",
+                        "name":  "OPPO Reno2 F / Reno4 Lite / A93",
+                        "model":  "CPH1989 / CPH2125",
+                        "soc":  "MT6771 (P70) / MT6779 (Helio P90/P95)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi",
+                        "tee_type_codes":  [
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Áp dụng trên các model Helio P-series."
+                    },
+                    {
+                        "idx":  41,
+                        "brand":  "OPPO",
+                        "name":  "OPPO Find X6 / Find X7 / Find X8 Pro",
+                        "model":  "PGEM10 / PHZ110 / PKC110",
+                        "soc":  "Snapdragon 8 Gen 2/3 / Dimensity 9300/9400",
+                        "chip_vendor":  "Qualcomm / MediaTek",
+                        "tee_hw":  "QSEE / Dimensity ROM mới",
+                        "tee_type_codes":  [
+                                               0
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "none",
+                        "status_raw":  "Không áp dụng được",
+                        "note":  "Chip flagship đời mới đã khóa cứng BootROM và Hardware Key Ladder."
+                    },
+                    {
+                        "idx":  42,
+                        "brand":  "Realme",
+                        "name":  "Realme C1 / C2 / C3 / C11 / C12 / C15",
+                        "model":  "RMX1941 / RMX2020 / RMX2185",
+                        "soc":  "MT6762 (P22) / MT6765 (G35) / MT6769 (G70)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "TrustKernel T6 / Kinibi",
+                        "tee_type_codes":  [
+                                               4,
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ đầy đủ CMtkCryptoEngine."
+                    },
+                    {
+                        "idx":  43,
+                        "brand":  "Realme",
+                        "name":  "Realme 6 / Realme 7 / Realme 8 4G",
+                        "model":  "RMX2001 / RMX2151 / RMX3085",
+                        "soc":  "MT6785 (Helio G90T / G95)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ giải mã FBE và dò PIN/Pattern ngoại tuyến."
+                    },
+                    {
+                        "idx":  44,
+                        "brand":  "Realme",
+                        "name":  "Realme C11 (2021) / C21Y / C25Y / C30 / C31 / C35",
+                        "model":  "RMX3231 / RMX3261 / RMX3501 / RMX3511",
+                        "soc":  "Unisoc SC9863A / T610 / T612 / T616",
+                        "chip_vendor":  "Unisoc",
+                        "tee_hw":  "Unisoc TrustOS",
+                        "tee_type_codes":  [
+                                               8
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Áp dụng qua CSpreadtrumCryptoEngine + plugin Spreadtrum (silicon trước vá FDL)."
+                    },
+                    {
+                        "idx":  45,
+                        "brand":  "Vivo",
+                        "name":  "Vivo Y91C / Y11 (2023) / Y12 / Y15 / Y17 / Y20G",
+                        "model":  "Vivo 1820 / 1904 / 1901 / 1902",
+                        "soc":  "MT6762 (P22) / MT6765 (P35) / MT6769 (G80)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "TrustKernel T6 / Kinibi / Soter",
+                        "tee_type_codes":  [
+                                               3,
+                                               4,
+                                               5
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ đầy đủ qua CMtkCryptoEngine."
+                    },
+                    {
+                        "idx":  46,
+                        "brand":  "Vivo",
+                        "name":  "Vivo Y21 / Y21s / Y33s",
+                        "model":  "V2111 / V2110",
+                        "soc":  "MT6765 (P35) / MT6769V (Helio G80)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Không có chip .weaver độc lập; hỗ trợ mở khóa FBE ngoại tuyến."
+                    },
+                    {
+                        "idx":  47,
+                        "brand":  "Nokia",
+                        "name":  "Nokia G10 / Nokia G20",
+                        "model":  "TA-1334 / TA-1336",
+                        "soc":  "MT6762G (G25) / MT6765G (Helio G35)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "TrustKernel T6 / OP-TEE",
+                        "tee_type_codes":  [
+                                               4,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ qua CMtkCryptoEngine."
+                    },
+                    {
+                        "idx":  48,
+                        "brand":  "Nokia",
+                        "name":  "Nokia C20 / C21 / C31 / G21",
+                        "model":  "TA-1352 / TA-1396 / TA-1418",
+                        "soc":  "Unisoc SC9863A / T606",
+                        "chip_vendor":  "Unisoc",
+                        "tee_hw":  "Unisoc TrustOS",
+                        "tee_type_codes":  [
+                                               8
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Hỗ trợ qua CSpreadtrumCryptoEngine + plugin Spreadtrum."
+                    },
+                    {
+                        "idx":  49,
+                        "brand":  "Motorola",
+                        "name":  "Moto E6s / Moto E7 / Moto G8 Power Lite",
+                        "model":  "XT2053 / XT2095 / XT2055",
+                        "soc":  "MT6762 (Helio P22) / MT6765 (P35 / G25)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "Trustonic Kinibi / OP-TEE",
+                        "tee_type_codes":  [
+                                               5,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ qua CMtkCryptoEngine."
+                    },
+                    {
+                        "idx":  50,
+                        "brand":  "Motorola",
+                        "name":  "Moto E20 / Moto E32 / Moto E13",
+                        "model":  "XT2155 / XT2227 / XT2345",
+                        "soc":  "Unisoc T606",
+                        "chip_vendor":  "Unisoc",
+                        "tee_hw":  "Unisoc TrustOS",
+                        "tee_type_codes":  [
+                                               8
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Áp dụng trên các lô chip T606 trước bản vá BootROM FDL."
+                    },
+                    {
+                        "idx":  51,
+                        "brand":  "Infinix / Tecno",
+                        "name":  "Infinix Hot 9 / Hot 10 / Tecno Spark 5 / Spark 7",
+                        "model":  "X655 / X682 / KD7 / KF6",
+                        "soc":  "MT6762 / MT6765 / MT6769 (Helio A25/P22/G70)",
+                        "chip_vendor":  "MediaTek",
+                        "tee_hw":  "TrustKernel T6 / OP-TEE",
+                        "tee_type_codes":  [
+                                               4,
+                                               7
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies",
+                        "status_raw":  "Áp dụng được",
+                        "note":  "Hỗ trợ đầy đủ qua CMtkCryptoEngine."
+                    },
+                    {
+                        "idx":  52,
+                        "brand":  "Infinix / Tecno",
+                        "name":  "Infinix Smart 6 / Hot 12i / Tecno Pop 5 LTE",
+                        "model":  "X6511 / X6516 / BD4",
+                        "soc":  "Unisoc SC9863A / T606",
+                        "chip_vendor":  "Unisoc",
+                        "tee_hw":  "Unisoc TrustOS / T6",
+                        "tee_type_codes":  [
+                                               4,
+                                               8
+                                           ],
+                        "tee_codes_source":  "keyword",
+                        "status":  "applies_plugin",
+                        "status_raw":  "Áp dụng được (Cần Plugin)",
+                        "note":  "Hỗ trợ qua CSpreadtrumCryptoEngine + plugin Spreadtrum."
+                    },
+                    {
+                        "idx":  53,
+                        "brand":  "Google",
+                        "name":  "Pixel 3 / 4 / 5 / 6 / 7 / 8 / 9 Series",
+                        "model":  "G013A / GD1YQ / GLU0G / GP4BC / GUR25",
+                        "soc":  "Snapdragon 845–765G / Google Tensor G1–G4",
+                        "chip_vendor":  "Qualcomm / Google",
+                        "tee_hw":  "Chip độc lập Titan M / Titan M2 (.weaver)",
+                        "tee_type_codes":  [
+
+                                           ],
+                        "tee_codes_source":  "none",
+                        "status":  "none",
+                        "status_raw":  "Không áp dụng được",
+                        "note":  "Toàn bộ dòng Pixel gắn chip vật lý Titan M/M2 lưu khóa Weaver ngoài ổ cứng."
+                    },
+                    {
+                        "idx":  54,
+                        "brand":  "Apple",
+                        "name":  "iPhone 7 -> iPhone 16 Pro Max (Đối chiếu)",
+                        "model":  "A1778 -> A3296",
+                        "soc":  "Apple A10 Fusion -> Apple A18 Pro",
+                        "chip_vendor":  "Apple",
+                        "tee_hw":  "Secure Enclave Processor (SEP)",
+                        "tee_type_codes":  [
+
+                                           ],
+                        "tee_codes_source":  "none",
+                        "status":  "none",
+                        "status_raw":  "Không áp dụng được",
+                        "note":  "MOBILedit không mở khóa màn hình iPhone; chỉ dò mật khẩu bản sao lưu iTunes (BackupKeyBag)."
+                    }
+                ],
+    "coverage":  {
+                     "total_devices":  54,
+                     "total_soc":  31,
+                     "by_tee_type":  {
+                                         "7":  13,
+                                         "9":  3,
+                                         "3":  2,
+                                         "2":  11,
+                                         "(none/weaver)":  4,
+                                         "1":  4,
+                                         "4":  10,
+                                         "0":  3,
+                                         "5":  24,
+                                         "8":  6
+                                     },
+                     "by_status":  {
+                                       "unknown":  0,
+                                       "limited":  3,
+                                       "applies_plugin":  9,
+                                       "none":  7,
+                                       "applies":  35
+                                   },
+                     "by_tee_source":  {
+                                           "keyword":  55,
+                                           "none":  6,
+                                           "explicit":  24
+                                       }
+                 }
+}
