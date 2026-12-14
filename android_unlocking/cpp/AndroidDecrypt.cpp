@@ -3431,46 +3431,91 @@ longlong *FUN_1403ec3e0(longlong param_1, longlong *param_2, undefined8 param_3,
     int iVar15;
     undefined8 *puVar16;
     undefined8 *puVar17;
-    ulonglong *local_180;
-    ulonglong *local_178;
-    longlong local_170;
-    longlong *local_168;
-    longlong *plStack_160;
-    longlong local_158;
-    undefined1 local_150;
-    unsigned long long uStack_14f;               /* Ghidra: undefined7 — 7 byte
-                                                 * còn lại của union path string */
-    undefined8 local_140;
-    ulonglong local_138;
-    longlong *local_130;
-    longlong *plStack_128;
-    longlong local_120;
-    undefined8 local_118;
-    longlong *local_110;
-    void *local_108;
-    undefined8 uStack_100;
-    undefined8 local_f8;
-    ulonglong local_f0;
-    void *local_e8;
-    undefined8 uStack_e0;
-    undefined8 local_d8;
-    ulonglong local_d0;
-    void *local_c8;
-    undefined8 uStack_c0;
-    undefined8 local_b8;
-    ulonglong local_b0;
-    void *local_a8;
-    undefined8 uStack_a0;
-    undefined8 local_98;
-    ulonglong local_90;
-    void *local_88;
-    undefined8 uStack_80;
-    undefined8 local_78;
-    ulonglong local_70;
-    void *local_68;
-    undefined8 uStack_60;
-    undefined8 local_58;
-    ulonglong local_50;
+    struct {
+        ulonglong *local_180;
+        ulonglong *local_178;
+        longlong local_170;
+        longlong *local_168;
+        longlong *plStack_160;
+        longlong local_158;
+        union {
+            struct {
+                undefined1 local_150;
+                uint8_t pad_14f[7];
+            };
+            ulonglong uFull_150;
+        };
+        undefined8 uStack_148;
+        undefined8 local_140;
+        ulonglong local_138;
+        longlong *local_130;
+        longlong *plStack_128;
+        longlong local_120;
+        undefined8 local_118;
+        longlong *local_110;
+        void *local_108;
+        undefined8 uStack_100;
+        undefined8 local_f8;
+        ulonglong local_f0;
+        void *local_e8;
+        undefined8 uStack_e0;
+        undefined8 local_d8;
+        ulonglong local_d0;
+        void *local_c8;
+        undefined8 uStack_c0;
+        undefined8 local_b8;
+        ulonglong local_b0;
+        void *local_a8;
+        undefined8 uStack_a0;
+        undefined8 local_98;
+        ulonglong local_90;
+        void *local_88;
+        undefined8 uStack_80;
+        undefined8 local_78;
+        ulonglong local_70;
+        void *local_68;
+        undefined8 uStack_60;
+        undefined8 local_58;
+        ulonglong local_50;
+    } sf = {};
+    auto &local_180 = sf.local_180;
+    auto &local_178 = sf.local_178;
+    auto &local_170 = sf.local_170;
+    auto &local_168 = sf.local_168;
+    auto &plStack_160 = sf.plStack_160;
+    auto &local_158 = sf.local_158;
+    auto &local_150 = sf.local_150;
+    auto &local_140 = sf.local_140;
+    auto &local_138 = sf.local_138;
+    auto &local_130 = sf.local_130;
+    auto &plStack_128 = sf.plStack_128;
+    auto &local_120 = sf.local_120;
+    auto &local_118 = sf.local_118;
+    auto &local_110 = sf.local_110;
+    auto &local_108 = sf.local_108;
+    auto &uStack_100 = sf.uStack_100;
+    auto &local_f8 = sf.local_f8;
+    auto &local_f0 = sf.local_f0;
+    auto &local_e8 = sf.local_e8;
+    auto &uStack_e0 = sf.uStack_e0;
+    auto &local_d8 = sf.local_d8;
+    auto &local_d0 = sf.local_d0;
+    auto &local_c8 = sf.local_c8;
+    auto &uStack_c0 = sf.uStack_c0;
+    auto &local_b8 = sf.local_b8;
+    auto &local_b0 = sf.local_b0;
+    auto &local_a8 = sf.local_a8;
+    auto &uStack_a0 = sf.uStack_a0;
+    auto &local_98 = sf.local_98;
+    auto &local_90 = sf.local_90;
+    auto &local_88 = sf.local_88;
+    auto &uStack_80 = sf.uStack_80;
+    auto &local_78 = sf.local_78;
+    auto &local_70 = sf.local_70;
+    auto &local_68 = sf.local_68;
+    auto &uStack_60 = sf.uStack_60;
+    auto &local_58 = sf.local_58;
+    auto &local_50 = sf.local_50;
 
     iVar15 = (int)param_3;
     /* Ghidra 3315-3320: acquire-ref ctrl {param_1+0x30} — ++_Uses qua
@@ -3612,12 +3657,7 @@ longlong *FUN_1403ec3e0(longlong param_1, longlong *param_2, undefined8 param_3,
                 }
             }
             if (local_138 < 0x10) goto LAB_1403ecbcf;
-            plVar4 = reinterpret_cast<longlong *>(
-                static_cast<ulonglong>(local_150) |
-                (static_cast<ulonglong>(uStack_14f) << 8));
-                                         /* Ghidra: CONCAT71(uStack_14f,
-                                          * local_150) — heap pointer 8 byte
-                                          * từ union path string */
+            plVar4 = reinterpret_cast<longlong *>(sf.uFull_150);
             plVar9 = plVar4;
             if ((0xfff < local_138 + 1) &&
                (plVar9 = reinterpret_cast<longlong *>(plVar4[-1]),
@@ -3668,11 +3708,7 @@ LAB_1403ecbc4:
                 }
             }
             if (0xf < local_138) {
-                plVar4 = reinterpret_cast<longlong *>(
-                    static_cast<ulonglong>(local_150) |
-                    (static_cast<ulonglong>(uStack_14f) << 8));
-                                         /* Ghidra: CONCAT71(uStack_14f,
-                                          * local_150) */
+                plVar4 = reinterpret_cast<longlong *>(sf.uFull_150);
                 plVar9 = plVar4;
                 if ((0xfff < local_138 + 1) &&
                    (plVar9 = reinterpret_cast<longlong *>(plVar4[-1]),
@@ -3722,11 +3758,7 @@ LAB_1403ecbc4:
                                  0xc0));
             }
             if (0xf < local_138) {
-                pvVar11 = reinterpret_cast<void *>(
-                    static_cast<ulonglong>(local_150) |
-                    (static_cast<ulonglong>(uStack_14f) << 8));
-                                         /* Ghidra: CONCAT71(uStack_14f,
-                                          * local_150) */
+                pvVar11 = reinterpret_cast<void *>(sf.uFull_150);
                 pvVar13 = pvVar11;
                 if ((0xfff < local_138 + 1) &&
                    (pvVar13 = *(void **)((longlong)pvVar11 + -8),
@@ -3804,11 +3836,7 @@ LAB_1403ec6b6:
                 }
             }
             if (0xf < local_138) {
-                plVar4 = reinterpret_cast<longlong *>(
-                    static_cast<ulonglong>(local_150) |
-                    (static_cast<ulonglong>(uStack_14f) << 8));
-                                         /* Ghidra: CONCAT71(uStack_14f,
-                                          * local_150) */
+                plVar4 = reinterpret_cast<longlong *>(sf.uFull_150);
                 plVar9 = plVar4;
                 if ((0xfff < local_138 + 1) &&
                    (plVar9 = reinterpret_cast<longlong *>(plVar4[-1]),
@@ -4028,22 +4056,38 @@ undefined8 *FUN_1403ecf60(undefined8 *param_1, longlong *param_2)
     longlong ****pppplVar16;
     longlong ****pppplVar17;
     longlong ****pppplVar18;
-    longlong ****local_res18;
+    longlong ****local_res18 = nullptr;
     longlong *local_res20;
-    longlong ****local_c8;
-    longlong ****pppplStack_c0;
-    longlong ****local_b8;
-    longlong ****pppplStack_b0;
-    longlong ****local_a8;
-    longlong ****local_a0;
-    longlong ****local_98;
-    longlong ****pppplStack_90;
-    longlong ****local_88;
-    longlong ****pppplStack_80;
-    longlong ****local_70;
-    longlong ****local_68;
-    longlong ****local_60;
-    longlong ****local_58;
+    struct {
+        longlong ****local_c8;
+        longlong ****pppplStack_c0;
+        longlong ****local_b8;
+        longlong ****pppplStack_b0;
+        longlong ****local_a8;
+        longlong ****local_a0;
+        longlong ****local_98;
+        longlong ****pppplStack_90;
+        longlong ****local_88;
+        longlong ****pppplStack_80;
+        longlong ****local_70;
+        longlong ****local_68;
+        longlong ****local_60;
+        longlong ****local_58;
+    } sf = {};
+    auto &local_c8 = sf.local_c8;
+    auto &pppplStack_c0 = sf.pppplStack_c0;
+    auto &local_b8 = sf.local_b8;
+    auto &pppplStack_b0 = sf.pppplStack_b0;
+    auto &local_a8 = sf.local_a8;
+    auto &local_a0 = sf.local_a0;
+    auto &local_98 = sf.local_98;
+    auto &pppplStack_90 = sf.pppplStack_90;
+    auto &local_88 = sf.local_88;
+    auto &pppplStack_80 = sf.pppplStack_80;
+    auto &local_70 = sf.local_70;
+    auto &local_68 = sf.local_68;
+    auto &local_60 = sf.local_60;
+    auto &local_58 = sf.local_58;
 
     pppplVar13 = (longlong ****)0x0;
     local_res20 = param_2;
@@ -4884,7 +4928,7 @@ ulonglong FUN_1403ee2e0(longlong *param_1, undefined8 *param_2,
     uint uVar2;
     int *piVar3;
     undefined8 uVar4;
-    undefined8 extraout_var;               /* Ghidra: undefined7 — local không
+    undefined8 extraout_var = 0;           /* Ghidra: undefined7 — local không
                                            * được ghi (artifact) */
     ulonglong uVar5;
     uint uVar6;
@@ -4990,69 +5034,149 @@ byte FUN_1403ee390(longlong param_1, undefined8 *param_2, uint param_3,
     size_t sVar24;
     undefined8 local_res8;
     undefined8 *local_res20;
-    undefined8 ******local_258;
-    undefined8 ******ppppppuStack_250;
-    undefined8 ******local_248;
-    undefined8 ******ppppppuStack_240;
-    char ****local_238;
-    undefined8 uStack_230;
-    undefined8 local_228;
-    ulonglong local_220;
-    undefined8 local_218;
-    longlong *local_210;
-    void *local_208;
-    void *pvStack_200;
-    void *local_1f8;
-    void *pvStack_1f0;
-    void *local_1e8;
-    undefined8 uStack_1e0;
-    undefined8 local_1d8;
-    ulonglong uStack_1d0;
-    undefined1 local_1c8;
-    undefined8 uStack_1c7;                /* Ghidra: undefined7 */
-    undefined8 local_1b8;
-    ulonglong uStack_1b0;
-    undefined1 local_1a8;
-    undefined8 uStack_1a7;                /* Ghidra: undefined7 */
-    undefined8 local_198;
-    ulonglong uStack_190;
-    longlong local_188;
-    longlong local_180;
-    undefined4 local_168;
-    int local_164;
-    char local_160;
-    undefined8 local_158;
-    undefined8 uStack_150;
-    undefined8 local_148;
-    undefined8 uStack_140;
-    undefined8 local_138;
-    undefined8 local_130;
-    undefined8 local_128;
-    undefined8 local_120;
-    undefined8 uStack_118;
-    undefined8 local_110;
-    undefined8 local_108;
-    undefined8 local_100;
-    undefined8 uStack_f8;
-    undefined8 local_f0;
-    undefined8 local_e8;
-    longlong local_e0;
-    undefined8 local_d8;
-    undefined8 uStack_d0;
-    undefined8 local_c8;
-    undefined8 uStack_c0;
-    undefined8 local_b0;
-    undefined8 uStack_a8;
-    undefined8 local_a0;
-    undefined8 local_98;
-    undefined8 local_90;
-    undefined8 uStack_88;
-    undefined8 local_80;
-    undefined8 local_78;
-    undefined8 local_70;
-    undefined8 uStack_68;
-    undefined8 local_60;
-    undefined8 local_58;
+    struct {
+        undefined8 ******local_258;
+        undefined8 ******ppppppuStack_250;
+        undefined8 ******local_248;
+        undefined8 ******ppppppuStack_240;
+        char ****local_238;
+        undefined8 uStack_230;
+        undefined8 local_228;
+        ulonglong local_220;
+        undefined8 local_218;
+        longlong *local_210;
+        void *local_208;
+        void *pvStack_200;
+        void *local_1f8;
+        void *pvStack_1f0;
+        void *local_1e8;
+        undefined8 uStack_1e0;
+        undefined8 local_1d8;
+        ulonglong uStack_1d0;
+        union {
+            struct {
+                undefined1 local_1c8;
+                uint8_t pad_1c7[7];
+            };
+            ulonglong uFull_1c8;
+        };
+        undefined8 uStack_1c0;
+        undefined8 local_1b8;
+        ulonglong uStack_1b0;
+        union {
+            struct {
+                undefined1 local_1a8;
+                uint8_t pad_1a7[7];
+            };
+            ulonglong uFull_1a8;
+        };
+        undefined8 uStack_1a0;
+        undefined8 local_198;
+        ulonglong uStack_190;
+        longlong local_188;
+        longlong local_180;
+        longlong local_178;
+        undefined8 local_170;
+        undefined4 local_168;
+        int local_164;
+        char local_160;
+        char pad_15f[7];
+        undefined8 local_158;
+        undefined8 uStack_150;
+        undefined8 local_148;
+        undefined8 uStack_140;
+        undefined8 local_138;
+        undefined8 local_130;
+        undefined8 local_128;
+        undefined8 local_120;
+        undefined8 uStack_118;
+        undefined8 local_110;
+        undefined8 local_108;
+        undefined8 local_100;
+        undefined8 uStack_f8;
+        undefined8 local_f0;
+        undefined8 local_e8;
+        longlong local_e0;
+        undefined8 local_d8;
+        undefined8 uStack_d0;
+        undefined8 local_c8;
+        undefined8 uStack_c0;
+        undefined8 pad_b8;
+        undefined8 local_b0;
+        undefined8 uStack_a8;
+        undefined8 local_a0;
+        undefined8 local_98;
+        undefined8 local_90;
+        undefined8 uStack_88;
+        undefined8 local_80;
+        undefined8 local_78;
+        undefined8 local_70;
+        undefined8 uStack_68;
+        undefined8 local_60;
+        undefined8 local_58;
+        undefined8 pad_50[2];
+    } sf = {};
+    auto &local_258 = sf.local_258;
+    auto &ppppppuStack_250 = sf.ppppppuStack_250;
+    auto &local_248 = sf.local_248;
+    auto &ppppppuStack_240 = sf.ppppppuStack_240;
+    auto &local_238 = sf.local_238;
+    auto &uStack_230 = sf.uStack_230;
+    auto &local_228 = sf.local_228;
+    auto &local_220 = sf.local_220;
+    auto &local_218 = sf.local_218;
+    auto &local_210 = sf.local_210;
+    auto &local_208 = sf.local_208;
+    auto &pvStack_200 = sf.pvStack_200;
+    auto &local_1f8 = sf.local_1f8;
+    auto &pvStack_1f0 = sf.pvStack_1f0;
+    auto &local_1e8 = sf.local_1e8;
+    auto &uStack_1e0 = sf.uStack_1e0;
+    auto &local_1d8 = sf.local_1d8;
+    auto &uStack_1d0 = sf.uStack_1d0;
+    auto &local_1c8 = sf.local_1c8;
+    auto &local_1b8 = sf.local_1b8;
+    auto &uStack_1b0 = sf.uStack_1b0;
+    auto &local_1a8 = sf.local_1a8;
+    auto &local_198 = sf.local_198;
+    auto &uStack_190 = sf.uStack_190;
+    auto &local_188 = sf.local_188;
+    auto &local_180 = sf.local_180;
+    auto &local_168 = sf.local_168;
+    auto &local_164 = sf.local_164;
+    auto &local_160 = sf.local_160;
+    auto &local_158 = sf.local_158;
+    auto &uStack_150 = sf.uStack_150;
+    auto &local_148 = sf.local_148;
+    auto &uStack_140 = sf.uStack_140;
+    auto &local_138 = sf.local_138;
+    auto &local_130 = sf.local_130;
+    auto &local_128 = sf.local_128;
+    auto &local_120 = sf.local_120;
+    auto &uStack_118 = sf.uStack_118;
+    auto &local_110 = sf.local_110;
+    auto &local_108 = sf.local_108;
+    auto &local_100 = sf.local_100;
+    auto &uStack_f8 = sf.uStack_f8;
+    auto &local_f0 = sf.local_f0;
+    auto &local_e8 = sf.local_e8;
+    auto &local_e0 = sf.local_e0;
+    auto &local_d8 = sf.local_d8;
+    auto &uStack_d0 = sf.uStack_d0;
+    auto &local_c8 = sf.local_c8;
+    auto &uStack_c0 = sf.uStack_c0;
+    auto &local_b0 = sf.local_b0;
+    auto &uStack_a8 = sf.uStack_a8;
+    auto &local_a0 = sf.local_a0;
+    auto &local_98 = sf.local_98;
+    auto &local_90 = sf.local_90;
+    auto &uStack_88 = sf.uStack_88;
+    auto &local_80 = sf.local_80;
+    auto &local_78 = sf.local_78;
+    auto &local_70 = sf.local_70;
+    auto &uStack_68 = sf.uStack_68;
+    auto &local_60 = sf.local_60;
+    auto &local_58 = sf.local_58;
     size_t sVar25;
 
     pppppcVar21 = (char *****)0x0;
@@ -5115,9 +5239,7 @@ LAB_1403ee523:
         bVar6 = false;
     }
     if ((pppppcVar20 != (char *****)0x0) && (0xf < uStack_1b0)) {
-        pvVar5 = (void *)(static_cast<ulonglong>(local_1c8) |
-                         (static_cast<ulonglong>(uStack_1c7) << 8));
-                                  /* Ghidra: CONCAT71(uStack_1c7, local_1c8) */
+        pvVar5 = reinterpret_cast<void *>(sf.uFull_1c8);
         pvVar19 = pvVar5;
         if ((0xfff < uStack_1b0 + 1) &&
             (pvVar19 = *(void **)((longlong)pvVar5 + -8),
@@ -5152,9 +5274,7 @@ LAB_1403ee523:
             *reinterpret_cast<undefined1 *>(ppvVar8) = 0;
         }
         if (0xf < uStack_1b0) {
-            pvVar5 = (void *)(static_cast<ulonglong>(local_1c8) |
-                             (static_cast<ulonglong>(uStack_1c7) << 8));
-                                  /* Ghidra: CONCAT71(uStack_1c7, local_1c8) */
+            pvVar5 = reinterpret_cast<void *>(sf.uFull_1c8);
             pvVar19 = pvVar5;
             if ((0xfff < uStack_1b0 + 1) &&
                 (pvVar19 = *(void **)((longlong)pvVar5 + -8),
@@ -5234,9 +5354,7 @@ LAB_1403ee99d:
                 *(undefined1 *)pppppppuVar12 = 0;
             }
             if (0xf < uStack_190) {
-                pvVar5 = (void *)(static_cast<ulonglong>(local_1a8) |
-                                 (static_cast<ulonglong>(uStack_1a7) << 8));
-                                  /* Ghidra: CONCAT71(uStack_1a7, local_1a8) */
+                pvVar5 = reinterpret_cast<void *>(sf.uFull_1a8);
                 pvVar19 = pvVar5;
                 if ((0xfff < uStack_190 + 1) &&
                     (pvVar19 = *(void **)((longlong)pvVar5 + -8),
@@ -5266,7 +5384,7 @@ LAB_1403ee81d:
             if (local_220 < 0x14) {
                 uVar23 = 0x7fffffffffffffff;
                 if (0x7fffffffffffffff - (local_220 >> 1) < local_220) {
-                    puVar13 = &DAT_8000000000000027;
+                    puVar13 = reinterpret_cast<undefined1 *>(static_cast<uintptr_t>(0x8000000000000027ULL));
 LAB_1403ee8da:
                     ppppcVar14 = (char ****)FUN_140e361a4((size_t)puVar13);
                     if (ppppcVar14 == (char ****)0x0) goto LAB_1403ee98c;
@@ -5358,9 +5476,7 @@ LAB_1403ee9a7:
                 *(undefined1 *)pppppppuVar12 = 0;
             }
             if (0xf < uStack_190) {
-                pvVar5 = (void *)(static_cast<ulonglong>(local_1a8) |
-                                 (static_cast<ulonglong>(uStack_1a7) << 8));
-                                  /* Ghidra: CONCAT71(uStack_1a7, local_1a8) */
+                pvVar5 = reinterpret_cast<void *>(sf.uFull_1a8);
                 pvVar19 = pvVar5;
                 if ((0xfff < uStack_190 + 1) &&
                     (pvVar19 = *(void **)((longlong)pvVar5 + -8),
@@ -5376,9 +5492,7 @@ LAB_1403eea9d:
             uStack_190 = 0xf;
             local_1a8 = 0;
             if (0xf < uStack_1b0) {
-                pvVar5 = (void *)(static_cast<ulonglong>(local_1c8) |
-                                 (static_cast<ulonglong>(uStack_1c7) << 8));
-                                  /* Ghidra: CONCAT71(uStack_1c7, local_1c8) */
+                pvVar5 = reinterpret_cast<void *>(sf.uFull_1c8);
                 pvVar19 = pvVar5;
                 if ((0xfff < uStack_1b0 + 1) &&
                     (pvVar19 = *(void **)((longlong)pvVar5 + -8),
@@ -5545,35 +5659,73 @@ undefined8 FUN_1403eed70(longlong param_1, undefined8 *param_2, undefined8 param
     size_t sVar11;
     undefined8 *local_res8;
     undefined8 *local_res18;
-    void *local_1c8;
-    undefined8 uStack_1c0;
-    longlong local_1b8;
-    ulonglong uStack_1b0;
-    undefined8 local_1a8;
-    longlong *local_1a0;
-    undefined8 local_198;
-    undefined8 uStack_190;
-    void *local_188;
-    undefined8 uStack_180;
-    longlong local_178;
-    ulonglong local_170;
-    undefined1 local_168;
-    undefined8 uStack_167;                        /* Ghidra: undefined7 */
-    undefined8 local_158;
-    ulonglong uStack_150;
-    void *local_148;
-    undefined8 uStack_140;
-    undefined8 local_138;
-    ulonglong uStack_130;
-    undefined8 local_110;
-    undefined8 uStack_108;
-    undefined8 local_100;
-    undefined8 uStack_f8;
-    undefined8 local_f0;
-    undefined8 uStack_e8;
-    undefined **local_e0;
-    undefined8 uStack_d8;
-    int local_c8 [44];
+    struct {
+        void *local_1c8;
+        undefined8 uStack_1c0;
+        longlong local_1b8;
+        ulonglong uStack_1b0;
+        undefined8 local_1a8;
+        longlong *local_1a0;
+        undefined8 local_198;
+        undefined8 uStack_190;
+        void *local_188;
+        undefined8 uStack_180;
+        longlong local_178;
+        ulonglong local_170;
+        union {
+            struct {
+                undefined1 local_168;
+                uint8_t pad_167[7];
+            };
+            ulonglong uFull_168;
+        };
+        undefined8 uStack_160;
+        undefined8 local_158;
+        ulonglong uStack_150;
+        void *local_148;
+        undefined8 uStack_140;
+        undefined8 local_138;
+        ulonglong uStack_130;
+        undefined8 pad_128[3];
+        undefined8 local_110;
+        undefined8 uStack_108;
+        undefined8 local_100;
+        undefined8 uStack_f8;
+        undefined8 local_f0;
+        undefined8 uStack_e8;
+        undefined **local_e0;
+        undefined8 uStack_d8;
+        undefined8 pad_d0;
+        int local_c8 [44];
+    } sf = {};
+    auto &local_1c8 = sf.local_1c8;
+    auto &uStack_1c0 = sf.uStack_1c0;
+    auto &local_1b8 = sf.local_1b8;
+    auto &uStack_1b0 = sf.uStack_1b0;
+    auto &local_1a8 = sf.local_1a8;
+    auto &local_1a0 = sf.local_1a0;
+    auto &local_198 = sf.local_198;
+    auto &uStack_190 = sf.uStack_190;
+    auto &local_188 = sf.local_188;
+    auto &uStack_180 = sf.uStack_180;
+    auto &local_178 = sf.local_178;
+    auto &local_170 = sf.local_170;
+    auto &local_168 = sf.local_168;
+    auto &local_158 = sf.local_158;
+    auto &uStack_150 = sf.uStack_150;
+    auto &local_148 = sf.local_148;
+    auto &uStack_140 = sf.uStack_140;
+    auto &local_138 = sf.local_138;
+    auto &uStack_130 = sf.uStack_130;
+    auto &local_110 = sf.local_110;
+    auto &uStack_108 = sf.uStack_108;
+    auto &local_100 = sf.local_100;
+    auto &uStack_f8 = sf.uStack_f8;
+    auto &local_f0 = sf.local_f0;
+    auto &uStack_e8 = sf.uStack_e8;
+    auto &local_e0 = sf.local_e0;
+    auto &uStack_d8 = sf.uStack_d8;
+    auto &local_c8 = sf.local_c8;
     size_t sVar12;
 
     if (*reinterpret_cast<longlong *>(param_1 + 0x30) != 0) {
@@ -5810,9 +5962,7 @@ LAB_1403ef2fc:
 LAB_1403ef34c:
     FUN_1403eae30((longlong)local_c8);
     if (0xf < uStack_150) {
-        pvVar3 = (void *)(static_cast<ulonglong>(local_168) |
-                         (static_cast<ulonglong>(uStack_167) << 8));
-        /* Ghidra: CONCAT71(uStack_167, local_168) */
+        pvVar3 = reinterpret_cast<void *>(sf.uFull_168);
         pvVar10 = pvVar3;
         if ((0xfff < uStack_150 + 1) &&
             (pvVar10 = *(void **)((longlong)pvVar3 + -8),
@@ -5963,22 +6113,46 @@ ulonglong FUN_1403ef590(longlong param_1, longlong *param_2)
     void *pvVar8;
     undefined8 *local_res8;
     longlong *local_res10;
-    undefined1 local_b8;
-    undefined8 uStack_b7;                        /* Ghidra: undefined7 */
-    undefined8 local_a8;
-    ulonglong uStack_a0;
-    undefined8 local_98;
-    longlong *local_90;
-    undefined8 local_88;
-    undefined8 uStack_80;
-    undefined8 local_68;
-    undefined8 uStack_60;
-    undefined8 local_58;
-    undefined8 uStack_50;
-    undefined8 local_48;
-    undefined8 uStack_40;
-    undefined **local_38;
-    undefined8 uStack_30;
+    struct {
+        union {
+            struct {
+                undefined1 local_b8;
+                uint8_t pad_b7[7];
+            };
+            ulonglong uFull_b8;
+        };
+        undefined8 uStack_b0;
+        undefined8 local_a8;
+        ulonglong uStack_a0;
+        undefined8 local_98;
+        longlong *local_90;
+        undefined8 local_88;
+        undefined8 uStack_80;
+        undefined8 pad_78[2];
+        undefined8 local_68;
+        undefined8 uStack_60;
+        undefined8 local_58;
+        undefined8 uStack_50;
+        undefined8 local_48;
+        undefined8 uStack_40;
+        undefined **local_38;
+        undefined8 uStack_30;
+    } sf = {};
+    auto &local_b8 = sf.local_b8;
+    auto &local_a8 = sf.local_a8;
+    auto &uStack_a0 = sf.uStack_a0;
+    auto &local_98 = sf.local_98;
+    auto &local_90 = sf.local_90;
+    auto &local_88 = sf.local_88;
+    auto &uStack_80 = sf.uStack_80;
+    auto &local_68 = sf.local_68;
+    auto &uStack_60 = sf.uStack_60;
+    auto &local_58 = sf.local_58;
+    auto &uStack_50 = sf.uStack_50;
+    auto &local_48 = sf.local_48;
+    auto &uStack_40 = sf.uStack_40;
+    auto &local_38 = sf.local_38;
+    auto &uStack_30 = sf.uStack_30;
 
     if (*reinterpret_cast<longlong *>(param_1 + 0x30) != 0) {
         atomicIncUses(reinterpret_cast<void *>(
@@ -5998,9 +6172,7 @@ ulonglong FUN_1403ef590(longlong param_1, longlong *param_2)
          * 2, "...AndroidDecrypt.cpp", 0x234) + operator<< + stream-dtor tail →
          * folded RAII */
         if (0xf < uStack_a0) {
-            pvVar3 = (void *)(static_cast<ulonglong>(local_b8) |
-                             (static_cast<ulonglong>(uStack_b7) << 8));
-            /* Ghidra: CONCAT71(uStack_b7, local_b8) */
+            pvVar3 = reinterpret_cast<void *>(sf.uFull_b8);
             pvVar8 = pvVar3;
             if ((0xfff < uStack_a0 + 1) &&
                 (pvVar8 = *(void **)((longlong)pvVar3 + -8),
@@ -6037,9 +6209,7 @@ ulonglong FUN_1403ef590(longlong param_1, longlong *param_2)
     uVar6 = FUN_1404192c0(puVar5, *reinterpret_cast<longlong **>(param_1 + 8),
                          2, plVar7, &local_68);
     if (0xf < uStack_a0) {
-        pvVar3 = (void *)(static_cast<ulonglong>(local_b8) |
-                         (static_cast<ulonglong>(uStack_b7) << 8));
-        /* Ghidra: CONCAT71(uStack_b7, local_b8) */
+        pvVar3 = reinterpret_cast<void *>(sf.uFull_b8);
         pvVar8 = pvVar3;
         if ((0xfff < uStack_a0 + 1) &&
             (pvVar8 = *(void **)((longlong)pvVar3 + -8),
@@ -6104,14 +6274,24 @@ ulonglong FUN_1403ef800(longlong param_1, longlong *param_2)
                                                   * local_res18[8] — sret slot;
                                                   * nguồn UNKNOWN */
     undefined8 *local_res20;
-    undefined8 local_68;
-    undefined8 uStack_60;
-    undefined8 local_58;
-    longlong *local_50;
-    longlong local_48;
-    longlong lStack_40;
-    longlong local_38;
-    longlong lStack_30;
+    struct {
+        undefined8 local_68;
+        undefined8 uStack_60;
+        undefined8 local_58;
+        longlong *local_50;
+        longlong local_48;
+        longlong lStack_40;
+        longlong local_38;
+        longlong lStack_30;
+    } sf = {};
+    auto &local_68 = sf.local_68;
+    auto &uStack_60 = sf.uStack_60;
+    auto &local_58 = sf.local_58;
+    auto &local_50 = sf.local_50;
+    auto &local_48 = sf.local_48;
+    auto &lStack_40 = sf.lStack_40;
+    auto &local_38 = sf.local_38;
+    auto &lStack_30 = sf.lStack_30;
 
     if (*reinterpret_cast<longlong *>(param_1 + 0x30) != 0) {
         atomicIncUses(reinterpret_cast<void *>(
@@ -6282,9 +6462,9 @@ ulonglong FUN_1403efbf0(longlong *param_1, undefined8 param_2,
     int iVar5;
     undefined8 uVar6;
     ulonglong uVar7;
-    undefined8 extraout_var;       /* Ghidra: undefined7 — local không được
+    undefined8 extraout_var = 0;   /* Ghidra: undefined7 — local không được
                                     * ghi (artifact) */
-    undefined8 extraout_var_00;
+    undefined8 extraout_var_00 = 0;
 
     if (*(int *)(*param_1 + 4) != 0) {
         return (ulonglong)1 | (((ulonglong)*param_1 >> 8) << 8);
@@ -6415,93 +6595,188 @@ bool FUN_1403efcc0(longlong *param_1, char param_2)
     undefined8 ****ppppuVar17;
     uint *puVar18;
     bool bVar19;
-    undefined8 *local_548;
-    longlong lStack_540;
-    ulonglong local_538;
-    ulonglong local_530;
-    void *local_528;
-    void *pvStack_520;
-    undefined8 local_518;
-    ulonglong local_510;
-    undefined8 *local_508;
-    undefined8 *local_500;
-    undefined8 *local_4f8;
-    void *local_4f0;
-    undefined8 uStack_4e8;
-    undefined8 local_4e0;
-    ulonglong local_4d8;
-    void *local_4d0;
-    undefined8 uStack_4c8;
-    undefined8 local_4c0;
-    ulonglong local_4b8;
-    uint *local_4b0;
-    uint *local_4a8;
-    longlong local_4a0;
-    undefined8 local_498;
-    longlong *local_490;
-    undefined8 local_488;
-    undefined8 local_480;
-    undefined8 local_478;
-    undefined8 local_470 [4];
-    undefined8 local_450 [4];
-    undefined8 local_430 [4];
-    undefined8 local_410 [5];
-    void *local_3e8;
-    undefined8 local_3e0;
-    longlong local_3d8;
-    undefined8 uStack_3d0;
-    undefined8 local_3c8;
-    undefined8 local_3c0;
-    undefined8 local_3b8;
-    undefined8 uStack_3b0;
-    undefined8 local_3a8;
-    undefined8 local_3a0;
-    undefined8 local_398;
-    undefined8 uStack_390;
-    undefined8 local_388;
-    undefined8 local_380;
-    undefined8 local_378;
-    undefined8 uStack_370;
-    undefined8 local_368;
-    undefined8 local_360;
-    int local_358;
-    undefined8 *local_320;
-    undefined4 local_318;                     /* Ghidra: local_318._0_4_ */
-    undefined4 local_314;                     /* Ghidra: local_318._4_4_ */
-    char local_310;
-    undefined8 ***local_308;
-    undefined8 uStack_300;
-    undefined8 local_2f8;
-    ulonglong local_2f0;
-    undefined8 local_2e8;
-    undefined8 local_2e0;
-    undefined8 local_2d8;
-    undefined8 local_2d0;
-    undefined8 uStack_2c8;
-    undefined8 local_2c0;
-    undefined8 local_2b8;
-    undefined8 local_2b0;
-    undefined8 uStack_2a8;
-    undefined8 local_2a0;
-    undefined8 local_298;
-    undefined8 local_288;
-    undefined8 uStack_280;
-    undefined8 local_278;
-    undefined8 local_270;
-    undefined8 local_260;
-    undefined8 uStack_258;
-    undefined8 local_250;
-    undefined8 local_248;
-    undefined8 local_240;
-    undefined8 uStack_238;
-    undefined8 local_230;
-    undefined8 local_228;
-    undefined8 local_220;
-    undefined8 uStack_218;
-    undefined8 local_210;
-    undefined8 local_208;
-    undefined8 local_1f8 [4];
-    undefined4 local_1d8 [104];
+    struct {
+        undefined8 *local_548;
+        longlong lStack_540;
+        ulonglong local_538;
+        ulonglong local_530;
+        void *local_528;
+        void *pvStack_520;
+        undefined8 local_518;
+        ulonglong local_510;
+        undefined8 *local_508;
+        undefined8 *local_500;
+        undefined8 *local_4f8;
+        void *local_4f0;
+        undefined8 uStack_4e8;
+        undefined8 local_4e0;
+        ulonglong local_4d8;
+        void *local_4d0;
+        undefined8 uStack_4c8;
+        undefined8 local_4c0;
+        ulonglong local_4b8;
+        uint *local_4b0;
+        uint *local_4a8;
+        longlong local_4a0;
+        undefined8 local_498;
+        longlong *local_490;
+        undefined8 local_488;
+        undefined8 local_480;
+        undefined8 local_478;
+        undefined8 local_470 [4];
+        undefined8 local_450 [4];
+        undefined8 local_430 [4];
+        undefined8 local_410 [5];
+        void *local_3e8;
+        undefined8 local_3e0;
+        longlong local_3d8;
+        undefined8 uStack_3d0;
+        undefined8 local_3c8;
+        undefined8 local_3c0;
+        undefined8 local_3b8;
+        undefined8 uStack_3b0;
+        undefined8 local_3a8;
+        undefined8 local_3a0;
+        undefined8 local_398;
+        undefined8 uStack_390;
+        undefined8 local_388;
+        undefined8 local_380;
+        undefined8 local_378;
+        undefined8 uStack_370;
+        undefined8 local_368;
+        undefined8 local_360;
+        int local_358;
+        int pad_354;
+        undefined8 pad_350[6];
+        undefined8 *local_320;
+        undefined4 local_318;                     /* Ghidra: local_318._0_4_ */
+        undefined4 local_314;                     /* Ghidra: local_318._4_4_ */
+        char local_310;
+        char pad_30f[7];
+        undefined8 ***local_308;
+        undefined8 uStack_300;
+        undefined8 local_2f8;
+        ulonglong local_2f0;
+        undefined8 local_2e8;
+        undefined8 local_2e0;
+        undefined8 local_2d8;
+        undefined8 local_2d0;
+        undefined8 uStack_2c8;
+        undefined8 local_2c0;
+        undefined8 local_2b8;
+        undefined8 local_2b0;
+        undefined8 uStack_2a8;
+        undefined8 local_2a0;
+        undefined8 local_298;
+        undefined8 pad_290;
+        undefined8 local_288;
+        undefined8 uStack_280;
+        undefined8 local_278;
+        undefined8 local_270;
+        undefined8 pad_268;
+        undefined8 local_260;
+        undefined8 uStack_258;
+        undefined8 local_250;
+        undefined8 local_248;
+        undefined8 local_240;
+        undefined8 uStack_238;
+        undefined8 local_230;
+        undefined8 local_228;
+        undefined8 local_220;
+        undefined8 uStack_218;
+        undefined8 local_210;
+        undefined8 local_208;
+        undefined8 pad_200;
+        undefined8 local_1f8 [4];
+        undefined4 local_1d8 [104];
+    } sf = {};
+    auto &local_548 = sf.local_548;
+    auto &lStack_540 = sf.lStack_540;
+    auto &local_538 = sf.local_538;
+    auto &local_530 = sf.local_530;
+    auto &local_528 = sf.local_528;
+    auto &pvStack_520 = sf.pvStack_520;
+    auto &local_518 = sf.local_518;
+    auto &local_510 = sf.local_510;
+    auto &local_508 = sf.local_508;
+    auto &local_500 = sf.local_500;
+    auto &local_4f8 = sf.local_4f8;
+    auto &local_4f0 = sf.local_4f0;
+    auto &uStack_4e8 = sf.uStack_4e8;
+    auto &local_4e0 = sf.local_4e0;
+    auto &local_4d8 = sf.local_4d8;
+    auto &local_4d0 = sf.local_4d0;
+    auto &uStack_4c8 = sf.uStack_4c8;
+    auto &local_4c0 = sf.local_4c0;
+    auto &local_4b8 = sf.local_4b8;
+    auto &local_4b0 = sf.local_4b0;
+    auto &local_4a8 = sf.local_4a8;
+    auto &local_4a0 = sf.local_4a0;
+    auto &local_498 = sf.local_498;
+    auto &local_490 = sf.local_490;
+    auto &local_488 = sf.local_488;
+    auto &local_480 = sf.local_480;
+    auto &local_478 = sf.local_478;
+    auto &local_470 = sf.local_470;
+    auto &local_450 = sf.local_450;
+    auto &local_430 = sf.local_430;
+    auto &local_410 = sf.local_410;
+    auto &local_3e8 = sf.local_3e8;
+    auto &local_3e0 = sf.local_3e0;
+    auto &local_3d8 = sf.local_3d8;
+    auto &uStack_3d0 = sf.uStack_3d0;
+    auto &local_3c8 = sf.local_3c8;
+    auto &local_3c0 = sf.local_3c0;
+    auto &local_3b8 = sf.local_3b8;
+    auto &uStack_3b0 = sf.uStack_3b0;
+    auto &local_3a8 = sf.local_3a8;
+    auto &local_3a0 = sf.local_3a0;
+    auto &local_398 = sf.local_398;
+    auto &uStack_390 = sf.uStack_390;
+    auto &local_388 = sf.local_388;
+    auto &local_380 = sf.local_380;
+    auto &local_378 = sf.local_378;
+    auto &uStack_370 = sf.uStack_370;
+    auto &local_368 = sf.local_368;
+    auto &local_360 = sf.local_360;
+    auto &local_358 = sf.local_358;
+    auto &local_320 = sf.local_320;
+    auto &local_318 = sf.local_318;
+    auto &local_314 = sf.local_314;
+    auto &local_310 = sf.local_310;
+    auto &local_308 = sf.local_308;
+    auto &uStack_300 = sf.uStack_300;
+    auto &local_2f8 = sf.local_2f8;
+    auto &local_2f0 = sf.local_2f0;
+    auto &local_2e8 = sf.local_2e8;
+    auto &local_2e0 = sf.local_2e0;
+    auto &local_2d8 = sf.local_2d8;
+    auto &local_2d0 = sf.local_2d0;
+    auto &uStack_2c8 = sf.uStack_2c8;
+    auto &local_2c0 = sf.local_2c0;
+    auto &local_2b8 = sf.local_2b8;
+    auto &local_2b0 = sf.local_2b0;
+    auto &uStack_2a8 = sf.uStack_2a8;
+    auto &local_2a0 = sf.local_2a0;
+    auto &local_298 = sf.local_298;
+    auto &local_288 = sf.local_288;
+    auto &uStack_280 = sf.uStack_280;
+    auto &local_278 = sf.local_278;
+    auto &local_270 = sf.local_270;
+    auto &local_260 = sf.local_260;
+    auto &uStack_258 = sf.uStack_258;
+    auto &local_250 = sf.local_250;
+    auto &local_248 = sf.local_248;
+    auto &local_240 = sf.local_240;
+    auto &uStack_238 = sf.uStack_238;
+    auto &local_230 = sf.local_230;
+    auto &local_228 = sf.local_228;
+    auto &local_220 = sf.local_220;
+    auto &uStack_218 = sf.uStack_218;
+    auto &local_210 = sf.local_210;
+    auto &local_208 = sf.local_208;
+    auto &local_1f8 = sf.local_1f8;
+    auto &local_1d8 = sf.local_1d8;
 
     if (param_1[6] != 0) {
         atomicIncUses(reinterpret_cast<void *>(param_1[6]));
@@ -7110,48 +7385,98 @@ undefined8 FUN_1403f0cc0(longlong *param_1, undefined8 param_2,
     undefined8 *local_res10;
     undefined8 *local_res18;
     undefined8 *local_res20;
-    void *local_3e8;
-    longlong lStack_3e0;
-    void *local_3d8;
-    undefined8 local_3d0;
-    undefined8 local_3c8;
-    undefined8 local_3c0;
-    undefined8 local_3b8;
-    undefined8 local_3b0 [4];
-    undefined8 local_390;
-    longlong *local_388;
-    void *local_378;
-    undefined8 local_370;
-    void **local_368;
-    longlong local_360 [13];
-    undefined8 local_2f8;
-    undefined8 local_2f0;
-    undefined8 local_2e8;
-    undefined8 local_2e0;
-    undefined8 local_2d8;
-    undefined8 uStack_2d0;
-    undefined8 local_2c8;
-    undefined8 uStack_2c0;
-    undefined8 ****local_2b8;
-    undefined8 uStack_2b0;
-    undefined8 local_2a8;
-    ulonglong local_2a0;
-    undefined8 local_298;
-    undefined8 uStack_290;
-    undefined8 local_288;
-    undefined8 uStack_280;
-    undefined8 local_278;
-    undefined8 uStack_270;
-    undefined8 local_268;
-    undefined8 uStack_260;
-    undefined1 local_258;
-    undefined8 uStack_257;                     /* Ghidra: undefined7 */
-    undefined8 local_248;
-    ulonglong uStack_240;
-    undefined8 local_238 [4];
-    undefined8 local_218 [4];
-    undefined8 local_1f8 [4];
-    undefined4 local_1d8 [106];
+    struct {
+        void *local_3e8;
+        longlong lStack_3e0;
+        void *local_3d8;
+        undefined8 local_3d0;
+        undefined8 local_3c8;
+        undefined8 local_3c0;
+        undefined8 local_3b8;
+        undefined8 local_3b0 [4];
+        undefined8 local_390;
+        longlong *local_388;
+        undefined8 pad_380;
+        void *local_378;
+        undefined8 local_370;
+        void **local_368;
+        longlong local_360 [13];
+        undefined8 local_2f8;
+        undefined8 local_2f0;
+        undefined8 local_2e8;
+        undefined8 local_2e0;
+        undefined8 local_2d8;
+        undefined8 uStack_2d0;
+        undefined8 local_2c8;
+        undefined8 uStack_2c0;
+        undefined8 ****local_2b8;
+        undefined8 uStack_2b0;
+        undefined8 local_2a8;
+        ulonglong local_2a0;
+        undefined8 local_298;
+        undefined8 uStack_290;
+        undefined8 local_288;
+        undefined8 uStack_280;
+        undefined8 local_278;
+        undefined8 uStack_270;
+        undefined8 local_268;
+        undefined8 uStack_260;
+        union {
+            struct {
+                undefined1 local_258;
+                uint8_t pad_257[7];
+            };
+            ulonglong uFull_258;
+        };
+        undefined8 uStack_250;
+        undefined8 local_248;
+        ulonglong uStack_240;
+        undefined8 local_238 [4];
+        undefined8 local_218 [4];
+        undefined8 local_1f8 [4];
+        undefined4 local_1d8 [106];
+    } sf = {};
+    auto &local_3e8 = sf.local_3e8;
+    auto &lStack_3e0 = sf.lStack_3e0;
+    auto &local_3d8 = sf.local_3d8;
+    auto &local_3d0 = sf.local_3d0;
+    auto &local_3c8 = sf.local_3c8;
+    auto &local_3c0 = sf.local_3c0;
+    auto &local_3b8 = sf.local_3b8;
+    auto &local_3b0 = sf.local_3b0;
+    auto &local_390 = sf.local_390;
+    auto &local_388 = sf.local_388;
+    auto &local_378 = sf.local_378;
+    auto &local_370 = sf.local_370;
+    auto &local_368 = sf.local_368;
+    auto &local_360 = sf.local_360;
+    auto &local_2f8 = sf.local_2f8;
+    auto &local_2f0 = sf.local_2f0;
+    auto &local_2e8 = sf.local_2e8;
+    auto &local_2e0 = sf.local_2e0;
+    auto &local_2d8 = sf.local_2d8;
+    auto &uStack_2d0 = sf.uStack_2d0;
+    auto &local_2c8 = sf.local_2c8;
+    auto &uStack_2c0 = sf.uStack_2c0;
+    auto &local_2b8 = sf.local_2b8;
+    auto &uStack_2b0 = sf.uStack_2b0;
+    auto &local_2a8 = sf.local_2a8;
+    auto &local_2a0 = sf.local_2a0;
+    auto &local_298 = sf.local_298;
+    auto &uStack_290 = sf.uStack_290;
+    auto &local_288 = sf.local_288;
+    auto &uStack_280 = sf.uStack_280;
+    auto &local_278 = sf.local_278;
+    auto &uStack_270 = sf.uStack_270;
+    auto &local_268 = sf.local_268;
+    auto &uStack_260 = sf.uStack_260;
+    auto &local_258 = sf.local_258;
+    auto &local_248 = sf.local_248;
+    auto &uStack_240 = sf.uStack_240;
+    auto &local_238 = sf.local_238;
+    auto &local_218 = sf.local_218;
+    auto &local_1f8 = sf.local_1f8;
+    auto &local_1d8 = sf.local_1d8;
 
     (void)param_2;
     local_res10 = (undefined8 *)0x0;
@@ -7399,10 +7724,7 @@ LAB_1403f13c4:
     FUN_1403eae30((longlong)&local_2f8);
 LAB_1403f13ce:
     if (0xf < uStack_240) {
-        pvVar3 = reinterpret_cast<void *>(
-            static_cast<ulonglong>(local_258) |
-            (static_cast<ulonglong>(uStack_257) << 8));
-        /* Ghidra 6965: CONCAT71(uStack_257, local_258) */
+        pvVar3 = reinterpret_cast<void *>(sf.uFull_258);
         pvVar14 = pvVar3;
         if ((0xfff < uStack_240 + 1) &&
             (pvVar14 = *reinterpret_cast<void **>((longlong)pvVar3 + -8),
@@ -7447,17 +7769,30 @@ byte FUN_1403f1480(longlong param_1, longlong *param_2, char param_3)
     undefined8 ******ppppppuVar9;
     longlong lVar10;
     byte bVar11;
-    void *local_98;
-    undefined8 uStack_90;
-    undefined8 local_88;
-    ulonglong local_80;
-    undefined8 local_78;
-    longlong *local_70;
-    undefined8 ******local_68;
-    undefined8 uStack_60;
-    undefined8 local_58;
-    ulonglong local_50;
-    ulonglong local_48 [4];
+    struct {
+        void *local_98;
+        undefined8 uStack_90;
+        undefined8 local_88;
+        ulonglong local_80;
+        undefined8 local_78;
+        longlong *local_70;
+        undefined8 ******local_68;
+        undefined8 uStack_60;
+        undefined8 local_58;
+        ulonglong local_50;
+        ulonglong local_48 [4];
+    } sf = {};
+    auto &local_98 = sf.local_98;
+    auto &uStack_90 = sf.uStack_90;
+    auto &local_88 = sf.local_88;
+    auto &local_80 = sf.local_80;
+    auto &local_78 = sf.local_78;
+    auto &local_70 = sf.local_70;
+    auto &local_68 = sf.local_68;
+    auto &uStack_60 = sf.uStack_60;
+    auto &local_58 = sf.local_58;
+    auto &local_50 = sf.local_50;
+    auto &local_48 = sf.local_48;
 
     if (*reinterpret_cast<longlong *>(param_1 + 0x30) != 0) {
         atomicIncUses(reinterpret_cast<void *>(

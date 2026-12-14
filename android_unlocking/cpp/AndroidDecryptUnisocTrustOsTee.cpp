@@ -64,16 +64,16 @@
  * (cùng họ vector MSVC x64; ext FUN_140457ad0/FUN_140458fb0 làm việc trên
  *  VectorHeader/Entry30).
  * ============================================================================ */
-namespace {
+namespace qunlocking {
 
-/* VectorHeader — header vector MSVC x64 (FuchsiaTee.cpp:100-104). */
+/* VectorHeader — header vector MSVC x64 (FuchsiaTee.cpp:164-168). */
 struct VectorHeader {
     char *begin;    /* +0x00 */
     char *end;      /* +0x08 */
     char *capEnd;   /* +0x10 */
 };
 
-/* Entry30 (0x30) — phần tử vector (FuchsiaTee.cpp:119-125). */
+/* Entry30 (0x30) — phần tử vector (FuchsiaTee.cpp:183-189). */
 struct Entry30 {
     int32_t       code;     /* +0x00 */
     int32_t       pad04;    /* +0x04 */
@@ -82,7 +82,7 @@ struct Entry30 {
     char          pad29[7]; /* +0x29..+0x2F */
 };                           /* sizeof = 0x30 */
 
-} // namespace
+} // namespace qunlocking
 
 /* ---- ext khai báo (hàm ngoài tập carved — MSVC CRT / Qt5 / STL) ---- */
 
@@ -103,12 +103,12 @@ void *FUN_14041b2b0(void *blobPlatformA, void *scratch, void *seedTagStr,
                     void *arg4);
 
 /* ext: vector30AssignFromRange — FUN_140457ad0 (reconstruct tại
- * AndroidDecryptFuchsiaTee.cpp:398). fn 466b00 gọi @4325 với 4 template. */
-void FUN_140457ad0(VectorHeader *vec, const Entry30 *src, uint64_t count);
+ * AndroidDecryptFuchsiaTee.cpp:474). fn 466b00 gọi @4325 với 4 template. */
+void FUN_140457ad0(qunlocking::VectorHeader *vec, const qunlocking::Entry30 *src, uint64_t count);
 
-/* ext: clearVector30 — FUN_140458fb0 (FuchsiaTee.cpp:265). fn 466e50 gọi
+/* ext: clearVector30 — FUN_140458fb0 (FuchsiaTee.cpp:1566). fn 466e50 gọi
  * @4456 (dtor CUnisocTrustOsKeymaster, vector tại self+0x20). */
-void FUN_140458fb0(VectorHeader *vec);
+void FUN_140458fb0(qunlocking::VectorHeader *vec);
 
 /* ext: Entry30 element destructor — FUN_1403ea740 (AndroidDecrypt.cpp:1532). */
 void FUN_1403ea740(void *elem);

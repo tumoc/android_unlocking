@@ -855,7 +855,7 @@ MsvcStdString *CAndroidDecryptMdfppKeymaster::buildAad(
 
     /* Ghidra local_58: byte stack chưa init — arg3 (reservedNoise) của
      * FUN_140305a70; giữ faithful. */
-    uint8_t noiseSlot;
+    uint8_t noiseSlot = 0;
 
     /* Segment rot (param_3) — Ghidra 2674-2688: guard size != 0 +
      * SSO-resolve; size < 5 ⟺ cap − size = 4 < n → inline memmove @buf+0x1b

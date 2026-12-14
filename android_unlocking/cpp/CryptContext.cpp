@@ -2529,143 +2529,99 @@ bool deriveInodeKeyV1Samsung(longlong param_1, undefined8 *param_2)
     undefined8 uVar2;
     undefined8 *puVar3;
     ulonglong uVar4;
-    undefined8 ****ppppuVar5;
-    undefined8 ****ppppuVar6;
+    void *pvVar5;
+    void *pvVar6;
     ulonglong uVar7;
     void *_Dst;
     ulonglong _Size;
-    ulonglong in_stack_ffffffffffffff48;  /* Ghidra: alias A[0] — 8 byte đầu
-                                           * union u của string A (fill-char
-                                           * noise @1627) */
-    undefined8 ***pppuStack_88;           /* B — output string (u.word0) */
-    undefined8 uStack_80;                 /* B — u.word1 */
-    ulonglong uStack_78;                  /* B.size */
-    ulonglong uStack_70;                  /* B.capacity */
-    undefined8 *puStack_68;               /* T — u.word0 = data */
-    undefined8 uStack_60;                 /* T — u.word1 (unused) */
-    undefined8 uStack_58;                 /* T.size */
-    ulonglong uStack_50;                  /* T.capacity */
-    undefined8 ***apppuStack_48 [2];      /* A — record string (u union) */
-    longlong lStack_38;                  /* A.size */
-    ulonglong uStack_30;                 /* A.capacity */
+    MsvcStdString strB;                   /* Ghidra: pppuStack_88..uStack_70 */
+    MsvcStdString strT;                   /* Ghidra: puStack_68..uStack_50 */
+    MsvcStdString strA;                   /* Ghidra: apppuStack_48..uStack_30 */
 
-    /* Ghidra 1594: A = FUN_140293c50(apppuStack_48) — copy 32-byte block
-     * MsvcString; render 1-arg (ext decl 2-arg — Ghidra fold arg 2).
-     * INFERRED: A = copy param_2 (record). */
-    FUN_140293c50(apppuStack_48, param_2);
-    /* Ghidra 1595-1598: T init {u = 0, size = 0, cap = 0}. */
-    puStack_68 = (undefined8 *)0x0;
-    uStack_60 = 0;
-    uStack_58 = 0;
-    uStack_50 = 0;
-    /* Ghidra 1599-1601: alloc block 0x20 → T = {data = block, size = 0x10,
-     * cap = 0x1F}. */
+    /* Ghidra 1594: A = FUN_140293c50(apppuStack_48, param_2) — copy 32-byte
+     * MsvcStdString record into strA. */
+    FUN_140293c50(&strA, param_2);
+    /* Ghidra 1595-1601: T init + alloc block 0x20 → T = {data = block,
+     * size = 0x10, cap = 0x1F}. */
+    memset(&strT, 0, sizeof(strT));
     puVar3 = reinterpret_cast<undefined8 *>(FUN_140e361a4(0x20));
-    uStack_58 = 0x10;
-    uStack_50 = 0x1f;
-    /* Ghidra 1602-1605: copy 16 byte this+0x44..+0x54 (wrapped-key prefix
-     * INFERRED) + NUL byte 16. */
+    strT.size = 0x10;
+    strT.capacity = 0x1f;
+    /* Ghidra 1602-1605: copy 16 byte this+0x44..+0x54 + NUL byte 16. */
     uVar2 = *(undefined8 *)(param_1 + 0x4c);
     *puVar3 = *(undefined8 *)(param_1 + 0x44);
     puVar3[1] = uVar2;
     *(undefined1 *)(puVar3 + 2) = 0;
-    /* Ghidra 1606-1609: A data ptr — SSO select (1606 KHÔNG cast — giữ
-     * verbatim). */
-    ppppuVar6 = apppuStack_48;
-    if (0xf < uStack_30) {
-        ppppuVar6 = (undefined8 ****)apppuStack_48[0];
-    }
+    /* Ghidra 1606-1609: A data ptr — SSO select. */
+    pvVar6 = (0xf < strA.capacity)
+        ? static_cast<void *>(strA.u.heap_ptr)
+        : static_cast<void *>(strA.u.inline_buf);
     /* Ghidra 1610-1613: string B init SSO rỗng {u = 0, size = 0, cap = 0xF}. */
-    uStack_80 = 0;
-    uStack_78 = 0;
-    uStack_70 = 0xf;
-    pppuStack_88 = (undefined8 ***)0x0;
-    /* Ghidra 1614-1615: n = A.size + 0x10 (chừa 16 byte key prefix);
-     * T.data = block alloc. */
-    uVar7 = lStack_38 + 0x10;
-    puStack_68 = puVar3;
+    memset(&strB, 0, sizeof(strB));
+    strB.capacity = 0xf;
+    /* Ghidra 1614-1615: n = A.size + 0x10; T.data = block alloc. */
+    uVar7 = strA.size + 0x10;
+    strT.u.heap_ptr = reinterpret_cast<char *>(puVar3);
     /* Ghidra 1616-1628: resize B theo n. */
     if (uVar7 == 0) {
-        /* Ghidra 1617: WARNING: Ignoring partial resolution of indirect */
-        *reinterpret_cast<undefined1 *>(&pppuStack_88) = 0;
-                                        /* Ghidra 1618:
-                                         * pppuStack_88._0_1_ = 0 */
-        uStack_78 = uVar7;
+        strB.u.inline_buf[0] = '\0';
+        strB.size = 0;
     } else if (uVar7 < 0x10) {
-        /* Ghidra 1621-1624: memset inline + NUL. */
-        uStack_78 = uVar7;
-        memset(&pppuStack_88, 0, uVar7);
-        *(undefined1 *)((longlong)&uStack_78 + lStack_38) = 0;
+        strB.size = uVar7;
+        memset(strB.u.inline_buf, 0, uVar7);
+        strB.u.inline_buf[uVar7] = '\0';
     } else {
-        /* Ghidra 1627: grow-fill; arg5 = in_stack_ffffffffffffff48 &
-         * ~0xFF — fill-char noise (alias A[0]; low byte luôn 0). */
-        FUN_14030e3d0(reinterpret_cast<MsvcStdString *>(&pppuStack_88),
-                      uVar7, 1, uVar7,
-                      in_stack_ffffffffffffff48 & 0xffffffffffffff00);
+        /* Ghidra 1627: grow-fill '\0'. */
+        FUN_14030e3d0(&strB, uVar7, 1, uVar7, '\0');
     }
     /* Ghidra 1629-1632: B data ptr — SSO select. */
-    ppppuVar5 = &pppuStack_88;
-    if (0xf < uStack_70) {
-        ppppuVar5 = (undefined8 ****)pppuStack_88;
-    }
+    pvVar5 = (0xf < strB.capacity)
+        ? static_cast<void *>(strB.u.heap_ptr)
+        : static_cast<void *>(strB.u.inline_buf);
     /* Ghidra 1633-1634: FUN_1405db950(0, A.data, A.size, T.data, 0x10,
-     * B.data, B.size, 0, 0) — join A + 16B key prefix → B; return = size
-     * mới. */
-    uVar7 = 0;
-    uVar4 = FUN_1405db950(0, reinterpret_cast<const char *>(ppppuVar6), lStack_38,
+     * B.data, B.size, 0, 0). */
+    uVar4 = FUN_1405db950(0, static_cast<const char *>(pvVar6), strA.size,
                           reinterpret_cast<const char *>(puVar3), 0x10,
-                          reinterpret_cast<char *>(ppppuVar5),
-                          uStack_78, nullptr, 0);
-    /* Ghidra 1635-1650: grow B tới size mới uVar4 — headroom không đủ ⇒
-     * FUN_14030e3d0 (arg5 = uVar7 & ~0xFF với uVar7 = 0 ⇒ fill '\0'). */
-    if (uStack_78 < uVar4) {
-        _Size = uVar4 - uStack_78;
-        if (uStack_70 - uStack_78 < _Size) {
-            FUN_14030e3d0(reinterpret_cast<MsvcStdString *>(&pppuStack_88),
-                          _Size, 1, _Size, uVar7 & 0xffffffffffffff00);
+                          static_cast<char *>(pvVar5), strB.size, nullptr, 0);
+    /* Ghidra 1635-1657: adjust B size to uVar4. */
+    if (strB.size < uVar4) {
+        _Size = uVar4 - strB.size;
+        if (strB.capacity - strB.size < _Size) {
+            FUN_14030e3d0(&strB, _Size, 1, _Size, '\0');
         } else {
-            /* Ghidra 1641-1648: memset extension + NUL. */
-            ppppuVar6 = &pppuStack_88;
-            if (0xf < uStack_70) {
-                ppppuVar6 = (undefined8 ****)pppuStack_88;
-            }
-            _Dst = (void *)((longlong)ppppuVar6 + uStack_78);
-            uStack_78 = uVar4;
+            pvVar6 = (0xf < strB.capacity)
+                ? static_cast<void *>(strB.u.heap_ptr)
+                : static_cast<void *>(strB.u.inline_buf);
+            _Dst = static_cast<char *>(pvVar6) + strB.size;
+            strB.size = uVar4;
             memset(_Dst, 0, _Size);
-            *(undefined1 *)((longlong)_Dst + _Size) = 0;
+            *(static_cast<char *>(_Dst) + _Size) = '\0';
         }
     } else {
-        /* Ghidra 1652-1657: size mới ≤ cũ ⇒ set size + NUL. */
-        ppppuVar6 = &pppuStack_88;
-        if (0xf < uStack_70) {
-            ppppuVar6 = (undefined8 ****)pppuStack_88;
-        }
-        uStack_78 = uVar4;
-        *(undefined1 *)((longlong)ppppuVar6 + uVar4) = 0;
+        pvVar6 = (0xf < strB.capacity)
+            ? static_cast<void *>(strB.u.heap_ptr)
+            : static_cast<void *>(strB.u.inline_buf);
+        strB.size = uVar4;
+        *(static_cast<char *>(pvVar6) + uVar4) = '\0';
     }
     /* Ghidra 1659: copy-assign B → m_masterKey@+0x08. */
-    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 8),
-                  reinterpret_cast<const MsvcStdString *>(&pppuStack_88));
-    /* Ghidra 1660-1672: free heap B — idiom header *(data−8) + sanity 0x1F;
-     * artifact cap + 0x28 @1664 giữ verbatim; thunk 2-arg verbatim (ext decl
-     * 1-arg). */
-    if (0xf < uStack_70) {
-        uVar7 = uStack_70 + 1;
-        ppppuVar6 = (undefined8 ****)pppuStack_88;
+    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 8), &strB);
+    /* Ghidra 1660-1672: free heap B. */
+    if (0xf < strB.capacity) {
+        uVar7 = strB.capacity + 1;
+        pvVar6 = strB.u.heap_ptr;
         if (0xfff < uVar7) {
-            uVar7 = uStack_70 + 0x28;
-            ppppuVar6 = (undefined8 ****)pppuStack_88[-1];
-            if (0x1f < (ulonglong)((longlong)pppuStack_88 +
-                                   (-8 - (longlong)ppppuVar6))) {
-                // WARNING: Subroutine does not return
+            uVar7 = strB.capacity + 0x28;
+            pvVar6 = *reinterpret_cast<void **>(strB.u.heap_ptr - 8);
+            if (0x1f < (ulonglong)((uintptr_t)strB.u.heap_ptr - 8 -
+                                   (uintptr_t)pvVar6)) {
                 _invalid_parameter_noinfo_noreturn();
             }
         }
-        thunk_FUN_140e3676c(ppppuVar6, uVar7);
+        thunk_FUN_140e3676c(pvVar6, uVar7);
     }
     /* Ghidra 1673-1679: copy param_2 (SSO select cap > 0xF) → this+0x60 =
-     * m_extraKey (INFERRED — V1Samsung layout CryptContext.h); puVar3 =
-     * &param_2.size. */
+     * m_extraKey. */
     if (reinterpret_cast<undefined8 *>(param_1 + 0x60) != param_2) {
         puVar3 = param_2 + 2;
         if (0xf < (ulonglong)param_2[3]) {
@@ -2674,45 +2630,38 @@ bool deriveInodeKeyV1Samsung(longlong param_1, undefined8 *param_2)
         FUN_140295800(reinterpret_cast<longlong *>(param_1 + 0x60), param_2,
                       *puVar3);
     }
-    /* Ghidra 1680: lVar1 = m_masterKey.size@+0x18 — length khóa dẫn xuất
-     * vừa copy (đọc TRƯỚC free). */
+    /* Ghidra 1680: lVar1 = m_masterKey.size@+0x18. */
     lVar1 = *(longlong *)(param_1 + 0x18);
-    /* Ghidra 1681-1693: free heap T — idiom + artifact 0x28 + thunk 2-arg
-     * verbatim. */
-    if (0xf < uStack_50) {
-        uVar7 = uStack_50 + 1;
-        puVar3 = puStack_68;
+    /* Ghidra 1681-1695: free heap T. */
+    if (0xf < strT.capacity) {
+        uVar7 = strT.capacity + 1;
+        pvVar6 = strT.u.heap_ptr;
         if (0xfff < uVar7) {
-            uVar7 = uStack_50 + 0x28;
-            puVar3 = (undefined8 *)puStack_68[-1];
-            if (0x1f < (ulonglong)((longlong)puStack_68 +
-                                   (-8 - (longlong)puVar3))) {
-                // WARNING: Subroutine does not return
+            uVar7 = strT.capacity + 0x28;
+            pvVar6 = *reinterpret_cast<void **>(strT.u.heap_ptr - 8);
+            if (0x1f < (ulonglong)((uintptr_t)strT.u.heap_ptr - 8 -
+                                   (uintptr_t)pvVar6)) {
                 _invalid_parameter_noinfo_noreturn();
             }
         }
-        thunk_FUN_140e3676c(puVar3, uVar7);
+        thunk_FUN_140e3676c(pvVar6, uVar7);
     }
-    /* Ghidra 1694-1696: reset T {size = 0, cap = 0xF} + data &= ~0xFF
-     * (artifact reset Ghidra — giữ verbatim). */
-    uStack_58 = 0;
-    uStack_50 = 0xf;
-    puStack_68 = (undefined8 *)((ulonglong)puStack_68 & 0xffffffffffffff00);
-    /* Ghidra 1697-1709: free heap A — idiom + artifact 0x28 + thunk 2-arg
-     * verbatim. */
-    if (0xf < uStack_30) {
-        uVar7 = uStack_30 + 1;
-        ppppuVar6 = (undefined8 ****)apppuStack_48[0];
+    strT.size = 0;
+    strT.capacity = 0xf;
+    strT.u.inline_buf[0] = '\0';
+    /* Ghidra 1697-1709: free heap A. */
+    if (0xf < strA.capacity) {
+        uVar7 = strA.capacity + 1;
+        pvVar6 = strA.u.heap_ptr;
         if (0xfff < uVar7) {
-            uVar7 = uStack_30 + 0x28;
-            ppppuVar6 = (undefined8 ****)apppuStack_48[0][-1];
-            if (0x1f < (ulonglong)((longlong)apppuStack_48[0] +
-                                   (-8 - (longlong)ppppuVar6))) {
-                // WARNING: Subroutine does not return
+            uVar7 = strA.capacity + 0x28;
+            pvVar6 = *reinterpret_cast<void **>(strA.u.heap_ptr - 8);
+            if (0x1f < (ulonglong)((uintptr_t)strA.u.heap_ptr - 8 -
+                                   (uintptr_t)pvVar6)) {
                 _invalid_parameter_noinfo_noreturn();
             }
         }
-        thunk_FUN_140e3676c(ppppuVar6, uVar7);
+        thunk_FUN_140e3676c(pvVar6, uVar7);
     }
     /* Ghidra 1710: return lVar1 != 0 — derived key khác rỗng. */
     return lVar1 != 0;
@@ -2742,56 +2691,39 @@ Cause: Exception while decompiling 1404940f0: process: timeout
  * Original unit: CryptContext.cpp
  * Ghidra thân hàm (1714-1756).
  * ============================================================================ */
-undefined8 deriveMasterKeyHkdf512(longlong param_1)
+undefined8 deriveMasterKeyHkdf512(longlong param_1, const MsvcStdString *param_2)
 {
     void *pvVar1;
-    QByteArray *pQVar2;
-    undefined8 uVar3;
-    longlong *plVar4;
-    undefined8 extraout_RAX;
-    void *pvVar5;
-    QByteArray local_res8 [8];
-    QByteArray local_res20 [8];
-    basic_string<> local_38 [8];
-    undefined1 local_30;
-    undefined8 uStack_2f = 0; /* Ghidra: undefined7 — high 7 bytes of temp heap_ptr */
-    undefined8 local_20;
-    ulonglong uStack_18;
+    QByteArray ikmBa;
+    QByteArray local_res8;
+    QByteArray local_res20;
+    MsvcStdString derivedStr;
 
-    /* Ghidra 1731-1732: info = QByteArray("fscrypt", 9) + 16B nonce@+0x50. */
-    new (local_res8) QByteArray("fscrypt", 9);
-    QByteArray::append(local_res8, reinterpret_cast<char *>(param_1 + 0x50),
-                       0x10);
-    /* Ghidra 1733-1737: ikm từ std::string param (alias local_38) →
-     * HKDF-SHA512 64 B → toStdString → copy-assign m_masterKey@+0x08. */
-    pQVar2 = (QByteArray *)QByteArray::fromStdString(local_38);
-    uVar3 = reinterpret_cast<undefined8>(EVP_sha512());
-    pQVar2 = FUN_1405e0b10(local_res20, uVar3, pQVar2, local_res8, 0x40);
-    plVar4 = reinterpret_cast<longlong *>(QByteArray::toStdString(pQVar2));
-    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 8),
-                  reinterpret_cast<const MsvcStdString *>(plVar4));
-    /* Ghidra 1738-1748: free temp MsvcString (uStack_18 = capacity,
-     * CONCAT71(uStack_2f, local_30) = heap_ptr). */
-    if (0xf < uStack_18) {
-        pvVar1 = reinterpret_cast<void *>((static_cast<ulonglong>(uStack_2f) << 8) |
-                                          static_cast<ulonglong>(local_30));
-        pvVar5 = pvVar1;
-        if ((0xfff < uStack_18 + 1) &&
-            (pvVar5 = *(void **)((longlong)pvVar1 + -8),
-             0x1f < (ulonglong)((longlong)pvVar1 + (-8 - (longlong)pvVar5)))) {
-            // WARNING: Subroutine does not return
+    /* Ghidra 1731-1732: info = QByteArray("fscrypt\0\x02", 9) + 16B nonce@+0x50. */
+    local_res8 = QByteArray("fscrypt\0\x02", 9);
+    local_res8.append(reinterpret_cast<const char *>(param_1 + 0x50), 0x10);
+    /* Ghidra 1733-1737: ikm từ std::string param_2 (PRK) →
+     * HKDF-Expand-SHA512 64 B → toStdString → copy-assign m_masterKey@+0x08. */
+    QByteArray::fromStdString(&ikmBa, param_2);
+    undefined8 uVar3 = reinterpret_cast<undefined8>(EVP_sha512());
+    QByteArray *pQVar2 = FUN_1405e0b10(&local_res20, uVar3, &ikmBa, &local_res8, 0x40);
+    QByteArray::toStdString(pQVar2, &derivedStr);
+    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 8), &derivedStr);
+    /* Ghidra 1738-1748: free temp MsvcStdString derivedStr. */
+    if (0xf < derivedStr.capacity) {
+        pvVar1 = derivedStr.u.heap_ptr;
+        void *pvVar5 = pvVar1;
+        if ((0xfff < derivedStr.capacity + 1) &&
+            (pvVar5 = *(void **)((uintptr_t)pvVar1 - 8),
+             0x1f < (ulonglong)((uintptr_t)pvVar1 - 8 - (uintptr_t)pvVar5))) {
             _invalid_parameter_noinfo_noreturn();
         }
         thunk_FUN_140e3676c(pvVar5);
     }
-    /* Ghidra 1749-1755: reset temp SSO + QByteArray dtors + return low byte 1. */
-    local_20 = 0;
-    uStack_18 = 0xf;
-    local_30 = 0;
-    local_res20->~QByteArray();
-    reinterpret_cast<QByteArray *>(local_38)->~QByteArray();
-    local_res8->~QByteArray();
-    return (static_cast<ulonglong>(extraout_RAX) & ~0xFFULL) | 1ULL;
+    derivedStr.size = 0;
+    derivedStr.capacity = 0xf;
+    derivedStr.u.inline_buf[0] = '\0';
+    return 1ULL;
 }
 
 /* ============================================================================
@@ -2819,56 +2751,45 @@ undefined1 deriveKeyFromInodeRecord(longlong *param_1, undefined8 param_2,
 {
     code *pcVar1;
     undefined1 uVar2;
-    QByteArray *pQVar3;
-    QByteArray *pQVar4;
     undefined8 uVar5;
     longlong *plVar6;
     longlong *plVar7;
     void *pvVar8;
-    QByteArray local_res8 [8];
-    QByteArray local_48 [8];
-    QByteArray local_40 [8];
-    basic_string<> local_38 [8];
-    QByteArray *local_30;
-    void *local_28;
-    ulonglong local_10;
+    QByteArray local_res8;
+    QByteArray local_48;
+    QByteArray emptySalt;
+    QByteArray masterKeyBa;
+    MsvcStdString prkStr;
 
     (void)param_2;
-    (void)param_3;
-    /* Ghidra 1778-1783: HKDF-Extract — HMAC-SHA512(empty salt, master_key)
+    /* Ghidra 1778-1783: HKDF-Extract — HMAC-SHA512(empty salt, master_key=param_3)
      * → 64 B PRK tại local_res8. */
-    local_30 = local_40;
-    pQVar3 = new (local_40) QByteArray();
-    pQVar4 = (QByteArray *)QByteArray::fromStdString(local_38);
+    QByteArray::fromStdString(&masterKeyBa, reinterpret_cast<const MsvcStdString *>(param_3));
     uVar5 = reinterpret_cast<undefined8>(EVP_sha512());
-    FUN_1405e0d10(local_res8, uVar5, pQVar4, pQVar3);
-    reinterpret_cast<QByteArray *>(local_38)->~QByteArray();
-    /* Ghidra 1784-1787: HKDF-Expand(PRK, "fscrypt\0...", 16) → 16 B identifier
+    FUN_1405e0d10(&local_res8, uVar5, &masterKeyBa, &emptySalt);
+    /* Ghidra 1784-1787: HKDF-Expand(PRK, "fscrypt\0\x01", 16) → 16 B identifier
      * tại local_48. */
-    pQVar3 = new (reinterpret_cast<QByteArray *>(&local_30)) QByteArray(
-        "fscrypt", 9);
+    QByteArray infoId("fscrypt\0\x01", 9);
     uVar5 = reinterpret_cast<undefined8>(EVP_sha512());
-    FUN_1405e0b10(local_48, uVar5, local_res8, pQVar3, 0x10);
-    reinterpret_cast<QByteArray *>(&local_30)->~QByteArray();
+    FUN_1405e0b10(&local_48, uVar5, &local_res8, &infoId, 0x10);
     /* Ghidra 1788-1790: so sánh 16 B identifier với vft[3](self) record. */
-    plVar6 = reinterpret_cast<longlong *>(QByteArray::data(local_48));
+    plVar6 = reinterpret_cast<longlong *>(QByteArray::data(&local_48));
     plVar7 = reinterpret_cast<longlong *>(
         (**reinterpret_cast<void *(**)(longlong *)>(*param_1 + 0x18))(param_1));
     if ((*plVar7 == *plVar6) && (plVar7[1] == plVar6[1])) {
         /* Ghidra 1791-1803: khớp ⇒ vft[5](self, toStdString(PRK), param_4)
-         * + free temp MsvcString (local_28 = heap_ptr, local_10 = capacity). */
+         * + free temp MsvcStdString prkStr. */
         pcVar1 = *reinterpret_cast<code **>(*param_1 + 0x28);
-        uVar5 = reinterpret_cast<undefined8>(QByteArray::toStdString(local_res8));
-        uVar2 = reinterpret_cast<undefined1 (*)(longlong *, undefined8,
+        QByteArray::toStdString(&local_res8, &prkStr);
+        uVar2 = reinterpret_cast<undefined1 (*)(longlong *, const MsvcStdString *,
                                                 undefined8)>(pcVar1)(
-            param_1, uVar5, param_4);
-        if (0xf < local_10) {
-            pvVar8 = local_28;
-            if ((0xfff < local_10 + 1) &&
-                (pvVar8 = *(void **)((longlong)local_28 + -8),
-                 0x1f < (ulonglong)((longlong)local_28 +
-                                    (-8 - (longlong)pvVar8)))) {
-                // WARNING: Subroutine does not return
+            param_1, &prkStr, param_4);
+        if (0xf < prkStr.capacity) {
+            pvVar8 = prkStr.u.heap_ptr;
+            if ((0xfff < prkStr.capacity + 1) &&
+                (pvVar8 = *(void **)((uintptr_t)prkStr.u.heap_ptr - 8),
+                 0x1f < (ulonglong)((uintptr_t)prkStr.u.heap_ptr - 8 -
+                                    (uintptr_t)pvVar8))) {
                 _invalid_parameter_noinfo_noreturn();
             }
             thunk_FUN_140e3676c(pvVar8);
@@ -2877,9 +2798,6 @@ undefined1 deriveKeyFromInodeRecord(longlong *param_1, undefined8 param_2,
         /* Ghidra 1805-1807: identifier không khớp ⇒ 0. */
         uVar2 = 0;
     }
-    /* Ghidra 1808-1810: QByteArray dtors + return kết quả. */
-    local_48->~QByteArray();
-    local_res8->~QByteArray();
     return uVar2;
 }
 
@@ -2907,83 +2825,65 @@ undefined1 deriveKeyFromInodeRecord(longlong *param_1, undefined8 param_2,
  *   - 1868-1885: free + reset temp MsvcString + ~QByteArray + return low
  *     byte 1 (true).
  * ========================================================================== */
-undefined8 deriveHkdfSha512(longlong param_1)
+undefined8 deriveHkdfSha512(longlong param_1, const MsvcStdString *param_2)
 {
     void *pvVar1;
     QByteArray *pQVar2;
     undefined8 uVar3;
-    longlong *plVar4;
-    QByteRef *refByte;
-    undefined8 extraout_RAX;
     void *pvVar5;
-    QByteArray local_res8 [8];
-    QByteArray local_res20 [8];
-    basic_string<> local_58 [16];
-    undefined1 local_48;
-    undefined8 uStack_47 = 0; /* Ghidra: undefined7 — high 7 bytes of temp heap_ptr */
-    undefined8 local_38;
-    ulonglong uStack_30;
+    QByteArray local_res8;
+    QByteArray local_res20;
+    QByteArray ikmBa;
+    MsvcStdString derivedStr;
 
-    /* Ghidra 1838-1839: info = "fscrypt" (10 B) + QByteArray@(param_1+0x68). */
-    new (local_res8) QByteArray("fscrypt", 10);
-    QByteArray::append(local_res8,
+    /* Ghidra 1838-1839: info = "fscrypt\0\x03\x00" (10 B) + QByteArray@(param_1+0x68). */
+    local_res8 = QByteArray("fscrypt\0\x03\x00", 10);
+    QByteArray::append(&local_res8,
                        reinterpret_cast<QByteArray *>(param_1 + 0x68));
     /* Ghidra 1840-1844: HKDF-SHA512 64 B lần 1 → m_masterKey@(param_1+0x08). */
-    pQVar2 = (QByteArray *)QByteArray::fromStdString(local_58);
+    QByteArray::fromStdString(&ikmBa, param_2);
     uVar3 = reinterpret_cast<undefined8>(EVP_sha512());
-    pQVar2 = FUN_1405e0b10(local_res20, uVar3, pQVar2, local_res8, 0x40);
-    plVar4 = reinterpret_cast<longlong *>(QByteArray::toStdString(pQVar2));
-    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 8),
-                  reinterpret_cast<const MsvcStdString *>(plVar4));
-    /* Ghidra 1845-1860: free temp MsvcString + reset SSO + QByteArray dtors. */
-    if (0xf < uStack_30) {
-        pvVar1 = reinterpret_cast<void *>((static_cast<ulonglong>(uStack_47) << 8) |
-                                          static_cast<ulonglong>(local_48));
+    pQVar2 = FUN_1405e0b10(&local_res20, uVar3, &ikmBa, &local_res8, 0x40);
+    QByteArray::toStdString(pQVar2, &derivedStr);
+    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 8), &derivedStr);
+    /* Ghidra 1845-1860: free temp MsvcStdString. */
+    if (0xf < derivedStr.capacity) {
+        pvVar1 = derivedStr.u.heap_ptr;
         pvVar5 = pvVar1;
-        if ((0xfff < uStack_30 + 1) &&
-            (pvVar5 = *(void **)((longlong)pvVar1 + -8),
-             0x1f < (ulonglong)((longlong)pvVar1 + (-8 - (longlong)pvVar5)))) {
-            // WARNING: Subroutine does not return
+        if ((0xfff < derivedStr.capacity + 1) &&
+            (pvVar5 = *(void **)((uintptr_t)pvVar1 - 8),
+             0x1f < (ulonglong)((uintptr_t)pvVar1 - 8 - (uintptr_t)pvVar5))) {
             _invalid_parameter_noinfo_noreturn();
         }
         thunk_FUN_140e3676c(pvVar5);
     }
-    local_38 = 0;
-    uStack_30 = 0xf;
-    local_48 = 0;
-    local_res20->~QByteArray();
-    reinterpret_cast<QByteArray *>(local_58)->~QByteArray();
-    /* Ghidra 1861-1862: info[...] = '\x01' (Ghidra render `this` cho QByteRef*
-     * — đổi tên local thành `refByte` để tránh từ khóa C++ `this`). */
-    (void)refByte;
-    (*local_res8)[static_cast<int>(reinterpret_cast<intptr_t>(local_58))] = '\x01';
+    derivedStr.size = 0;
+    derivedStr.capacity = 0xf;
+    derivedStr.u.inline_buf[0] = '\0';
+
+    /* Ghidra 1861-1862: info[9] = '\x01' (sub-key selector). */
+    local_res8[9] = '\x01';
     /* Ghidra 1863-1867: HKDF-SHA512 64 B lần 2 → m_extraKey@(param_1+0x70). */
-    pQVar2 = (QByteArray *)QByteArray::fromStdString(local_58);
+    QByteArray::fromStdString(&ikmBa, param_2);
     uVar3 = reinterpret_cast<undefined8>(EVP_sha512());
-    pQVar2 = FUN_1405e0b10(local_res20, uVar3, pQVar2, local_res8, 0x40);
-    plVar4 = reinterpret_cast<longlong *>(QByteArray::toStdString(pQVar2));
-    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 0x70),
-                  reinterpret_cast<const MsvcStdString *>(plVar4));
-    /* Ghidra 1868-1885: free temp MsvcString + reset SSO + QByteArray dtors. */
-    if (0xf < uStack_30) {
-        pvVar1 = reinterpret_cast<void *>((static_cast<ulonglong>(uStack_47) << 8) |
-                                          static_cast<ulonglong>(local_48));
+    pQVar2 = FUN_1405e0b10(&local_res20, uVar3, &ikmBa, &local_res8, 0x40);
+    QByteArray::toStdString(pQVar2, &derivedStr);
+    FUN_14030e920(reinterpret_cast<MsvcStdString *>(param_1 + 0x70), &derivedStr);
+    /* Ghidra 1868-1885: free temp MsvcStdString. */
+    if (0xf < derivedStr.capacity) {
+        pvVar1 = derivedStr.u.heap_ptr;
         pvVar5 = pvVar1;
-        if ((0xfff < uStack_30 + 1) &&
-            (pvVar5 = *(void **)((longlong)pvVar1 + -8),
-             0x1f < (ulonglong)((longlong)pvVar1 + (-8 - (longlong)pvVar5)))) {
-            // WARNING: Subroutine does not return
+        if ((0xfff < derivedStr.capacity + 1) &&
+            (pvVar5 = *(void **)((uintptr_t)pvVar1 - 8),
+             0x1f < (ulonglong)((uintptr_t)pvVar1 - 8 - (uintptr_t)pvVar5))) {
             _invalid_parameter_noinfo_noreturn();
         }
         thunk_FUN_140e3676c(pvVar5);
     }
-    local_38 = 0;
-    uStack_30 = 0xf;
-    local_48 = 0;
-    local_res20->~QByteArray();
-    reinterpret_cast<QByteArray *>(local_58)->~QByteArray();
-    local_res8->~QByteArray();
-    return (static_cast<ulonglong>(extraout_RAX) & ~0xFFULL) | 1ULL;
+    derivedStr.size = 0;
+    derivedStr.capacity = 0xf;
+    derivedStr.u.inline_buf[0] = '\0';
+    return 1ULL;
 }
 
 /* ============================================================================

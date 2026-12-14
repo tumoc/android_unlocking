@@ -346,24 +346,19 @@ uint64_t CAndroidDeviceCracker::huaweiDeviceProbe(QString *password,
     QTypedArrayData *local38[16];                   /* Ghidra: QString local_38[16] */
     void *params = FUN_14039b480(local38, password, local28);
 
-    /* Ghidra 1169: FUN_140bba4b0(handle, &local_18, 0x10, params) — device
-     * query wrapper; trả query result. */
-    undefined8 local18;                           /* Ghidra: undefined8 local_18 */
-    void *queryResult = FUN_140bba4b0(resolvedSource, &local18, 0x10, params);
+    struct {
+        undefined8 obj;
+        undefined8 ctrl;
+    } queryPair = { 0, 0 };
+    void *queryResult = FUN_140bba4b0(resolvedSource, &queryPair.obj, 0x10, params);
 
-    /* Ghidra 1170: (**(code **)(*(longlong *)*puVar6 + 0xa8))() — vft slot
-     * +0xA8 (index 21) qua inner = *puVar6 (object) → vft = *inner; args
-     * trong register (Ghidra không render). */
     void *inner = *reinterpret_cast<void **>(queryResult);
     void **innerVft = *reinterpret_cast<void ***>(inner);
     void (*slotA8)(void) =
         reinterpret_cast<void (*)(void)>(innerVft[21]);   /* vft + 0xA8 */
     slotA8();
 
-    /* Ghidra 1171-1188: release local_10 (ctrl pattern) — local_10 không bị
-     * ghi trong thân carved; INFERRED vft slot call ghi qua register. */
-    undefined8 local10;                           /* Ghidra: undefined8 local_10 */
-    releaseSharedRef(reinterpret_cast<void *>(local10));
+    releaseSharedRef(reinterpret_cast<void *>(queryPair.ctrl));
 
     /* Ghidra 1189: ~QString(&local_res8) — destroy helper result. */
     QString_destruct(&localRes8);

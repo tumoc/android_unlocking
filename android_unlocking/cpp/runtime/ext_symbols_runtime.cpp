@@ -599,8 +599,8 @@ int64_t getInodeKeyRecordAt40(int64_t);
 uint64_t tryDeriveInodeKey(int64_t *, int64_t *, uint64_t, uint64_t);
 uint8_t  deriveKeyFromInodeRecord(int64_t *, uint64_t, uint64_t, uint64_t);
 bool     deriveInodeKeyV1Samsung(int64_t, uint64_t *);
-uint64_t deriveMasterKeyHkdf512(int64_t);
-uint64_t deriveHkdfSha512(int64_t);
+uint64_t deriveMasterKeyHkdf512(int64_t, const MsvcStdString *);
+uint64_t deriveHkdfSha512(int64_t, const MsvcStdString *);
 uint64_t unwrapAndSelectUfsSlot(int64_t, uint64_t *, uint64_t *);
 
 MsvcStdString *copyMasterKeyStringTo(void *, MsvcStdString *);

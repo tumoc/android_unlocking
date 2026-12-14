@@ -1,0 +1,6 @@
+# Preserve LF line endings on carved decompiled C/H reference files and JSON
+# so SHA-256 digests match rea_unlocking_modules_ledger.json across platforms.
+* text=auto eol=lf
+
+# Binary assets
+*.xlsx binary
