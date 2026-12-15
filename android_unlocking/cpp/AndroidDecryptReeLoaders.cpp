@@ -112,10 +112,11 @@ void CHostReeFilesystemBridge::setRootDirectory(
 }
 
 void CHostReeFilesystemBridge::attachPhysicalMount(const std::string &mountPrefix,
-                                                   CPhysicalImageSource *imageSource) {
+                                                   CPhysicalImageSource *imageSource,
+                                                   const std::string &partitionName) {
     const std::string norm = normalizeRelPath(mountPrefix);
     if (imageSource) {
-        m_physicalMounts[norm] = imageSource;
+        m_physicalMounts[norm] = SPhysicalMountBinding{imageSource, partitionName};
     } else {
         m_physicalMounts.erase(norm);
     }
@@ -160,11 +161,14 @@ std::vector<std::string> CHostReeFilesystemBridge::listDirectoryEntries(
 
     /* 2. Check attached CPhysicalImageSource mounts (Ext4 / F2FS / GPT) */
     for (const auto &mp : m_physicalMounts) {
-        if (!mp.second) continue;
+        if (!mp.second.source) continue;
         const std::string &mountPrefix = mp.first; /* e.g. "data" or "metadata" or "" */
+        const QString qPart = mp.second.partitionName.empty()
+            ? QString()
+            : QString::fromUtf8(mp.second.partitionName.c_str());
         if (mountPrefix.empty()) {
             const QString qSub = QString::fromUtf8(("/" + normDir).c_str());
-            for (const auto &ent : mp.second->listDirectory(qSub)) {
+            for (const auto &ent : mp.second.source->listDirectory(qSub, qPart)) {
                 QByteArray u8 = ent.name.toUtf8();
                 std::string child(u8.constData() ? u8.constData() : "", static_cast<size_t>(u8.size()));
                 if (!child.empty() && child != "." && child != ".." &&
@@ -183,7 +187,7 @@ std::vector<std::string> CHostReeFilesystemBridge::listDirectoryEntries(
             std::string subRel = (normDir == mountPrefix)
                 ? std::string("/")
                 : ("/" + normDir.substr(mountPrefix.size() + 1));
-            for (const auto &ent : mp.second->listDirectory(QString::fromUtf8(subRel.c_str()))) {
+            for (const auto &ent : mp.second.source->listDirectory(QString::fromUtf8(subRel.c_str()), qPart)) {
                 QByteArray u8 = ent.name.toUtf8();
                 std::string child(u8.constData() ? u8.constData() : "", static_cast<size_t>(u8.size()));
                 if (!child.empty() && child != "." && child != ".." &&
@@ -231,19 +235,22 @@ bool CHostReeFilesystemBridge::readFileBytes(const std::string &relativeFilePath
 
     /* Check attached CPhysicalImageSource mounts (longest matching mountPrefix first) */
     const CPhysicalImageSource *bestSrc = nullptr;
+    std::string bestPartName;
     std::string bestSubPath;
     size_t bestLen = 0;
     bool foundMount = false;
     for (const auto &mp : m_physicalMounts) {
-        if (!mp.second) continue;
+        if (!mp.second.source) continue;
         const std::string &mountPrefix = mp.first;
         if (mountPrefix.empty() && !foundMount) {
-            bestSrc = mp.second;
+            bestSrc = mp.second.source;
+            bestPartName = mp.second.partitionName;
             bestSubPath = "/" + norm;
             foundMount = true;
         } else if (!mountPrefix.empty() && startsWithPrefix(norm, mountPrefix + "/") &&
                    mountPrefix.size() >= bestLen) {
-            bestSrc = mp.second;
+            bestSrc = mp.second.source;
+            bestPartName = mp.second.partitionName;
             bestSubPath = "/" + norm.substr(mountPrefix.size() + 1);
             bestLen = mountPrefix.size();
             foundMount = true;
@@ -251,8 +258,11 @@ bool CHostReeFilesystemBridge::readFileBytes(const std::string &relativeFilePath
     }
     if (foundMount && bestSrc) {
         QByteArray rawBytes;
+        const QString qPart = bestPartName.empty()
+            ? QString()
+            : QString::fromUtf8(bestPartName.c_str());
         if (const_cast<CPhysicalImageSource *>(bestSrc)->readFile(
-                QString::fromUtf8(bestSubPath.c_str()), rawBytes)) {
+                QString::fromUtf8(bestSubPath.c_str()), rawBytes, qPart)) {
             if (outContents) {
                 outContents->assign(rawBytes.constData() ? rawBytes.constData() : "",
                                     static_cast<size_t>(rawBytes.size()));

@@ -56,6 +56,10 @@
 extern "C" {
 void     qunlocking_set_stub_tracing(bool enabled, bool resetCounter);
 uint64_t qunlocking_get_stub_hit_count(void);
+void    *qunlocking_create_tee_ops_from_json(const char *jsonBytes, size_t jsonLen,
+                                             int32_t *outTeeType, bool *outTeeInitOk,
+                                             void **outSessionHandle);
+void     qunlocking_destroy_tee_ops_session(void *sessionHandle);
 extern const void *const c_CAndroidDecryptOperations_vftable_ptr;
 }
 
@@ -1509,6 +1513,7 @@ int testSuite15Fbe4TierCrossTu() {
     sched.setCpuThreadCount(2);
     sched.addGenerator(std::make_shared<qunlocking::CPinGenerator>(4, QString("25??")));
 
+    std::mutex foundMtx;
     MsvcStdString recoveredSecret;
     qunlocking_abi::msvcStrInitEmpty(&recoveredSecret);
     const auto schedRes = sched.run([&](const QString &cand) -> bool {
@@ -1538,6 +1543,7 @@ int testSuite15Fbe4TierCrossTu() {
             reinterpret_cast<const uint8_t *>(qunlocking_abi::msvcStrData(&outCt)), outCt.size,
             tryPlain);
         if (gcmOk) {
+            std::lock_guard<std::mutex> lk(foundMtx);
             qunlocking_abi::msvcStrAssign(&recoveredSecret, tryPlain, 32);
         }
         qunlocking_abi::msvcStrTidy(&hApp);
@@ -1620,6 +1626,7 @@ int testSuite15Fbe4TierCrossTu() {
     qunlocking_abi::msvcStrTidy(&pfxTr);
     qunlocking_abi::msvcStrTidy(&pwdToken);
     qunlocking_abi::msvcStrTidy(&pinStr);
+    qunlocking_abi::msvcStrTidy(&scIn.salt);
 
     std::printf("[PASS] e2e_fbe_4tier_unlock (stub_hits=0)\n");
     return 0;
@@ -1735,6 +1742,239 @@ int testSuite16PluginLoaderAndRepo() {
     return 0;
 }
 
+/* Build a multi-partition GPT physical image containing 2 named partitions (`metadata` + `userdata`) */
+std::vector<uint8_t> buildMultiPartitionGptDisk(const std::vector<uint8_t> &part0Metadata,
+                                                const std::vector<uint8_t> &part1Userdata) {
+    constexpr uint32_t kSec = 512U;
+    constexpr uint64_t kFirstUsableLba = 34ULL;
+    const uint64_t p0Sectors = (part0Metadata.size() + kSec - 1ULL) / kSec;
+    const uint64_t p1Sectors = (part1Userdata.size() + kSec - 1ULL) / kSec;
+    const uint64_t p0Start = kFirstUsableLba;
+    const uint64_t p1Start = p0Start + p0Sectors;
+    const uint64_t totalSectors = p1Start + p1Sectors + 34ULL;
+
+    std::vector<uint8_t> disk(static_cast<size_t>(totalSectors * kSec), 0);
+
+    /* LBA 1: GPT Header ("EFI PART" = 0x5452415020494645ULL) */
+    uint8_t *hdr = disk.data() + kSec;
+    const uint64_t sig = 0x5452415020494645ULL;
+    const uint32_t rev = 0x00010000U;
+    const uint32_t hdrSz = 92U;
+    const uint64_t myLba = 1ULL;
+    const uint64_t altLba = totalSectors - 1ULL;
+    const uint64_t firstLba = kFirstUsableLba;
+    const uint64_t lastLba = totalSectors - 34ULL;
+    const uint64_t entryLba = 2ULL;
+    const uint32_t numEntries = 128U;
+    const uint32_t entrySz = 128U;
+    std::memcpy(hdr + 0x00, &sig, 8);
+    std::memcpy(hdr + 0x08, &rev, 4);
+    std::memcpy(hdr + 0x0C, &hdrSz, 4);
+    std::memcpy(hdr + 0x18, &myLba, 8);
+    std::memcpy(hdr + 0x20, &altLba, 8);
+    std::memcpy(hdr + 0x28, &firstLba, 8);
+    std::memcpy(hdr + 0x30, &lastLba, 8);
+    std::memcpy(hdr + 0x48, &entryLba, 8);
+    std::memcpy(hdr + 0x50, &numEntries, 4);
+    std::memcpy(hdr + 0x54, &entrySz, 4);
+
+    auto writeGptEntry = [&](uint32_t idx, const char *asciiName, uint64_t startLba, uint64_t endLba) {
+        uint8_t *ent = disk.data() + 2 * kSec + idx * 128U;
+        for (int i = 0; i < 16; ++i) {
+            ent[i] = static_cast<uint8_t>(0xA0 + idx);
+            ent[16 + i] = static_cast<uint8_t>(0xB0 + idx + i);
+        }
+        std::memcpy(ent + 0x20, &startLba, 8);
+        std::memcpy(ent + 0x28, &endLba, 8);
+        uint16_t *utf16 = reinterpret_cast<uint16_t *>(ent + 0x38);
+        for (size_t i = 0; asciiName[i] != '\0' && i < 35; ++i) {
+            utf16[i] = static_cast<uint8_t>(asciiName[i]);
+        }
+    };
+
+    writeGptEntry(0, "metadata", p0Start, p0Start + p0Sectors - 1ULL);
+    writeGptEntry(1, "userdata", p1Start, p1Start + p1Sectors - 1ULL);
+
+    std::memcpy(disk.data() + static_cast<size_t>(p0Start * kSec),
+                part0Metadata.data(), part0Metadata.size());
+    std::memcpy(disk.data() + static_cast<size_t>(p1Start * kSec),
+                part1Userdata.data(), part1Userdata.size());
+    return disk;
+}
+
+/* ============================================================================
+ * Suite #17: Vivo Y21 (MT6765 hwCode=0x0766, TrustKernel T6) + TEE Magic Auto-Detect
+ *            + 7-TEE Operations Session Factory + Multi-Partition GPT (Ext4 + F2FS)
+ * ============================================================================ */
+int testSuite17MultiDeviceF2fsAndTee() {
+    std::error_code ec;
+    std::filesystem::path tmpRoot =
+        std::filesystem::temp_directory_path(ec) / "qunlocking_test17_vivo_y21";
+    std::filesystem::remove_all(tmpRoot, ec);
+    for (const char *pkg : {"UNL", "MTK", "EDL", "SPD", "EXN"}) {
+        std::filesystem::create_directories(tmpRoot / "repo" / pkg / "plugins", ec);
+    }
+
+#if defined(_WIN32)
+    wchar_t exeBuf[MAX_PATH * 4] = {};
+    DWORD exeLen = GetModuleFileNameW(nullptr, exeBuf, static_cast<DWORD>(sizeof(exeBuf) / sizeof(exeBuf[0])));
+    TEST_ASSERT(exeLen > 0, "GetModuleFileNameW must resolve test binary path");
+    std::filesystem::path buildPluginsDir = std::filesystem::path(exeBuf).parent_path() / "plugins";
+    std::filesystem::copy_file(buildPluginsDir / "qunlocking_mtk.dll",
+                               tmpRoot / "repo" / "MTK" / "plugins" / "qunlocking_mtk.dll",
+                               std::filesystem::copy_options::overwrite_existing, ec);
+#endif
+
+    /* 1. Seed Vivo Y21 (MT6765, hwCode = 0x0766) & Redmi Note 9 (0x0707) into UNL/unlocking.db */
+    std::filesystem::path dbPath = tmpRoot / "repo" / "UNL" / "unlocking.db";
+    {
+        qunlocking::CUnlockingPackageDb db;
+        TEST_ASSERT(db.openDatabaseReadWrite(QString::fromUtf8(dbPath.u8string().c_str())),
+                    "openDatabaseReadWrite must succeed for multi-device repo");
+        TEST_ASSERT(db.insertChipset(766, QString("MediaTek"), QString("MT6765 (Helio P35)")),
+                    "insertChipset MT6765 must succeed");
+        TEST_ASSERT(db.insertPhone(9105, QString("Vivo"), QString("Vivo Y21 (V2111)"), QString("PD2139F")),
+                    "insertPhone Vivo Y21 must succeed");
+        TEST_ASSERT(db.insertMtkChipConfig(0x0766, QByteArray("{\"hwCode\":\"0x0766\",\"chip\":\"MT6765\",\"tee\":\"trustkernel\"}")),
+                    "insertMtkChipConfig(0x0766) must succeed");
+        TEST_ASSERT(db.insertMtkDownloadAgent(0x0766, 0x8A00, 0xCA00, 0, QByteArray("DA_V6_0766")),
+                    "insertMtkDownloadAgent(0x0766) must succeed");
+        TEST_ASSERT(db.insertUnlockingRecord(9105, 766, QString("mtk"), QString(), -1, -1),
+                    "insertUnlockingRecord Vivo Y21 must succeed");
+        db.closeDatabase();
+    }
+
+    auto hostRepo = std::make_shared<qunlocking::CHostDirPackageRepository>(
+        QString::fromUtf8((tmpRoot / "repo").u8string().c_str()));
+    auto pkgDb = std::make_shared<qunlocking::CUnlockingPackageDb>(hostRepo);
+    TEST_ASSERT(pkgDb->openDatabase(), "pkgDb->openDatabase must succeed");
+    TEST_ASSERT(pkgDb->queryPhoneIdByCodeName(QString("PD2139F")) == 9105,
+                "Vivo Y21 codename PD2139F must resolve in package DB");
+    TEST_ASSERT(!pkgDb->queryMtkChipConfig(0x0766).isEmpty(),
+                "MT6765 chip config (0x0766) must resolve in package DB");
+
+    /* 2. Verify Vivo Y21 `mock:mt6765` profile + binary `tee1.img` signature auto-detection */
+    {
+        qunlocking::CMtkSource mtkY21(pkgDb, nullptr);
+        TEST_ASSERT(mtkY21.connectDevice(QString("mock:mt6765")),
+                    "CMtkSource must connect to mock:mt6765 (Vivo Y21)");
+        auto engY21 = mtkY21.createCryptoEngine(false);
+        TEST_ASSERT(engY21 != nullptr && engY21->getDefaultTeeType() == ANDROID_TEE_TRUSTKERNEL_T6,
+                    "mock:mt6765 must auto-select ANDROID_TEE_TRUSTKERNEL_T6 (4)");
+        mtkY21.disconnectDevice();
+
+        /* Bundle tee1.img binary signature detection: BF_TRUSTKERNEL -> 4, OPTE -> 7 */
+        std::filesystem::path bT6 = tmpRoot / "bundle_t6";
+        std::filesystem::create_directories(bT6, ec);
+        {
+            std::ofstream ofs(bT6 / "tee1.img", std::ios::binary);
+            static const char kHdrT6[] = "HDR\0\0BF_TRUSTKERNEL_V2_VIVO_Y21_MT6765";
+            ofs.write(kHdrT6, sizeof(kHdrT6) - 1);
+        }
+        qunlocking::CMtkSource mtkBundleT6(pkgDb, nullptr);
+        TEST_ASSERT(mtkBundleT6.connectDevice(QString::fromUtf8(("bundle:" + bT6.u8string()).c_str())),
+                    "CMtkSource must connect to bundle_t6");
+        auto engT6 = mtkBundleT6.createCryptoEngine(false);
+        TEST_ASSERT(engT6 != nullptr && engT6->getDefaultTeeType() == ANDROID_TEE_TRUSTKERNEL_T6,
+                    "tee1.img with BF_TRUSTKERNEL signature must auto-detect TEE=4");
+        mtkBundleT6.disconnectDevice();
+
+        std::filesystem::path bOptee = tmpRoot / "bundle_optee";
+        std::filesystem::create_directories(bOptee, ec);
+        {
+            std::ofstream ofs(bOptee / "tee1.img", std::ios::binary);
+            std::string hdr = "OPTE_BEANPOD_MICROTRUST_HEADER";
+            ofs.write(hdr.data(), static_cast<std::streamsize>(hdr.size()));
+        }
+        qunlocking::CMtkSource mtkBundleOptee(pkgDb, nullptr);
+        TEST_ASSERT(mtkBundleOptee.connectDevice(QString::fromUtf8(("bundle:" + bOptee.u8string()).c_str())),
+                    "CMtkSource must connect to bundle_optee");
+        auto engOptee = mtkBundleOptee.createCryptoEngine(false);
+        TEST_ASSERT(engOptee != nullptr && engOptee->getDefaultTeeType() == ANDROID_TEE_FUCHSIA_OPTEE,
+                    "tee1.img with OPTE signature must auto-detect TEE=7");
+        mtkBundleOptee.disconnectDevice();
+    }
+
+    /* 3. Verify 7-TEE Operations Factory (`qunlocking_create_tee_ops_from_json`) lifecycle */
+    {
+        const char *kT6Json = "{\"type\":4,\"keys\":{\"2\":[{\"params\":[\"\"],\"key\":\"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\"}]}}";
+        int32_t outType = -1;
+        bool outInitOk = false;
+        void *sess = nullptr;
+        void *opsObj = qunlocking_create_tee_ops_from_json(kT6Json, std::strlen(kT6Json), &outType, &outInitOk, &sess);
+        TEST_ASSERT(opsObj != nullptr && sess != nullptr && outType == ANDROID_TEE_TRUSTKERNEL_T6,
+                    "qunlocking_create_tee_ops_from_json must instantiate TrustKernel T6 operations session");
+        qunlocking_destroy_tee_ops_session(sess);
+    }
+
+    /* 4. Multi-Partition GPT Disk (`metadata` = Ext4 + `userdata` = F2FS 0xF2F52010 with fscrypt v2)
+     *    mounted simultaneously via CHostReeFilesystemBridge::attachPhysicalMount(prefix, src, partName) */
+    {
+        uint8_t ce0MasterKey64[64];
+        for (int i = 0; i < 64; ++i) ce0MasterKey64[i] = static_cast<uint8_t>(0x61 + (i & 0x1F));
+        const QByteArray ce0Ba(reinterpret_cast<const char *>(ce0MasterKey64), 64);
+        const QByteArray keyId16 = filesystem_library::CFscryptKeyring::computeV2KeyIdentifier(ce0MasterKey64, 64);
+
+        uint8_t metaMasterKey64[64];
+        for (int i = 0; i < 64; ++i) metaMasterKey64[i] = static_cast<uint8_t>(0x21 + (i & 0x1F));
+        const QByteArray metaBa(reinterpret_cast<const char *>(metaMasterKey64), 64);
+        const QByteArray metaId16 = filesystem_library::CFscryptKeyring::computeV2KeyIdentifier(metaMasterKey64, 64);
+
+        const std::string metaSentinelName = "vivo_meta_version.txt";
+        const std::string metaSentinelBody = "VIVO_Y21_METADATA_EXT4_PARTITION_OK";
+        const auto ext4MetaPart = buildSyntheticEncryptedExt4Image(
+            metaMasterKey64, metaId16, metaSentinelName, metaSentinelBody);
+
+        const std::string f2fsPhotoName = "vivo_y21_dcim_camera.jpg";
+        const std::string f2fsPhotoBody = "JFIF_VIVO_Y21_MT6765_F2FS_FSCRYPT_V2_DECRYPTED_100_PERCENT!";
+        const auto f2fsUserPart = buildSyntheticEncryptedF2fsImage(
+            ce0MasterKey64, keyId16, f2fsPhotoName, f2fsPhotoBody);
+
+        const auto gptDisk = buildMultiPartitionGptDisk(ext4MetaPart, f2fsUserPart);
+
+        qunlocking::CPhysicalImageSource gptSrc;
+        TEST_ASSERT(gptSrc.openImageMemory(gptDisk.data(), gptDisk.size(), QString("vivo_y21_gpt.img")),
+                    "CPhysicalImageSource must parse multi-partition GPT physical image");
+        TEST_ASSERT(gptSrc.findPartition(QString("metadata")) != nullptr &&
+                        gptSrc.findPartition(QString("userdata")) != nullptr,
+                    "GPT image must expose both 'metadata' (Ext4) and 'userdata' (F2FS) partitions");
+
+        gptSrc.addFbeRawMasterKey(metaBa);
+        gptSrc.addFbeRawMasterKey(ce0Ba);
+        gptSrc.initAndroidDecrypt();
+
+        qunlocking::CHostReeFilesystemBridge bridge((tmpRoot / "empty_host").u8string());
+        bridge.attachPhysicalMount("/metadata", &gptSrc, "metadata");
+        bridge.attachPhysicalMount("/data", &gptSrc, "userdata");
+
+        const std::vector<std::string> dataEntries = bridge.listDirectoryEntries("/data");
+        TEST_ASSERT(!dataEntries.empty(),
+                    "CHostReeFilesystemBridge must list F2FS 'userdata' sub-partition on GPT image");
+        bool sawF2fsFile = false;
+        for (const auto &n : dataEntries) {
+            if (n == f2fsPhotoName) sawF2fsFile = true;
+        }
+        TEST_ASSERT(sawF2fsFile, "F2FS filename on GPT 'userdata' partition must decrypt via fscrypt v2 CTS");
+
+        std::string readF2fsBytes;
+        TEST_ASSERT(bridge.readFileBytes("/data/" + f2fsPhotoName, &readF2fsBytes),
+                    "CHostReeFilesystemBridge must read decrypted file from F2FS 'userdata' partition");
+        TEST_ASSERT(readF2fsBytes == f2fsPhotoBody,
+                    "F2FS file content on GPT 'userdata' must match original plaintext byte-for-byte");
+
+        std::string readMetaBytes;
+        TEST_ASSERT(bridge.readFileBytes("/metadata/" + metaSentinelName, &readMetaBytes),
+                    "CHostReeFilesystemBridge must simultaneously read from Ext4 'metadata' partition on same GPT image");
+        TEST_ASSERT(readMetaBytes == metaSentinelBody,
+                    "Ext4 metadata file content on GPT 'metadata' must match plaintext byte-for-byte");
+    }
+
+    pkgDb->closeDatabase();
+    std::filesystem::remove_all(tmpRoot, ec);
+    std::printf("[PASS] multi_device_f2fs_and_tee\n");
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -1748,6 +1988,7 @@ int main(int argc, char **argv) {
     if (suite == "module17_f2fs_and_ext4_decrypt")    return testModule17F2fsAndExt4Decrypt();
     if (suite == "e2e_fbe_4tier_unlock")              return testSuite15Fbe4TierCrossTu();
     if (suite == "plugin_loader_and_repo")            return testSuite16PluginLoaderAndRepo();
+    if (suite == "multi_device_f2fs_and_tee")         return testSuite17MultiDeviceF2fsAndTee();
 
     if (suite == "all") {
         int rc = 0;
@@ -1758,6 +1999,7 @@ int main(int argc, char **argv) {
         rc |= testModule17F2fsAndExt4Decrypt();
         rc |= testSuite15Fbe4TierCrossTu();
         rc |= testSuite16PluginLoaderAndRepo();
+        rc |= testSuite17MultiDeviceF2fsAndTee();
         return rc;
     }
 

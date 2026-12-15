@@ -1115,6 +1115,9 @@ ulonglong FUN_1404496f0(longlong param_1, undefined8 *param_2, longlong *param_3
 
     const int algorithm = FUN_140431960(param_3, 0x10000002U);
     longlong *teeObj = *reinterpret_cast<longlong **>(param_1 + 0x18);
+    if (teeObj == nullptr) {
+        return 0ULL;
+    }
 
     if (algorithm == 1) {
         /* ---- RSA key extraction via CAndroidDecryptTee vft +0x20 ---- */

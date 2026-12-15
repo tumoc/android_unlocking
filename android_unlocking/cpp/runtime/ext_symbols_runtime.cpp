@@ -15,6 +15,7 @@
  */
 #include "qunlocking/qt_ghidra_compat.h"
 #include "qunlocking/crypto_engine.h"
+#include "qunlocking/device_crypto_engine.h"
 #include "qunlocking/cpassword_cracker.h"
 #include "qunlocking/PhysicalCracker.h"
 #include "qunlocking/CryptContext.h"
@@ -105,6 +106,20 @@ void *c_msvc_str_copy_ctor(void *dst, const void *src) {
         static_cast<const MsvcStdString *>(src));
 }
 
+void *c_msvc_str_assign_or_copy(void *dstRaw, const void *srcRaw) {
+    auto *dst = static_cast<MsvcStdString *>(dstRaw);
+    const auto *src = static_cast<const MsvcStdString *>(srcRaw);
+    if (!dst) return nullptr;
+    /* In Ghidra callers like CFileBased::deriveScryptOrDefaultKey (out = &holder.strA),
+     * `dst` may already hold a valid SSO/heap MsvcStdString or be zero-initialized.
+     * Only tidy if `dst` clearly holds a plausible initialized heap string (`capacity > 0xF && capacity <= 0x40000000 && size <= capacity`). */
+    if (dst->capacity > 0xFULL && dst->capacity <= 0x40000000ULL &&
+        dst->size <= dst->capacity && dst->u.heap_ptr != nullptr) {
+        return qunlocking_abi::msvcStrCopyAssign(dst, src);
+    }
+    return qunlocking_abi::msvcStrCopyConstruct(dst, src);
+}
+
 void *c_msvc_str_copy_assign(void *dst, const void *src) {
     return qunlocking_abi::msvcStrCopyAssign(
         static_cast<MsvcStdString *>(dst),
@@ -144,6 +159,10 @@ void *c_msvc_str_append_fill4(void *dst, size_t /*pos*/, size_t count, char ch) 
 
 void *c_msvc_str_append_fill5(void *dst, size_t count, size_t /*noise*/, size_t /*count2*/, char ch) {
     return qunlocking_abi::msvcStrAppendFill(static_cast<MsvcStdString *>(dst), count, ch);
+}
+
+void c_msvc_str_construct_fill(void *dst, size_t newLen, char ch) {
+    qunlocking_abi::msvcStrConstructFill(static_cast<MsvcStdString *>(dst), newLen, ch);
 }
 
 void c_msvc_str_resize_fill(void *dst, size_t newLen, char ch) {
@@ -1281,6 +1300,140 @@ void *c_FUN_140437e10(void *iterRaw) {
     return iterRaw;
 }
 
+/* FUN_140435ac0 / FUN_140435910 / FUN_14043e540: KmParamNode (0x58 B) slice copy, vector pack, and cleanup */
+struct KmParamNode0x58 {
+    KmParamNode0x58 *left;
+    KmParamNode0x58 *parent;
+    KmParamNode0x58 *right;
+    uint8_t          color;
+    uint8_t          isNil;
+    uint8_t          pad1A[6];
+    uint32_t         keyTag;
+    uint32_t         pad24;
+    uint32_t         valTag;
+    uint32_t         pad2C;
+    uint64_t         integer;
+    MsvcStdString    blob;
+};
+
+static KmParamNode0x58 *allocEmptyKmHead0x58() {
+    auto *h = static_cast<KmParamNode0x58 *>(FUN_140e361a4(sizeof(KmParamNode0x58)));
+    std::memset(h, 0, sizeof(KmParamNode0x58));
+    h->left   = h;
+    h->parent = h;
+    h->right  = h;
+    h->color  = 1;
+    h->isNil  = 1;
+    qunlocking_abi::msvcStrInitEmpty(&h->blob);
+    return h;
+}
+
+static void copyKmTreeInto(MsvcStdMapHeader *dst, const MsvcStdMapHeader *src) {
+    if (!dst || !dst->head_node || !src || !src->head_node) return;
+    const auto *srcHead = static_cast<const KmParamNode0x58 *>(src->head_node);
+    const KmParamNode0x58 *curSrc = srcHead->left;
+    while (curSrc && curSrc != srcHead && curSrc->isNil == 0) {
+        auto *dstHead = static_cast<KmParamNode0x58 *>(dst->head_node);
+        auto *node = static_cast<KmParamNode0x58 *>(FUN_140e361a4(sizeof(KmParamNode0x58)));
+        std::memset(node, 0, sizeof(KmParamNode0x58));
+        node->left    = dstHead;
+        node->parent  = dstHead;
+        node->right   = dstHead;
+        node->color   = 0;
+        node->isNil   = 0;
+        node->keyTag  = curSrc->keyTag;
+        node->valTag  = curSrc->valTag;
+        node->integer = curSrc->integer;
+        qunlocking_abi::msvcStrCopyConstruct(&node->blob, &curSrc->blob);
+
+        KmParamNode0x58 *parent = dstHead->parent;
+        int32_t placeLeft = 0;
+        if (parent->isNil == 0) {
+            KmParamNode0x58 *scan = parent;
+            do {
+                parent = scan;
+                placeLeft = (node->keyTag < parent->keyTag) ? 1 : 0;
+                scan = placeLeft ? parent->left : parent->right;
+            } while (scan->isNil == 0);
+        }
+        RbInsertPos loc{ reinterpret_cast<RbNodeBase *>(parent), placeLeft, 0 };
+        c_FUN_14043d070(dst, &loc, node);
+
+        const void *iter = curSrc;
+        c_FUN_140437e10(&iter);
+        curSrc = static_cast<const KmParamNode0x58 *>(iter);
+    }
+}
+
+void c_FUN_140435ac0(void *outMapRaw, const void *srcMapRaw, const void * /*keyBlob*/, const void * /*ctx*/) {
+    auto *outMap = static_cast<MsvcStdMapHeader *>(outMapRaw);
+    if (!outMap) return;
+    outMap->head_node = allocEmptyKmHead0x58();
+    outMap->size = 0;
+    copyKmTreeInto(outMap, static_cast<const MsvcStdMapHeader *>(srcMapRaw));
+}
+
+void c_FUN_140435910(void *outVecRaw, const void *slicesRangeRaw, void * /*tagScratch*/, const void * /*ctx*/) {
+    struct MapVec {
+        MsvcStdMapHeader *begin;
+        MsvcStdMapHeader *end;
+        MsvcStdMapHeader *cap;
+    };
+    auto *outVec = static_cast<MapVec *>(outVecRaw);
+    if (!outVec) return;
+    outVec->begin = outVec->end = outVec->cap = nullptr;
+    if (!slicesRangeRaw) return;
+    const auto *const *range = static_cast<const MsvcStdMapHeader *const *>(slicesRangeRaw);
+    const MsvcStdMapHeader *first = range[0];
+    const MsvcStdMapHeader *last  = range[1];
+    if (!first || !last || last <= first) return;
+    const size_t count = static_cast<size_t>(last - first);
+    auto *arr = static_cast<MsvcStdMapHeader *>(
+        qunlocking_abi::msvcAllocBytes(count * sizeof(MsvcStdMapHeader)));
+    for (size_t i = 0; i < count; ++i) {
+        arr[i].head_node = allocEmptyKmHead0x58();
+        arr[i].size = 0;
+        copyKmTreeInto(&arr[i], &first[i]);
+    }
+    outVec->begin = arr;
+    outVec->end   = arr + count;
+    outVec->cap   = arr + count;
+}
+
+static void freeKmTreeRecursive(KmParamNode0x58 *node) {
+    while (node && node->isNil == 0) {
+        KmParamNode0x58 *right = node->right;
+        KmParamNode0x58 *left  = node->left;
+        freeKmTreeRecursive(right);
+        qunlocking_abi::msvcStrTidy(&node->blob);
+        thunk_FUN_140e3676c(node);
+        node = left;
+    }
+}
+
+void c_FUN_14043e540(void *vecRaw) {
+    struct MapVec {
+        MsvcStdMapHeader *begin;
+        MsvcStdMapHeader *end;
+        MsvcStdMapHeader *cap;
+    };
+    auto *v = static_cast<MapVec *>(vecRaw);
+    if (!v || !v->begin) return;
+    for (MsvcStdMapHeader *it = v->begin; it != v->end; ++it) {
+        if (it->head_node) {
+            auto *head = static_cast<KmParamNode0x58 *>(it->head_node);
+            freeKmTreeRecursive(head->parent);
+            thunk_FUN_140e3676c(head);
+            it->head_node = nullptr;
+        }
+        it->size = 0;
+    }
+    const size_t capBytes = static_cast<size_t>(
+        reinterpret_cast<char *>(v->cap) - reinterpret_cast<char *>(v->begin));
+    qunlocking_abi::msvcFreeBytes(v->begin, capBytes);
+    v->begin = v->end = v->cap = nullptr;
+}
+
 bool c_istream_ipfx(void * /*is*/, bool /*noskip*/) {
     return true;
 }
@@ -1324,14 +1477,31 @@ namespace {
 
 void opsLogBridgeVft1(void *self, int msgType, const char *cstrOrMsvcStr) {
     if (!cstrOrMsvcStr) return;
-    /* Callers in CFileBased / AndroidKeystore pass `const char *` from `FUN_140482120`
-     * (which actually returns `MsvcStdString *`!). Detect whether `cstrOrMsvcStr` is an
-     * `MsvcStdString` on stack (`capacity >= 0xF && size <= capacity && size < 0x100000`)
-     * or a raw NUL-terminated C string. */
-    const auto *asMsvc = reinterpret_cast<const MsvcStdString *>(cstrOrMsvcStr);
+    /* Callers in CFileBased / AndroidKeystore pass `const char *` returned by `FUN_140482120`
+     * (`MsvcStdString *` on stack, whose `capacity` is always >= 0xF and `(capacity & 0xF) == 0xF`,
+     * and `size <= capacity <= 4096`). Never read past `asMsvc` when it is a short C string literal! */
     std::string text;
-    if (asMsvc->capacity >= 0xFULL && asMsvc->capacity <= 0x100000ULL &&
-        asMsvc->size <= asMsvc->capacity) {
+    bool isMsvcObj = false;
+    /* Safely check alignment: stack MsvcStdString is always 8-byte aligned! */
+    if ((reinterpret_cast<uintptr_t>(cstrOrMsvcStr) & 0x7ULL) == 0ULL) {
+        const auto *asMsvc = reinterpret_cast<const MsvcStdString *>(cstrOrMsvcStr);
+        if ((asMsvc->capacity & 0xFULL) == 0xFULL &&
+            asMsvc->capacity >= 0xFULL &&
+            asMsvc->capacity <= 4095ULL &&
+            asMsvc->size <= asMsvc->capacity) {
+            if (asMsvc->capacity == 0xFULL) {
+                isMsvcObj = (asMsvc->u.inline_buf[asMsvc->size] == '\0');
+            } else {
+                const uintptr_t hp = reinterpret_cast<uintptr_t>(asMsvc->u.heap_ptr);
+                /* User-mode heap pointer on Windows x64 is 8-byte aligned and within canonical 48-bit user VA */
+                if (hp >= 0x10000ULL && hp < 0x00007FFFFFFFFFFFULL && (hp & 0x7ULL) == 0ULL) {
+                    isMsvcObj = true;
+                }
+            }
+        }
+    }
+    if (isMsvcObj) {
+        const auto *asMsvc = reinterpret_cast<const MsvcStdString *>(cstrOrMsvcStr);
         const char *p = qunlocking_abi::msvcStrData(asMsvc);
         if (p) text.assign(p, static_cast<size_t>(asMsvc->size));
     } else {
@@ -1481,6 +1651,127 @@ extern const void *const c_CAndroidDecryptOperations_vftable_slots[8] = {
 extern const void *const c_CAndroidDecryptOperations_vftable_ptr =
     c_CAndroidDecryptOperations_vftable_slots;
 } // extern "C"
+
+/* ---- Hardware-TEE Operations Factory for Multi-Device CLI & Tests ---- */
+undefined8 *FUN_1403e9870(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+undefined8 *FUN_1403e9380(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+undefined8 *FUN_1403e9480(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+undefined8 *FUN_1403e9660(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+undefined8 *FUN_1403e9760(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+undefined8 *FUN_1403e9960(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+undefined8 *FUN_1403e9a90(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+undefined8 *FUN_1403e9b80(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+
+namespace qunlocking {
+undefined8 *FUN_140448050(undefined8 *self, undefined8 *pairA, undefined8 *pairB);
+} // namespace qunlocking
+
+struct SManagedTeeOpsSession {
+    std::shared_ptr<qunlocking::CPhysicalCryptoEngine> engine;
+    qunlocking::CAndroidDecryptPlatform                platform{};
+    uint8_t                                            reeStorage[64] = {0};
+    void                                              *teeStorage = nullptr;
+    uint64_t                                           opsStorage[8] = {0};
+};
+
+extern "C" void *qunlocking_create_tee_ops_from_json(const char *jsonBytes,
+                                                     size_t jsonLen,
+                                                     int *outTeeType,
+                                                     bool *outTeeInitOk,
+                                                     void **outSessionHandle) {
+    if (outTeeType) *outTeeType = 0;
+    if (outTeeInitOk) *outTeeInitOk = false;
+    if (outSessionHandle) *outSessionHandle = nullptr;
+    if (!jsonBytes || jsonLen == 0) return nullptr;
+
+    QByteArray rawJson(jsonBytes, static_cast<int>(jsonLen));
+    QJsonDocument checkDoc = QJsonDocument::fromJson(rawJson);
+    if (!checkDoc.isObject()) {
+        return nullptr;
+    }
+
+    auto *sess = new (std::nothrow) SManagedTeeOpsSession();
+    if (!sess) return nullptr;
+
+    sess->engine = qunlocking::CDeviceCryptoEngine::createPhysicalFromJsonBytes(rawJson);
+    if (!sess->engine) {
+        delete sess;
+        return nullptr;
+    }
+
+    const int teeKind = sess->engine->getTeeType();
+    if (outTeeType) *outTeeType = teeKind;
+
+    sess->platform.m_engineObject = sess->engine.get();
+    sess->platform.m_refControlBlock = nullptr;
+
+    /* Zero-control-block shared_ptr pairs so constructors don't touch refcount headers */
+    undefined8 reePair[2]  = { reinterpret_cast<uintptr_t>(sess->reeStorage), 0 };
+    undefined8 platPair[2] = { reinterpret_cast<uintptr_t>(&sess->platform), 0 };
+
+    sess->teeStorage = FUN_140e361a4(0xC0);
+    std::memset(sess->teeStorage, 0, 0xC0);
+    auto *teeWords = static_cast<undefined8 *>(sess->teeStorage);
+
+    switch (teeKind) {
+    case 1:
+    case 2:
+        FUN_1403e9a90(teeWords, reePair, platPair);
+        break;
+    case 3:
+        FUN_1403e9660(teeWords, reePair, platPair);
+        break;
+    case 4:
+        FUN_1403e9760(teeWords, reePair, platPair);
+        break;
+    case 5:
+        FUN_1403e9480(teeWords, reePair, platPair);
+        break;
+    case 7:
+        FUN_1403e9380(teeWords, reePair, platPair);
+        break;
+    case 8:
+        FUN_1403e9b80(teeWords, reePair, platPair);
+        break;
+    case 9:
+        FUN_1403e9960(teeWords, reePair, platPair);
+        break;
+    default:
+        FUN_1403e9870(teeWords, reePair, platPair);
+        break;
+    }
+
+    bool initOk = false;
+    const void *const *teeVft = *reinterpret_cast<const void *const *const *>(teeWords);
+    if (teeVft && teeVft[1]) {
+        using TeeInitFn = char (*)(void *);
+        initOk = (reinterpret_cast<TeeInitFn>(teeVft[1])(teeWords) != '\0');
+    }
+    if (outTeeInitOk) *outTeeInitOk = initOk;
+
+    undefined8 opsReePair[2] = { reinterpret_cast<uintptr_t>(sess->reeStorage), 0 };
+    undefined8 opsTeePair[2] = { reinterpret_cast<uintptr_t>(teeWords), 0 };
+    qunlocking::FUN_140448050(reinterpret_cast<undefined8 *>(sess->opsStorage),
+                              opsReePair, opsTeePair);
+
+    if (outSessionHandle) *outSessionHandle = sess;
+    return sess->opsStorage;
+}
+
+extern "C" void qunlocking_destroy_tee_ops_session(void *sessionHandle) {
+    auto *sess = static_cast<SManagedTeeOpsSession *>(sessionHandle);
+    if (!sess) return;
+    if (sess->teeStorage) {
+        const void *const *teeVft = *reinterpret_cast<const void *const *const *>(sess->teeStorage);
+        if (teeVft && teeVft[0]) {
+            using TeeDtorFn = void (*)(void *, uint32_t);
+            reinterpret_cast<TeeDtorFn>(teeVft[0])(sess->teeStorage, 0U);
+        }
+        thunk_FUN_140e3676c(sess->teeStorage);
+        sess->teeStorage = nullptr;
+    }
+    delete sess;
+}
 
 /* ---- Stub Invocation Tracing (`QUNLOCKING_TRACE_UNWIRED_STUBS`) ---- */
 namespace {
@@ -1933,6 +2224,7 @@ int64_t *c_FUN_140420610(void * /*holder*/, int64_t *srcNode, int64_t *dstNilHea
         MsvcStdString value;
         uint64_t      tag60;
     };
+    static_assert(sizeof(CloneRowNode) == 0x68, "CloneRowNode must match 0x68-byte SqlRowMapNode layout");
     const auto *src = reinterpret_cast<const CloneRowNode *>(srcNode);
     auto *node = static_cast<CloneRowNode *>(FUN_140e361a4(sizeof(CloneRowNode)));
     std::memset(node, 0, sizeof(CloneRowNode));

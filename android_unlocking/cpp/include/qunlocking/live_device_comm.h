@@ -460,9 +460,12 @@ public:
     const std::filesystem::path &rootDirectory() const noexcept { return m_rootDir; }
 
     /* Attach mounted physical partition images (e.g. `"/data"` -> userdata `CPhysicalImageSource*`,
-     * `"/metadata"` -> metadata `CPhysicalImageSource*`) so REE/FBE/Keystore loaders read directly
-     * from mounted Ext4 / F2FS images without unpacking to disk! */
-    void attachPhysicalMount(const std::string &mountPrefix, CPhysicalImageSource *imageSource);
+     * `"/metadata"` -> metadata `CPhysicalImageSource*`, with optional GPT `partitionName` when
+     * multiple partitions live inside a single `physical.img`) so REE/FBE/Keystore loaders read
+     * directly from mounted Ext4 / F2FS images without unpacking to disk! */
+    void attachPhysicalMount(const std::string &mountPrefix,
+                             CPhysicalImageSource *imageSource,
+                             const std::string &partitionName = std::string());
     void clearPhysicalMounts();
 
     /* Global / thread-active REE filesystem bridge consulted by cross-TU `FUN_14041a*` / `FUN_14041b*` */
@@ -499,9 +502,13 @@ public:
     std::string readCryptoFooterBytes(const std::string &footerPath) const;
 
 private:
+    struct SPhysicalMountBinding {
+        CPhysicalImageSource *source = nullptr;
+        std::string           partitionName;
+    };
     std::filesystem::path                           m_rootDir;
     std::map<std::string, std::string>              m_virtualFiles;
-    std::map<std::string, CPhysicalImageSource *>   m_physicalMounts;
+    std::map<std::string, SPhysicalMountBinding>    m_physicalMounts;
 };
 
 /* Keystore entry & KeyMaster parameter structures loaded by `CKeystoreDirLoader` / `CKeystoreDbLoader` */

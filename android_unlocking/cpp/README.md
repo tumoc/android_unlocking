@@ -54,7 +54,7 @@ Dự án biên dịch độc lập bằng **Visual Studio 2022 (`MSVC v143 x64`)
 | `QUNLOCKING_ENABLE_FILESYSTEM` | `ON` | Bật cụm `17` (GPT/MBR Physical Image, Ext4/TSK & F2FS inline fscrypt v1/v2 decryption) |
 | `QUNLOCKING_BUILD_PLUGINS` | `ON` | Biên dịch 3 DLL plugin độc lập cho các dòng SoC (`plugins/qunlocking_mtk.dll`, `plugins/qunlocking_spd.dll`, `plugins/qunlocking_exn.dll`) theo giao diện `include/qunlocking/plugin_abi.h` |
 | `QUNLOCKING_BUILD_CLI` | `ON` | Biên dịch công cụ dòng lệnh đầu-cuối `qunlocking_cli.exe` (`tools/qunlocking_cli.cpp`) |
-| `QUNLOCKING_BUILD_TESTS` | `ON` | Biên dịch 3 test binaries (`qunlocking_tests`, `qunlocking_device_tests`, `qunlocking_e2e_tests`) cho `16` bộ CTest |
+| `QUNLOCKING_BUILD_TESTS` | `ON` | Biên dịch 3 test binaries (`qunlocking_tests`, `qunlocking_device_tests`, `qunlocking_e2e_tests`) cho `17` bộ CTest |
 
 ### Lệnh biên dịch & chạy CTest (`vcvars64.bat`)
 
@@ -74,12 +74,12 @@ build\msvc-x64\qunlocking_cli.exe decrypt-fde --in <enc.bin> --out <dec.bin> --k
 build\msvc-x64\qunlocking_cli.exe decrypt-fscrypt --mode v2 --master-key-hex <128_hex> --nonce-hex <32_hex> --block-xts-hex <hex>
 build\msvc-x64\qunlocking_cli.exe extract-keys-json --soc kirin --out keys.json
 build\msvc-x64\qunlocking_cli.exe mount-image <userdata.img> --fbe-key-hex <128_hex> --ls / --cat /secret.txt
-build\msvc-x64\qunlocking_cli.exe pack-repo --repo <repo_dir> --init --seed-redmi-note9 [--add-file <src> --rel <UNL/...> --encrypt]
-build\msvc-x64\qunlocking_cli.exe acquire-device --soc <mtk|spd|exn|qcom> --repo <repo_dir> --device <COMx|mock:mt6769z> --out-dir <bundle_dir>
-build\msvc-x64\qunlocking_cli.exe unlock-fbe --bundle <bundle_dir> [--userdata <userdata.img>] [--pin-len 4 | --passcode <pin>] [--ls /] [--cat /file]
+build\msvc-x64\qunlocking_cli.exe pack-repo --repo <repo_dir> --init --seed-all-supported [--seed-manifest tests\device_manifest.json]
+build\msvc-x64\qunlocking_cli.exe acquire-device --soc <auto|mtk|spd|exn|edl|kirin> --repo <repo_dir> [--device <COMx|mtkclient|mock:mt6765>] --out-dir <bundle_dir>
+build\msvc-x64\qunlocking_cli.exe unlock-fbe --bundle <bundle_dir> [--userdata <userdata.img>] [--pin-len <4|6|4-6> | --passcode <pin> | --mask <pat> | --wordlist <file> | --pattern] [--threads <N>] [--out-keys <json>] [--ls /] [--cat /file]
 ```
 
-## 16 bộ kiểm thử CTest (`16/16` PASS — 100%, liên kết `/WHOLEARCHIVE:qunlocking.lib`)
+## 17 bộ kiểm thử CTest (`17/17` PASS — 100%, liên kết `/WHOLEARCHIVE:qunlocking.lib`)
 
 1. `qunlocking.abi_and_runtime` — Layout ABI x64 (`abi_layout_check.cpp`), `MsvcStdString` SSO & heap `> 0xFFF`, `QJsonDocument`, OpenSSL/CNG SHA-256, PBKDF2, RFC 7914 `scrypt`.
 2. `qunlocking.module01_platform` — `CPhysicalCryptoEngine` JSON hardware key oracle (`"kirin980"` / `"exynos9820"`), `CAndroidDecryptPlatform` refcounting & key hex parser.
@@ -97,3 +97,4 @@ build\msvc-x64\qunlocking_cli.exe unlock-fbe --bundle <bundle_dir> [--userdata <
 14. `qunlocking.module17_f2fs_and_ext4_decrypt` — Dựng ảnh đĩa GPT chứa 2 phân vùng tổng hợp **Ext4** (`0xEF53`, extent + xattr `"c"`) và **F2FS** (`0xF2F52010`, NAT/inode + xattr index 9) mã hóa `fscrypt v2` (HKDF-SHA512 + `AES-256-CBC-CTS` filename + `AES-256-XTS` content), mount qua `CPhysicalImageSource` và giải mã khớp 100% tên tệp + nội dung gốc.
 15. `qunlocking.e2e_fbe_4tier_unlock` — Kiểm thử liên đơn vị (Cross-TU) toàn bộ cây khóa FBE 4 tầng (`Metadata` → `Global DE` → `User 0 DE` → `locksettings.db` SQLite `sp-handle` + `.pwd`/`.secdis`/`.spblob` → `CPasswordScheduler` khôi phục mã PIN → giải bọc khóa gốc `User 0 CE` 64-byte → giải mã tệp ảnh trên phân vùng Ext4 mã hóa `fscrypt v2`) với `stub_hits == 0` (`qunlocking_get_stub_hit_count()`).
 16. `qunlocking.plugin_loader_and_repo` — Đóng gói kho gói phần cứng `CHostDirPackageRepository` (`UNL/unlocking.db` + blob mã hóa `AES-256-CBC` với khóa dẫn xuất `SHA-256(unlockingId + "Compelson")` cho Xiaomi Redmi Note 9 `merlin` / `MT6769Z` `hwCode=0x0707`), nạp động 3 DLL plugin thật (`qunlocking_mtk.dll`, `qunlocking_spd.dll`, `qunlocking_exn.dll`) qua `LoadLibraryW`, trích xuất khóa phần cứng `CMtkCryptoEngine` (`keys.json`) và đọc sector phân vùng qua `CMTKSource`.
+17. `qunlocking.multi_device_f2fs_and_tee` — Kiểm thử đa thiết bị cho **Vivo Y21 (`MT6765` Helio P35, `hwCode=0x0766`, `TrustKernel T6` `TEE=4`)**: nạp hồ sơ đa SoC từ `UNL/unlocking.db`, tự động nhận diện chữ ký nhị phân `tee1.img` (`BF_TRUSTKERNEL` → `4`, `OPTE` → `7`), khởi tạo phiên `qunlocking_create_tee_ops_from_json` (7-TEE factory), và mount đồng thời ảnh đĩa GPT đa phân vùng (`metadata` định dạng **Ext4** + `userdata` định dạng **F2FS `0xF2F52010`** mã hóa `fscrypt v2`) qua `CHostReeFilesystemBridge`, giải mã khớp 100% tên tệp và nội dung gốc.

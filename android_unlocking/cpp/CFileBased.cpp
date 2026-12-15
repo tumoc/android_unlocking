@@ -420,10 +420,9 @@ void mapStringHolderDtor(MapStringHolder *self)
     self->str.capacity = 0xF;
     *(unsigned char *)&self->str.u = 0;
 
-    /* Ghidra 5597-5598: clear tree + free head node. */
+    /* Ghidra 5597-5598: clear tree (root at byte +8 == qword [1]) + free head node. */
     FUN_1403e9060(self, self,
-                  *reinterpret_cast<long long *>(
-                      reinterpret_cast<long long *>(self->headNode) + 8));
+                  reinterpret_cast<long long *>(self->headNode)[1]);
     thunk_FUN_140e3676c(self->headNode);
 }
 
@@ -657,10 +656,9 @@ void parseSpHandleValue(SpHandleOut *outStruct, void *unusedParam2,
         }
     }
 
-    /* Ghidra 5862-5863: destroy map — tree clear + free head node. */
+    /* Ghidra 5862-5863: destroy map — tree clear (root at byte +8 == qword [1]) + free head node. */
     FUN_1404219c0(map, map,
-                 *reinterpret_cast<long long *>(
-                     reinterpret_cast<long long *>(map->head_node) + 8));
+                 reinterpret_cast<long long *>(map->head_node)[1]);
     thunk_FUN_140e3676c(map->head_node);
 }
 

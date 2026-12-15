@@ -53,6 +53,51 @@ bool startsWithNoCase(const std::string &s, const char *prefix) {
     return true;
 }
 
+std::string toLowerAscii(const std::string &s) {
+    std::string out = s;
+    for (char &c : out) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return out;
+}
+
+bool containsBytes(const uint8_t *hay, size_t hayLen, const char *needle) {
+    size_t nLen = std::strlen(needle);
+    if (!hay || nLen == 0 || hayLen < nLen) return false;
+    for (size_t i = 0; i + nLen <= hayLen; ++i) {
+        if (std::memcmp(hay + i, needle, nLen) == 0) return true;
+    }
+    return false;
+}
+
+/* Auto-detect TEE implementation ID from binary `tee1.img` / `tee2.img` / trustlet signatures */
+int32_t detectTeeTypeFromBinary(const uint8_t *data, size_t len, int32_t fallback) {
+    if (!data || len < 4) return fallback;
+    if (containsBytes(data, len, "BF_TRUSTKERNEL") ||
+        containsBytes(data, len, "tkcored") ||
+        containsBytes(data, len, "TrustKernel")) {
+        return ANDROID_TEE_TRUSTKERNEL_T6; /* 4 */
+    }
+    if (containsBytes(data, len, "MCLF") ||
+        containsBytes(data, len, "t-base") ||
+        containsBytes(data, len, "Kinibi") ||
+        containsBytes(data, len, "TRUSTONIC")) {
+        return ANDROID_TEE_TRUSTONIC_KINIBI; /* 5 */
+    }
+    if (containsBytes(data, len, "OPTE") ||
+        containsBytes(data, len, "UTOS") ||
+        containsBytes(data, len, "beanpod") ||
+        containsBytes(data, len, "Microtrust") ||
+        containsBytes(data, len, "isee")) {
+        return ANDROID_TEE_FUCHSIA_OPTEE; /* 7 */
+    }
+    if (containsBytes(data, len, "soter") ||
+        containsBytes(data, len, "SOTER")) {
+        return ANDROID_TEE_SOTER; /* 3 */
+    }
+    return fallback;
+}
+
 QByteArray hmacSha256Cng(const uint8_t *key, size_t keyLen,
                          const uint8_t *msg, size_t msgLen) {
     BCRYPT_ALG_HANDLE hAlg = nullptr;
@@ -191,17 +236,58 @@ public:
             return true;
         }
 
-        /* Mode 2: `mock` or `mock:mt6769z` deterministic profile */
+        /* Mode 2: `mock[:<chip_or_hwcode>][:<tee>]` deterministic profile */
         if (startsWithNoCase(port, "mock")) {
             m_mode = Mode::MockProfile;
-            m_hwCode = 0x0707; /* MT6769Z (Redmi Note 9 merlin) */
+            std::string low = toLowerAscii(port);
+            m_hwCode = 0x0707; /* Default MT6768/MT6769Z (Helio G85 / Redmi Note 9) */
             m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
-            if (port.find("optee") != std::string::npos ||
-                port.find("microtrust") != std::string::npos ||
-                port.find("beanpod") != std::string::npos) {
-                m_teeType = ANDROID_TEE_FUCHSIA_OPTEE;
-            } else if (port.find("t6") != std::string::npos) {
+
+            if (low.find("mt6765") != std::string::npos ||
+                low.find("mt6762") != std::string::npos ||
+                low.find("vivo_y21") != std::string::npos ||
+                low.find("y21") != std::string::npos ||
+                low.find("0x0766") != std::string::npos ||
+                low.find("0766") != std::string::npos) {
+                m_hwCode = 0x0766; /* MT6765 Helio P35 (Vivo Y21 / Redmi 9C / Galaxy A12) */
                 m_teeType = ANDROID_TEE_TRUSTKERNEL_T6;
+            } else if (low.find("mt6761") != std::string::npos || low.find("0x0717") != std::string::npos) {
+                m_hwCode = 0x0717;
+                m_teeType = ANDROID_TEE_TRUSTKERNEL_T6;
+            } else if (low.find("mt6771") != std::string::npos || low.find("0x0788") != std::string::npos) {
+                m_hwCode = 0x0788;
+                m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+            } else if (low.find("mt6785") != std::string::npos || low.find("0x0813") != std::string::npos) {
+                m_hwCode = 0x0813;
+                m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+            } else if (low.find("mt6833") != std::string::npos || low.find("0x0959") != std::string::npos) {
+                m_hwCode = 0x0959;
+                m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+            } else if (low.find("mt6853") != std::string::npos || low.find("0x0816") != std::string::npos) {
+                m_hwCode = 0x0816;
+                m_teeType = ANDROID_TEE_FUCHSIA_OPTEE;
+            } else {
+                const size_t hexPos = low.find("0x");
+                if (hexPos != std::string::npos && hexPos + 2 < low.size()) {
+                    unsigned long parsed = std::strtoul(low.c_str() + hexPos, nullptr, 16);
+                    if (parsed > 0 && parsed <= 0xFFFFUL) {
+                        m_hwCode = static_cast<uint16_t>(parsed);
+                    }
+                }
+            }
+
+            if (low.find("optee") != std::string::npos ||
+                low.find("microtrust") != std::string::npos ||
+                low.find("beanpod") != std::string::npos) {
+                m_teeType = ANDROID_TEE_FUCHSIA_OPTEE;
+            } else if (low.find("t6") != std::string::npos ||
+                       low.find("trustkernel") != std::string::npos) {
+                m_teeType = ANDROID_TEE_TRUSTKERNEL_T6;
+            } else if (low.find("kinibi") != std::string::npos ||
+                       low.find("trustonic") != std::string::npos) {
+                m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+            } else if (low.find("soter") != std::string::npos) {
+                m_teeType = ANDROID_TEE_SOTER;
             }
             buildMockFixture();
             queryProviderAssets();
@@ -237,13 +323,13 @@ public:
             m_mode = Mode::MtkClientBridge;
             m_hwCode = 0x0707;
             m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
-            queryProviderAssets();
             m_connected = runMtkClientPrintGpt();
             if (!m_connected) {
                 /* Check if staging dir already has pre-extracted files */
                 loadBundleMetadata(m_bundleDir);
                 m_connected = !m_partitions.empty();
             }
+            queryProviderAssets();
             return m_connected;
         }
 
@@ -333,19 +419,32 @@ public:
             return false;
         }
 
-        if (regionType == 0U) { /* Full physical dump or concatenated partitions */
+        if (regionType == 0U) { /* Full physical dump or selective metadata partitions */
             if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
                 std::filesystem::path physImg = m_bundleDir / "physical.img";
                 std::error_code ec;
                 if (std::filesystem::is_regular_file(physImg, ec)) {
                     return streamFileToCallback(physImg, callback);
                 }
+                const char *dumpUserEnv = std::getenv("QUNLOCKING_MTK_DUMP_USERDATA");
+                const bool dumpFullUserdata = (dumpUserEnv && dumpUserEnv[0] == '1');
+                size_t dumpedCount = 0;
                 for (const auto &p : m_partitions) {
-                    if (!readPartitionByName(p.name, callback)) {
+                    /* In live MtkClientBridge mode, skip multi-GB userdata during regionType 0
+                     * unless QUNLOCKING_MTK_DUMP_USERDATA=1; individual partition files
+                     * (metadata.img, tee1.img, vbmeta.img, nvcfg.img, ...) are saved cleanly in staging. */
+                    if (m_mode == Mode::MtkClientBridge && !dumpFullUserdata && p.name == "userdata") {
+                        continue;
+                    }
+                    if (readPartitionByName(p.name, callback)) {
+                        ++dumpedCount;
+                    } else if (m_mode == Mode::BundleDir) {
                         return false;
                     }
                 }
-                return !m_partitions.empty();
+                /* Auto-inspect extracted tee1.img / tee2.img to refine m_teeType */
+                inspectExtractedTeeImages(m_bundleDir);
+                return dumpedCount > 0 || !m_partitions.empty();
             }
             if (m_mode == Mode::MockProfile) {
                 for (const auto &p : m_partitions) {
@@ -436,6 +535,31 @@ private:
         m_partitions.push_back({"userdata", 8192ULL, 8192ULL, 0U});
     }
 
+    void inspectExtractedTeeImages(const std::filesystem::path &dir) {
+        std::error_code ec;
+        static const char *const kTeeCandidates[] = {
+            "tee1.img", "tee1.bin", "tee1",
+            "tee2.img", "tee2.bin", "tee2",
+            "trustzone.img", "trustzone.bin"
+        };
+        for (const char *fname : kTeeCandidates) {
+            std::filesystem::path p = dir / fname;
+            if (!std::filesystem::is_regular_file(p, ec)) continue;
+            std::ifstream ifs(p, std::ios::binary);
+            if (!ifs.is_open()) continue;
+            std::vector<uint8_t> sample(256 * 1024);
+            ifs.read(reinterpret_cast<char *>(sample.data()), static_cast<std::streamsize>(sample.size()));
+            const auto got = static_cast<size_t>(ifs.gcount());
+            if (got > 0) {
+                int32_t detected = detectTeeTypeFromBinary(sample.data(), got, -1);
+                if (detected > 0) {
+                    m_teeType = detected;
+                    return;
+                }
+            }
+        }
+    }
+
     void loadBundleMetadata(const std::filesystem::path &dir) {
         static const uint8_t kDefaultKey[16] = {
             0x6D, 0x74, 0x36, 0x37, 0x36, 0x39, 0x7A, 0x5F,
@@ -451,7 +575,7 @@ private:
             std::filesystem::path p = entry.path();
             std::string ext = p.extension().u8string();
             std::string stem = p.stem().u8string();
-            if (stem == "rpmb" || stem == "keys" || stem == "physical") {
+            if (stem == "rpmb" || stem == "keys" || stem == "unlocked_keys" || stem == "physical") {
                 continue;
             }
             if (ext == ".img" || ext == ".bin") {
@@ -460,6 +584,13 @@ private:
                 runningOffset += sz;
             }
         }
+        if (m_partitions.empty() && std::filesystem::is_regular_file(dir / "physical.img", ec)) {
+            uint64_t sz = static_cast<uint64_t>(std::filesystem::file_size(dir / "physical.img", ec));
+            m_partitions.push_back({"physical", 0ULL, sz, 0U});
+        }
+
+        /* Auto-detect TEE implementation from tee1.img / tee2.img binary header before keys.json override */
+        inspectExtractedTeeImages(dir);
 
         std::filesystem::path keysPath = dir / "keys.json";
         if (std::filesystem::is_regular_file(keysPath, ec)) {
@@ -472,6 +603,20 @@ private:
                 QJsonObject root = doc.object();
                 if (root.contains("type")) {
                     m_teeType = root.value("type").toInt(m_teeType);
+                }
+                if (root.contains("hw_code")) {
+                    QString hwStr = root.value("hw_code").toString();
+                    if (!hwStr.isEmpty()) {
+                        unsigned long parsed = std::strtoul(qstrToStd(hwStr).c_str(), nullptr, 0);
+                        if (parsed > 0 && parsed <= 0xFFFFUL) {
+                            m_hwCode = static_cast<uint16_t>(parsed);
+                        }
+                    } else {
+                        int hwInt = root.value("hw_code").toInt(0);
+                        if (hwInt > 0 && hwInt <= 0xFFFF) {
+                            m_hwCode = static_cast<uint16_t>(hwInt);
+                        }
+                    }
                 }
                 QString meidHex = root.value("meid").toString();
                 if (meidHex.isEmpty()) {
@@ -502,9 +647,28 @@ private:
         std::string line;
         uint64_t off = 0;
         while (std::getline(ifs, line)) {
-            /* Match `mtkclient` GPT lines containing partition names */
-            for (const char *known : {"metadata", "tee1", "tee2", "nvdata", "protect1", "userdata", "vbmeta"}) {
-                if (line.find(known) != std::string::npos) {
+            std::string low = toLowerAscii(line);
+            /* Auto-parse dynamic MediaTek HW code (e.g. `HW code: 0x766` or `hwcode: 0x0707`) */
+            size_t hwPos = low.find("hw code");
+            if (hwPos == std::string::npos) hwPos = low.find("hwcode");
+            if (hwPos != std::string::npos) {
+                size_t hexPos = low.find("0x", hwPos);
+                if (hexPos != std::string::npos && hexPos + 2 < low.size()) {
+                    unsigned long parsed = std::strtoul(low.c_str() + hexPos, nullptr, 16);
+                    if (parsed > 0 && parsed <= 0xFFFFUL) {
+                        m_hwCode = static_cast<uint16_t>(parsed);
+                    }
+                }
+            }
+
+            /* Match `mtkclient` GPT lines containing forensic/keymaster partition names */
+            static const char *const kKnownParts[] = {
+                "metadata", "md_udc", "tee1", "tee2", "teecfg",
+                "nvcfg", "nvdata", "protect1", "protect2",
+                "persist", "seccfg", "vbmeta", "userdata"
+            };
+            for (const char *known : kKnownParts) {
+                if (low.find(known) != std::string::npos) {
                     bool exists = false;
                     for (const auto &e : m_partitions) {
                         if (e.name == known) { exists = true; break; }

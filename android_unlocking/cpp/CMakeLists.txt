@@ -299,7 +299,7 @@ if(QUNLOCKING_BUILD_CLI AND QUNLOCKING_USE_BUNDLED_RUNTIME
     add_executable(qunlocking_cli
         tools/qunlocking_cli.cpp
     )
-    target_link_libraries(qunlocking_cli PRIVATE qunlocking)
+    target_link_libraries(qunlocking_cli PRIVATE qunlocking setupapi)
     if(MSVC)
         target_compile_options(qunlocking_cli PRIVATE
             /utf-8
@@ -422,6 +422,7 @@ if(QUNLOCKING_BUILD_TESTS AND QUNLOCKING_USE_BUNDLED_RUNTIME)
             module17_f2fs_and_ext4_decrypt
             e2e_fbe_4tier_unlock
             plugin_loader_and_repo
+            multi_device_f2fs_and_tee
         )
             add_test(
                 NAME "qunlocking.${E2E_SUITE}"
