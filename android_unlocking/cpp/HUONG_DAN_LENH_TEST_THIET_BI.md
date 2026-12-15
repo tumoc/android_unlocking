@@ -39,21 +39,22 @@ Get-Content bundles\preview_check\readonly_audit.log
 ### 1A. Dòng máy MediaTek (`Vivo Y21 MT6765`, `Vivo Y21s`, `Redmi Note 9 MT6769Z`, `Redmi 9C`, `Redmi 6A`, `Galaxy A12`...)
 
 1. Sạc pin thiết bị `>= 50%`, chọn **Tắt nguồn (Power off)** hoàn toàn (đợi 5 giây sau khi màn hình tắt hẳn).
-2. Giữ đồng thời **`Vol+` và `Vol-`**, cắm cáp USB vào PC (thả phím ngay khi PC nhận cổng BROM `VID_0E8D`), chạy:
+2. **Chạy lệnh chờ tự động trên PC TRƯỚC** (công cụ tự canh quét cổng USB mỗi `120ms` trong 120 giây):
 
 ```powershell
-# Bước 1.1: Tự nhận diện chip (vd: 0x0766 trên Vivo Y21, 0x0707 trên Redmi Note 9),
-#           tự nhận diện chữ ký nhị phân TEE (TrustKernel T6 / Kinibi / OP-TEE / Soter),
-#           và đọc các phân vùng khóa nhỏ (metadata, tee1, vbmeta, nvcfg, protect1, rpmb)
-.\build\msvc-x64\qunlocking_cli.exe acquire-device --soc auto --repo packages --out-dir bundles\vivo_y21
+# Gộp trọn bộ trong 1 lần cắm (tự nhận diện chip + tự nhận diện TEE + đọc các phân vùng khóa + userdata F2FS/Ext4):
+.\build\msvc-x64\qunlocking_cli.exe acquire-device --soc auto --repo packages --out-dir bundles\vivo_y21 --dump-userdata
 
-# Bước 1.2: Đọc phân vùng userdata (F2FS hoặc Ext4) ra máy tính
-python F:\tools\mtkclient\mtk.py r userdata bundles\vivo_y21\userdata.img
+# (Hoặc nếu chỉ muốn đọc nhanh các phân vùng khóa nhỏ vài MB trong vài giây, bỏ cờ --dump-userdata):
+.\build\msvc-x64\qunlocking_cli.exe acquire-device --soc auto --repo packages --out-dir bundles\vivo_y21
 ```
 
-*(Tùy chọn gộp Bước 1.1 & 1.2 trong một lệnh duy nhất: đặt `$env:QUNLOCKING_MTK_DUMP_USERDATA = "1"` trước khi chạy `acquire-device`).*
-
-3. **Ngay khi lệnh đọc xong:**
+3. Khi màn hình hiện `[AUTO-WAIT] Dang canh cong USB...`, trên điện thoại giữ đồng thời **`Vol+` và `Vol-`** rồi cắm cáp USB vào PC:
+   - Ngay giây đầu tiên bắt được cổng (`< 0.15s`), màn hình máy tính sẽ đồng thời:
+     1. **Bật hộp thoại Popup nổi giữa màn hình** (*tự động đóng sau 4 giây, không làm gián đoạn quá trình đọc*): **`>>> THẢ NGAY PHÍM VOL+ / VOL- TRÊN ĐIỆN THOẠI! <<<`**
+     2. **Đổi màu dải chữ trên cửa sổ PowerShell sang nền XANH LÁ RỰC RỠ** + nháy cam thanh Taskbar.
+   - **Thả ngay 2 phím `Vol+` & `Vol-`** khi thấy bảng Popup / dải màu xanh lá hiện lên và để máy nằm yên cho tới khi đọc xong.
+4. **Ngay khi lệnh đọc xong:**
    - **Rút cáp USB ra khỏi điện thoại.**
    - Nhấn giữ nút **Nguồn liên tục 12–15 giây** (hoặc `Nguồn + Giảm âm lượng` ~15 giây trên Vivo) để thoát chế độ chờ BROM và khởi động lại điện thoại bình thường.
 

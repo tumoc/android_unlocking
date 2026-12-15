@@ -1913,6 +1913,11 @@ int testSuite17MultiDeviceF2fsAndTee() {
         TEST_ASSERT(verifyRo("python \"F:\\tools\\mtkclient\\mtk.py\"", "r", "rpmb",
                              "C:\\temp\\rpmb.bin") == 1,
                     "Read-Only Guard must allow 'r rpmb'");
+        TEST_ASSERT(verifyRo("python \"F:\\tools\\mtkclient\\mtk.py\"", "r", "metadata,tee1,vbmeta",
+                             "C:\\temp\\metadata.img") == 1,
+                    "Read-Only Guard must allow comma-joined single-session read batch");
+        TEST_ASSERT(verifyRo("python mtk.py", "r", "metadata,erase,tee1", "C:\\temp\\m.img") == 0,
+                    "Read-Only Guard must block forbidden token inside comma-joined batch");
 
         /* Blocked write / erase / format / unlock / shell-chain / raw-device actions */
         TEST_ASSERT(verifyRo("python mtk.py", "w", "userdata", "C:\\temp\\u.img") == 0,

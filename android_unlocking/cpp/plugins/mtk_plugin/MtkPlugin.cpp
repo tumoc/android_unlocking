@@ -133,20 +133,36 @@ bool verifyStrictReadOnlyMtkAction(const std::string &baseClientCmd,
             return false;
         }
     } else if (verb == "r") {
-        if (!isSafeIdentifierToken(partitionTarget)) {
-            if (outReason) *outReason = "Invalid partition name characters";
+        /* Support single partition ("metadata") or comma-joined batch ("metadata,tee1,vbmeta")
+         * so mtkclient can dump all required partitions in ONE single BROM handshake! */
+        if (partitionTarget.empty() || partitionTarget.size() > 256) {
+            if (outReason) *outReason = "Empty or oversized partition list";
             return false;
         }
-        std::string lowPart = toLowerAscii(partitionTarget);
-        static const char *const kForbiddenVerbs[] = {
-            "w", "wf", "wl", "wb", "e", "es", "erase", "format",
-            "unlock", "flash", "write", "da", "payload", "script", "xflash"
-        };
-        for (const char *bad : kForbiddenVerbs) {
-            if (lowPart == bad) {
-                if (outReason) *outReason = std::string("Forbidden target token: ") + partitionTarget;
+        std::istringstream pss(partitionTarget);
+        std::string item;
+        size_t itemCount = 0;
+        while (std::getline(pss, item, ',')) {
+            if (!isSafeIdentifierToken(item)) {
+                if (outReason) *outReason = "Invalid partition name characters";
                 return false;
             }
+            std::string lowPart = toLowerAscii(item);
+            static const char *const kForbiddenVerbs[] = {
+                "w", "wf", "wl", "wb", "e", "es", "erase", "format",
+                "unlock", "flash", "write", "da", "payload", "script", "xflash"
+            };
+            for (const char *bad : kForbiddenVerbs) {
+                if (lowPart == bad) {
+                    if (outReason) *outReason = std::string("Forbidden target token: ") + item;
+                    return false;
+                }
+            }
+            ++itemCount;
+        }
+        if (itemCount == 0) {
+            if (outReason) *outReason = "No valid partition names";
+            return false;
         }
     } else {
         if (outReason) *outReason = std::string("Blocked non-read-only verb: ") + verb;
@@ -212,6 +228,46 @@ int executeGuardedReadOnlyMtkCommand(const std::string &baseClientCmd,
     return std::system(fullCmd.c_str());
 }
 
+int executeGuardedReadOnlyMtkBatchRead(const std::string &baseClientCmd,
+                                       const std::vector<std::string> &partNames,
+                                       const std::vector<std::filesystem::path> &outFiles,
+                                       const std::filesystem::path &auditDir) {
+    if (partNames.empty() || partNames.size() != outFiles.size()) return -1;
+    std::string joinedParts;
+    std::string joinedFiles;
+    for (size_t i = 0; i < partNames.size(); ++i) {
+        std::string outU8 = outFiles[i].u8string();
+        std::string reason;
+        if (!verifyStrictReadOnlyMtkAction(baseClientCmd, "r", partNames[i], outU8, &reason)) {
+            std::fprintf(stderr, "[READ-ONLY-GUARD BLOCKED] batch target='%s': %s\n",
+                         partNames[i].c_str(), reason.c_str());
+            return -1;
+        }
+        if (i > 0) {
+            joinedParts.push_back(',');
+            joinedFiles.push_back(',');
+        }
+        joinedParts += partNames[i];
+        joinedFiles += "\"" + outU8 + "\"";
+    }
+
+    std::string fullCmd = baseClientCmd + " r " + joinedParts + " " + joinedFiles;
+    if (!auditDir.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(auditDir, ec);
+        std::ofstream auditLog(auditDir / "readonly_audit.log", std::ios::app);
+        if (auditLog.is_open()) {
+            auditLog << (isDryRunEnabled() ? "[DRY-RUN] " : "[EXEC-RO] ")
+                     << fullCmd << "\n";
+        }
+    }
+    if (isDryRunEnabled()) {
+        std::printf("[READ-ONLY DRY-RUN] Would execute single-session batch read:\n  %s\n", fullCmd.c_str());
+        return 0;
+    }
+    std::printf("[READ-ONLY GUARD OK] Executing single-session batch read:\n  %s\n", fullCmd.c_str());
+    return std::system(fullCmd.c_str());
+}
 /* Auto-detect TEE implementation ID from binary `tee1.img` / `tee2.img` / trustlet signatures */
 int32_t detectTeeTypeFromBinary(const uint8_t *data, size_t len, int32_t fallback) {
     if (!data || len < 4) return fallback;
@@ -580,11 +636,38 @@ public:
                 }
                 const char *dumpUserEnv = std::getenv("QUNLOCKING_MTK_DUMP_USERDATA");
                 const bool dumpFullUserdata = (dumpUserEnv && dumpUserEnv[0] == '1');
+
+                /* In live MtkClientBridge mode, batch all missing partitions into ONE single `mtk r p1,p2 f1,f2`
+                 * invocation so the device only needs ONE BROM handshake without re-pressing buttons! */
+                if (m_mode == Mode::MtkClientBridge) {
+                    std::vector<std::string> batchNames;
+                    std::vector<std::filesystem::path> batchOutFiles;
+                    for (const auto &p : m_partitions) {
+                        if (!dumpFullUserdata && p.name == "userdata") continue;
+                        std::filesystem::path fImg = m_bundleDir / (p.name + ".img");
+                        std::filesystem::path fBin = m_bundleDir / (p.name + ".bin");
+                        std::filesystem::path fRaw = m_bundleDir / p.name;
+                        if (isDryRunEnabled() ||
+                            (!std::filesystem::is_regular_file(fImg, ec) &&
+                             !std::filesystem::is_regular_file(fBin, ec) &&
+                             !std::filesystem::is_regular_file(fRaw, ec))) {
+                            batchNames.push_back(p.name);
+                            batchOutFiles.push_back(fImg);
+                        }
+                    }
+                    if (!batchNames.empty()) {
+                        executeGuardedReadOnlyMtkBatchRead(m_mtkClientCmd, batchNames, batchOutFiles, m_bundleDir);
+                    }
+                    if (isDryRunEnabled()) {
+                        for (const auto &n : batchNames) {
+                            callback->onDataChunk(reinterpret_cast<const uint8_t *>(n.data()), n.size());
+                        }
+                        return true;
+                    }
+                }
+
                 size_t dumpedCount = 0;
                 for (const auto &p : m_partitions) {
-                    /* In live MtkClientBridge mode, skip multi-GB userdata during regionType 0
-                     * unless QUNLOCKING_MTK_DUMP_USERDATA=1; individual partition files
-                     * (metadata.img, tee1.img, vbmeta.img, nvcfg.img, ...) are saved cleanly in staging. */
                     if (m_mode == Mode::MtkClientBridge && !dumpFullUserdata && p.name == "userdata") {
                         continue;
                     }

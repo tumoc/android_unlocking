@@ -21,6 +21,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if defined(_WIN32)
@@ -236,7 +237,7 @@ void printUsage() {
         "  qunlocking_cli extract-keys-json --soc <kirin|mtk|unisoc> --out <keys.json>\n"
         "  qunlocking_cli mount-image <image.img> [--fbe-key-hex <128_hex>] [--fde-key-hex <hex>] [--ls <dir>] [--cat <file>]\n"
         "  qunlocking_cli pack-repo --repo <dir> [--init] [--seed-all-supported] [--seed-manifest <json>] [--seed-redmi-note9] [--add-edl <file> --msm <hex> --pkhash <hex>] [--add-mtk-config <file> --hw-code <hex>] [--add-mtk-da <file> --da-code <hex>]\n"
-        "  qunlocking_cli acquire-device [--soc <auto|mtk|spd|exn|edl|kirin>] --repo <dir> [--port|--device <port_or_mock>] --out-dir <bundle_dir> [--dry-run]\n"
+        "  qunlocking_cli acquire-device [--soc <auto|mtk|spd|exn|edl|kirin>] --repo <dir> [--port|--device <port_or_mock>] --out-dir <bundle_dir> [--wait-sec <120> | --no-wait] [--dump-userdata] [--no-beep] [--dry-run]\n"
         "  qunlocking_cli unlock-fbe --bundle <dir> [--userdata <img_or_dir>] [--metadata <img_or_dir>] [--pin-len <4|6|4-6> | --password|--passcode <str> | --mask <pat> | --wordlist <file> | --pattern] [--threads <N>] [--out-keys <json>] [--ls <dir>] [--cat <file>] [--trace-stubs]\n");
 }
 
@@ -945,11 +946,23 @@ int cmdAcquireDevice(int argc, char **argv) {
     const std::string repoDir = getOpt(argc, argv, "--repo");
     std::string port = getOptAlias(argc, argv, "--port", "--device", "");
     const std::string outDir = getOptAlias(argc, argv, "--out-dir", "--out", "");
+    const std::string waitSecOpt = getOpt(argc, argv, "--wait-sec", "120");
+    const bool noWait = hasFlag(argc, argv, "--no-wait");
+    const bool noBeep = hasFlag(argc, argv, "--no-beep");
+    const bool dumpUserdata = hasFlag(argc, argv, "--dump-userdata");
     const bool dryRun = hasFlag(argc, argv, "--dry-run");
 
     if (repoDir.empty() || outDir.empty()) {
         std::fprintf(stderr, "Error: --repo <dir> and --out-dir <bundle_dir> are required.\n");
         return 1;
+    }
+
+    if (dumpUserdata) {
+#if defined(_WIN32)
+        _putenv_s("QUNLOCKING_MTK_DUMP_USERDATA", "1");
+#else
+        setenv("QUNLOCKING_MTK_DUMP_USERDATA", "1", 1);
+#endif
     }
 
     if (dryRun) {
@@ -961,26 +974,148 @@ int cmdAcquireDevice(int argc, char **argv) {
         std::printf("[READ-ONLY GUARD] Dry-run enabled: NO USB write or hardware command will execute.\n");
     }
 
+    auto notifyDeviceGrabbed = [&](const SDetectedUsbDevice &dev) {
+#if defined(_WIN32)
+        HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+        CONSOLE_SCREEN_BUFFER_INFO csbi = {};
+        const bool hasConsoleAttr = (hConsole != INVALID_HANDLE_VALUE && GetConsoleScreenBufferInfo(hConsole, &csbi));
+
+        if (!dryRun) {
+            /* 1. Flash taskbar button orange even when window is behind other apps */
+            HWND hwndConsole = GetConsoleWindow();
+            if (hwndConsole) {
+                FLASHWINFO fwi = {};
+                fwi.cbSize = sizeof(fwi);
+                fwi.hwnd = hwndConsole;
+                fwi.dwFlags = FLASHW_ALL;
+                fwi.uCount = 5;
+                fwi.dwTimeout = 100;
+                FlashWindowEx(&fwi);
+            }
+
+            /* 2. Spawn detached non-blocking Topmost visual popup (auto-closes after 4s via MessageBoxTimeoutW)
+             *    so users without speakers/headphones immediately see a bright popup in the center of the screen! */
+            if (!noBeep) {
+                std::string devLabel = dev.friendlyName.empty() ? dev.hardwareId : dev.friendlyName;
+                std::thread([devLabel]() {
+                    using MsgBoxTimeoutWFn = int (WINAPI *)(HWND, LPCWSTR, LPCWSTR, UINT, WORD, DWORD);
+                    HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+                    auto fnTimeout = hUser32
+                        ? reinterpret_cast<MsgBoxTimeoutWFn>(GetProcAddress(hUser32, "MessageBoxTimeoutW"))
+                        : nullptr;
+                    const wchar_t *kMsg =
+                        L"DA NHAN CONG USB THIET BI!\n\n"
+                        L">>> THA NGAY PHIM VOL+ / VOL- TREN DIEN THOAI! <<<\n\n"
+                        L"(Cua so nay tu dong tat sau 4 giay - qua trinh doc dang chay...)";
+                    const wchar_t *kTitle = L"QUNLOCKING - THA PHIM NGAY (RELEASE BUTTONS NOW)";
+                    if (fnTimeout) {
+                        fnTimeout(nullptr, kMsg, kTitle,
+                                  MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND,
+                                  0, 4000);
+                    }
+                }).detach();
+
+                Beep(1200, 80);
+            }
+        }
+
+        /* 3. High-contrast Bright Green banner inside Console window */
+        if (hasConsoleAttr) {
+            SetConsoleTextAttribute(hConsole,
+                                    BACKGROUND_GREEN | FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY);
+        }
+#endif
+        std::printf("\n########################################################################\n");
+        std::printf("  [DETECTED] %-57s  \n",
+                    (dev.friendlyName.empty() ? dev.hardwareId : dev.friendlyName).c_str());
+        std::printf("  >>> DA BAT DUOC CONG USB! THA PHIM NGAY (RELEASE BUTTONS NOW)! <<<    \n");
+        std::printf("########################################################################\n");
+#if defined(_WIN32)
+        if (hasConsoleAttr) {
+            SetConsoleTextAttribute(hConsole, csbi.wAttributes);
+        }
+#endif
+        std::printf("\n");
+        std::fflush(stdout);
+    };
+
+    const bool isSyntheticPort = !port.empty() &&
+        (port.rfind("mock", 0) == 0 || port.rfind("bundle:", 0) == 0);
+
     if (soc == "auto") {
-        if (!port.empty() && (port.rfind("mock", 0) == 0 || port.rfind("bundle:", 0) == 0 || port.rfind("mtkclient", 0) == 0)) {
+        if (isSyntheticPort || port.rfind("mtkclient", 0) == 0) {
             soc = "mtk";
-        } else {
+        } else if (dryRun) {
             SDetectedUsbDevice usbDev;
             if (detectConnectedUsbSocAndPort(usbDev)) {
                 soc = usbDev.soc;
                 if (port.empty() || port == "auto") {
                     port = (soc == "mtk") ? "mtkclient" : usbDev.port;
                 }
-                std::printf("Auto-detected USB device: soc=%s port=%s (%s)\n",
-                            soc.c_str(), port.c_str(), usbDev.friendlyName.c_str());
-            } else if (dryRun) {
+            } else {
                 soc = "mtk";
                 if (port.empty() || port == "auto") port = "mtkclient";
                 std::printf("[DRY-RUN] No USB device attached; previewing default MediaTek read-only acquisition plan.\n");
+            }
+        } else {
+            SDetectedUsbDevice usbDev;
+            if (!detectConnectedUsbSocAndPort(usbDev) && !noWait) {
+                int maxWaitSec = std::atoi(waitSecOpt.c_str());
+                if (maxWaitSec <= 0) maxWaitSec = 120;
+                std::printf("[AUTO-WAIT] Dang canh cong USB (%d giay) — Tat nguon may, giu Vol+ & Vol- (hoac dua vao EDL/FDL/Odin) roi cam cap...\n",
+                            maxWaitSec);
+                std::fflush(stdout);
+                const int totalPolls = (maxWaitSec * 1000) / 120;
+                for (int poll = 0; poll < totalPolls; ++poll) {
+                    if (detectConnectedUsbSocAndPort(usbDev)) {
+                        break;
+                    }
+#if defined(_WIN32)
+                    Sleep(120);
+#endif
+                    if (poll > 0 && (poll % 42) == 0) { /* ~every 5s */
+                        std::printf("  ... van dang cho thiet bi (%d/%ds)\n", (poll * 120) / 1000, maxWaitSec);
+                        std::fflush(stdout);
+                    }
+                }
+            }
+
+            if (!usbDev.soc.empty()) {
+                soc = usbDev.soc;
+                if (port.empty() || port == "auto") {
+                    port = (soc == "mtk") ? "mtkclient" : usbDev.port;
+                }
+                notifyDeviceGrabbed(usbDev);
             } else {
-                std::fprintf(stderr, "Error: --soc auto found no connected BROM/EDL/FDL/Odin/Kirin USB device. Connect device or specify --soc and --port.\n");
+                std::fprintf(stderr, "Error: No connected BROM/EDL/FDL/Odin/Kirin USB device detected within timeout.\n");
                 return 1;
             }
+        }
+    } else if (!dryRun && !noWait && !isSyntheticPort && (port.empty() || port == "auto" || port == "mtkclient")) {
+        /* Even when user explicitly passed `--soc mtk` (or `edl`/`spd`/`exn`), auto-poll until USB appears
+         * so we emit the instant Beep + "THA PHIM NGAY" signal! */
+        SDetectedUsbDevice usbDev;
+        if (!detectConnectedUsbSocAndPort(usbDev)) {
+            int maxWaitSec = std::atoi(waitSecOpt.c_str());
+            if (maxWaitSec <= 0) maxWaitSec = 120;
+            std::printf("[AUTO-WAIT] Dang canh cong USB cho --soc %s (%d giay) — Cam cap thiet bi ngay bay gio...\n",
+                        soc.c_str(), maxWaitSec);
+            std::fflush(stdout);
+            const int totalPolls = (maxWaitSec * 1000) / 120;
+            for (int poll = 0; poll < totalPolls; ++poll) {
+                if (detectConnectedUsbSocAndPort(usbDev) && usbDev.soc == soc) {
+                    break;
+                }
+#if defined(_WIN32)
+                Sleep(120);
+#endif
+            }
+        }
+        if (!usbDev.soc.empty()) {
+            if (port.empty() || port == "auto") {
+                port = (soc == "mtk") ? "mtkclient" : usbDev.port;
+            }
+            notifyDeviceGrabbed(usbDev);
         }
     }
     if (port.empty() || port == "auto") {
