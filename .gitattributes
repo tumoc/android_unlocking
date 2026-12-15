@@ -1,6 +1,8 @@
 # Preserve LF line endings on carved decompiled C/H reference files and JSON
 # so SHA-256 digests match rea_unlocking_modules_ledger.json across platforms.
 * text=auto eol=lf
+# Carved reference files must keep exact byte-for-byte line endings (e.g. mixed EOL in 09_fscrypt)
+android_unlocking/src/*.c -text
 
 # Binary assets
 *.xlsx binary

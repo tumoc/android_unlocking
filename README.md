@@ -10,12 +10,12 @@ Tái tạo mã nguồn C++17 hoàn chỉnh cùng hệ thống build **CMake + MS
 .
 ├── common_ghidra_types.h                        # Kiểu nguyên thủy Ghidra C & layout ABI MSVC x64 STL (MsvcStdString, map, shared_ptr)
 ├── Danh_Sach_Thiet_Bi_Va_Chip_Mo_Khoa.xlsx      # Ma trận 31 họ SoC/TEE & 54 thiết bị tham chiếu (nguồn sinh device_manifest.json)
-├── rea_unlocking_modules_ledger.json            # Sổ cái bằng chứng REA v2 & ánh xạ bề mặt hàm
-├── README_MODULES.md                            # Sổ tay chỉ mục địa chỉ ảo (VA) và mô tả 11 cụm mô-đun
+├── rea_unlocking_modules_ledger.json            # Sổ cái bằng chứng REA v3 (26 bề mặt, 44 nghĩa vụ, status: ready)
+├── README_MODULES.md                            # Sổ tay chỉ mục địa chỉ ảo (VA) và mô tả 17 cụm mô-đun Android đầu-cuối
 └── android_unlocking/
     ├── include/
-    │   └── android_unlocking_structs.h          # Struct, enum EAndroidTeeType, vftable, crypt_mnt_ftr, fscrypt, HIKM & symbol aliases
-    ├── src/                                     # 11 tệp nguồn C giải dịch từ Ghidra đã phân cụm & làm sạch (953 VA blocks)
+    │   └── android_unlocking_structs.h          # Struct, enum EAndroidTeeType, CDeviceCryptoEngineLayout, crypt_mnt_ftr, fscrypt, HIKM & 46 aliases
+    ├── src/                                     # 17 tệp nguồn C giải dịch từ Ghidra khép kín trọn luồng đầu-cuối (3.874 hàm)
     └── cpp/                                     # Mã nguồn C++17 tái tạo (29 TU), CMake build, runtime tự chứa & CTest suites
         ├── CMakeLists.txt                       # Cấu hình CMake (qunlocking_objs, qunlocking.lib, qunlocking_tests, qunlocking_device_tests)
         ├── CMakePresets.json                    # Preset windows-msvc-x64 (Ninja + cl.exe x64)

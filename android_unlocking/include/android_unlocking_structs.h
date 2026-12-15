@@ -207,7 +207,40 @@ typedef enum EAndroidPhysicalVerifyMode {
 } EAndroidPhysicalVerifyMode;
 
 /* ============================================================================
- * 7. REA EVIDENCE-BACKED FUNCTION SYMBOL ALIASES (ALL CASE 1 + CASE 2)
+ * 6B. END-TO-END ACQUISITION, SOC KEY EXTRACTION, SCHEDULER & FS MOUNT LAYERS
+ *     (Modules 12..17 carved from MOBILeditForensic.exe.c)
+ * ============================================================================ */
+
+/* Kirin Bootloader Fastboot Hook Command IDs (FUN_1403de820 in 13_soc_hardware_key_manager_and_kirin.c) */
+#define KIRIN_FASTBOOT_CMD_DERIVE_KEY  0x00001000U /* Hardware key derivation via DX_UTIL_CmacDeriveKey */
+#define KIRIN_FASTBOOT_CMD_UFS_MASTER  0x00001001U /* Extract 0x30-byte UFS inline crypto master key    */
+#define KIRIN_FASTBOOT_CMD_UFS_SLOTS   0x00001002U /* Extract 0x780-byte (1920B, 30-slot) UFS key table */
+
+/* Unisoc / Spreadtrum Hardware Key Derivation Selector (FUN_1404071a0 in 14_soc_mtk_unisoc_exynos_and_packages.c) */
+#define UNISOC_CRYPTO_ENGINE_KEY_TYPE  6U          /* hwkey_derive_versioned_v2 via plugin vft[+0x38]   */
+
+/* Live Device On-Device Agent Protocol (FUN_1404101f0 / FUN_140410490 in 15_live_device_agent_and_cve_extractor.c) */
+#define ANDROID_LIVE_AGENT_TMP_DIR     "/data/local/tmp/compelson_data"
+#define ANDROID_LIVE_AGENT_SO_NAME     "android_decrypt_main.so"
+
+/* Device-backed CryptoEngine hierarchy (13 & 14):
+ *   CCryptoEngine -> CDeviceCryptoEngine (FUN_1403e7a30, caches live derivations into "crypto_engine")
+ *     ├── CKirinCryptoEngine      (FUN_1403de2d0, fastboot "getvar:rescue_version%1%2" hook)
+ *     ├── CMtkCryptoEngine        (FUN_140406e40, Qt plugin "MTK" RPMB + BROM/SEJ derivation)
+ *     └── CSpreadtrumCryptoEngine (FUN_140407100, Qt plugin "SPD" bootloader derivation)
+ */
+typedef struct CDeviceCryptoEngineLayout {
+    const void *vftable;             /* +0x00: CDeviceCryptoEngine / CKirin / CMtk / CSpreadtrum vftable */
+    void       *qjson_obj_d;         /* +0x08..+0x17: Live-populated QJsonObject ("version": 1, ...)     */
+    void       *qjson_obj_o;
+    uint8_t     is_initialized;      /* +0x18 */
+    uint8_t     _pad19[7];
+    void       *device_source_ptr;   /* +0x20: std::shared_ptr<CDeviceSource / CMtkSource / CSpreadtrumSource> */
+    void       *device_source_ctrl;  /* +0x28 */
+} CDeviceCryptoEngineLayout;
+
+/* ============================================================================
+ * 7. REA EVIDENCE-BACKED FUNCTION SYMBOL ALIASES (FULL END-TO-END PIPELINE 01..17)
  * ============================================================================ */
 
 /* CPhysicalCryptoEngine & 3-Platform SoC Bridge (01_crypto_engine_and_platform.c) */
@@ -259,5 +292,31 @@ typedef enum EAndroidPhysicalVerifyMode {
 #define CAndroidBackupCracker_setupGpuBuffers       FUN_1403d2520
 /* ev_bbb2b5fefe4f1bc5efa807b5230a4e615be055b86657a120ae71b6f40455615f */
 #define CMiuiPasswordCracker_loadAccessControlKeys  FUN_1403d7490
+
+/* Modules 12..17: End-to-End Acquisition, SoC Key Extraction, Scheduler & Filesystem Mount */
+#define EdlDump_connectAndNegotiateProtocol         FUN_1400dff20 /* 12_edl_dump_qualcomm.c */
+#define EdlDump_openPortAndRun                      FUN_1400e0520 /* 12_edl_dump_qualcomm.c */
+#define SaharaProtocol_handshakeAndUpload           FUN_1400ef7e0 /* 12_edl_dump_qualcomm.c */
+#define FirehoseProtocol_configureAndRead           FUN_1400f7960 /* 12_edl_dump_qualcomm.c */
+#define HardwareKeyManager_extractDeviceKeys        FUN_1403b7930 /* 13_soc_hardware_key_manager_and_kirin.c */
+#define HardwareKeyManager_saveKeysJson             FUN_1403b86d0 /* 13_soc_hardware_key_manager_and_kirin.c */
+#define CKirinCryptoEngine_execFastbootHook         FUN_1403de380 /* 13_soc_hardware_key_manager_and_kirin.c */
+#define CKirinCryptoEngine_deriveHardwareKey        FUN_1403de600 /* 13_soc_hardware_key_manager_and_kirin.c */
+#define CKirinCryptoEngine_extractUfsKeys           FUN_1403de820 /* 13_soc_hardware_key_manager_and_kirin.c */
+#define KirinHack_locateCryptoCellCmacDeriveKey     FUN_1403e59d0 /* 13_soc_hardware_key_manager_and_kirin.c */
+#define KirinUfsKeys_aesEcbOrCbcUnwrap              FUN_1403e7960 /* 13_soc_hardware_key_manager_and_kirin.c */
+#define UnlockingPackage_queryDevicePayloads        FUN_140389670 /* 14_soc_mtk_unisoc_exynos_and_packages.c */
+#define CExynosSource_loadPlugin                    FUN_140397760 /* 14_soc_mtk_unisoc_exynos_and_packages.c */
+#define CMtkSource_loadPlugin                       FUN_1403b5980 /* 14_soc_mtk_unisoc_exynos_and_packages.c */
+#define CMtkCryptoEngine_extractRpmb                FUN_140406f80 /* 14_soc_mtk_unisoc_exynos_and_packages.c */
+#define CSpreadtrumSource_loadPlugin                FUN_1403c6780 /* 14_soc_mtk_unisoc_exynos_and_packages.c */
+#define CSpreadtrumCryptoEngine_deriveHardwareKey   FUN_1404071a0 /* 14_soc_mtk_unisoc_exynos_and_packages.c */
+#define CEdlSource_dumpPartitions                   FUN_1403c7ca0 /* 14_soc_mtk_unisoc_exynos_and_packages.c */
+#define CAppDataExtractor_selectCveEngine           FUN_1403be340 /* 15_live_device_agent_and_cve_extractor.c */
+#define CAndroidDeviceBinaryComm_startAgent         FUN_1404101f0 /* 15_live_device_agent_and_cve_extractor.c */
+#define CPasswordScheduler_runAttackPipeline        FUN_140381040 /* 16_password_scheduler_generators_and_gpu.c */
+#define CGpuPasswordCracker_executeOpenCl           FUN_1403cdb80 /* 16_password_scheduler_generators_and_gpu.c */
+#define CPhysicalImageSource_initAndroidDecrypt     FUN_1403a5c80 /* 17_physical_image_tsk_and_f2fs_filesystem.c */
+#define CF2fsFilesystem_mountAndReadSuperblock      FUN_1404ddc80 /* 17_physical_image_tsk_and_f2fs_filesystem.c */
 
 #endif /* MOBILEDIT_ANDROID_UNLOCKING_STRUCTS_H */

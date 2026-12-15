@@ -1,5 +1,5 @@
 {
-  "generator": "REA (rea-agents@6.7.0) + Ghidra 12.1.4 Static Module Separation (v2 Clean Edition)",
+  "generator": "REA (rea-agents@6.7.0) + Ghidra 12.1.4 Static Module Separation (v3 Complete End-to-End Android Pipeline Edition)",
   "source_binary": {
     "path": "F:\\MOBILedit Forensic\\MOBILeditForensic.exe",
     "version": "9.8.0.34378",
@@ -10,146 +10,194 @@
     "total_lines": 4090292,
     "total_functions_indexed": 100096
   },
+  "external_plugin_boundary_unknown": {
+    "unknown_id": "unk_4dd4644126694d1f9fdb840f7e2d238bb596e0b42e55eadba62d3beed4d9fb2d",
+    "mutation_evidence_id": "ev_c7a4a9e5ce908fddd692386ae5bf0f93a707f5aa78b1b28f2880723420f49fc6",
+    "pe_resources_audit_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+    "note": "Low-level USB transport plugins for MTK ('MTK'), Unisoc ('SPD'), Exynos ('EXN'), Firehose .elf/.mbn programmers, Kirin usbloader/fastboot binaries, and on-device 'android_decrypt_main.so' are downloaded externally via UnlockingPackage and are not embedded in MOBILeditForensic.exe."
+  },
   "carved_files": [
     {
       "Path": "F:\\mobile_edit\\common_ghidra_types.h",
       "Functions": 0,
-      "Lines": 70,
+      "Lines": 69,
       "Bytes": 2434,
       "Sha256": "47bdcbe9f8a0fd534da440fe7658cd292b72f1ab0ee6ad367cfc67a94839cc65"
     },
     {
       "Path": "F:\\mobile_edit\\apple_ios_unlocking\\include\\ios_unlocking_structs.h",
       "Functions": 0,
-      "Lines": 178,
+      "Lines": 177,
       "Bytes": 11187,
       "Sha256": "a1b7bae9720ab52089cabe159157651330a64b785bd654300dab599b1208061f"
     },
     {
       "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_apfs_keybag.c",
-      "Functions": 89,
-      "Lines": 4482,
+      "Functions": 88,
+      "Lines": 4481,
       "Bytes": 145131,
       "Sha256": "cf9f6caca329679ad89ec8c8b29f26c825ea6b977b6f3123c7a022d06be070a0"
     },
     {
       "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_stream.c",
-      "Functions": 67,
-      "Lines": 8261,
+      "Functions": 66,
+      "Lines": 8260,
       "Bytes": 296523,
       "Sha256": "ba3667b9d1f37054fe4e24856349f66a99f703a8889c9d0e4cf9c06b3c26bc77"
     },
     {
       "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_backup_verifier_ref.c",
-      "Functions": 17,
-      "Lines": 1687,
+      "Functions": 15,
+      "Lines": 1686,
       "Bytes": 66360,
       "Sha256": "ed879387d92ef4cc0ce91a767d78942328aeb780a032fc79fa5c422c20ed4ea5"
     },
     {
       "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_crypto_unwrap.c",
-      "Functions": 80,
-      "Lines": 4290,
+      "Functions": 78,
+      "Lines": 4289,
       "Bytes": 136439,
       "Sha256": "0eb5f0ff02e118fb123452050e491fc22379253eb7e7fc3a1223a79a4e0670d5"
     },
     {
       "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keybag_tlv.c",
-      "Functions": 82,
-      "Lines": 5604,
+      "Functions": 78,
+      "Lines": 5603,
       "Bytes": 170901,
       "Sha256": "c8f6596d6b64e543ee7e1643f47c2b04a636b0c9360c7062ec1c017fc55eeed6"
     },
     {
       "Path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_keychain_decrypt.c",
-      "Functions": 25,
-      "Lines": 2330,
+      "Functions": 24,
+      "Lines": 2329,
       "Bytes": 78712,
       "Sha256": "b35c00da73c6c7fb7303550ea36f0bcdae5c3c9f94a5bec3f2c3be0b96cf10c7"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\include\\android_unlocking_structs.h",
       "Functions": 0,
-      "Lines": 264,
-      "Bytes": 17052,
-      "Sha256": "54cd6a2d9162124cc549ba75d87a1a54f3a93247517deaf0c043c246c47cd1f2"
+      "Lines": 322,
+      "Bytes": 22025,
+      "Sha256": "29d8aa5767af72a2b242fade559616aa73b3f812c56aa6a9727c920ec08da968"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\01_crypto_engine_and_platform.c",
       "Functions": 28,
-      "Lines": 1584,
+      "Lines": 1583,
       "Bytes": 54601,
       "Sha256": "8ed82b85dea69280b79405920e2130aee4f1e690176a6c3e4b7f183226aabebe"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\02_ree_tee_orchestrator.c",
-      "Functions": 244,
-      "Lines": 14055,
+      "Functions": 242,
+      "Lines": 14054,
       "Bytes": 427366,
       "Sha256": "0e5341a709b2936fa39373ff1837035b3787aab77268b4a8aa4843a0d8b964f2"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\03_tee_huawei_kirin_trustedcore.c",
-      "Functions": 16,
-      "Lines": 1366,
+      "Functions": 15,
+      "Lines": 1365,
       "Bytes": 50885,
       "Sha256": "ed2d9339a7d6f86ec9c84104738162beb8e6fdd1518ff804293717d09240d39d"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\04_tee_samsung_teegris_kinibi_mdfpp.c",
-      "Functions": 50,
-      "Lines": 4472,
+      "Functions": 49,
+      "Lines": 4471,
       "Bytes": 147991,
       "Sha256": "15538686cf1573d62d6743779c7b660b7428b1e6c6a261efaafdec7e6db5b617"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\05_tee_mtk_unisoc_soter_t6_trustos.c",
       "Functions": 46,
-      "Lines": 5985,
+      "Lines": 5984,
       "Bytes": 204137,
       "Sha256": "e26cf347eb15fa64c16f02b11134085cc27536b4e84726fa17ca217872bd9a49"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\06_tee_optee_trusty_rpmb_avb.c",
-      "Functions": 257,
-      "Lines": 15124,
+      "Functions": 256,
+      "Lines": 15123,
       "Bytes": 468644,
       "Sha256": "abe3fa6d8f050c287524bb34289d8785815f01e389b96eb8a8033277a9dd6153"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\07_fde_fulldisk_and_mtk_lba.c",
-      "Functions": 48,
-      "Lines": 3277,
+      "Functions": 44,
+      "Lines": 3276,
       "Bytes": 103072,
       "Sha256": "18b43d605132dba2412c6b1131284d0d3d059f1421afcfa4f24b12d398a4261c"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\08_fbe_synthetic_and_keystore_all.c",
-      "Functions": 158,
-      "Lines": 14113,
+      "Functions": 155,
+      "Lines": 14112,
       "Bytes": 450016,
       "Sha256": "0199275afacf265d5716ff1288cecb88d7b1cfb0d43d9cd56079b79a4ae960ad"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\09_fscrypt_8variants_contexts.c",
       "Functions": 49,
-      "Lines": 2069,
+      "Lines": 2068,
       "Bytes": 66357,
       "Sha256": "ef6375f62cac91d07f5be891eda8135bb9dd4ab390e55c41c4be35244bb7f8bb"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\10_physical_verifier_modes_ref.c",
-      "Functions": 23,
-      "Lines": 3084,
+      "Functions": 21,
+      "Lines": 3083,
       "Bytes": 115274,
       "Sha256": "009c59c1ce26792c65a2f3acb3e9277303f79bb9a4a8475fb6ff2fc4645c5ab3"
     },
     {
       "Path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
-      "Functions": 55,
-      "Lines": 2885,
+      "Functions": 53,
+      "Lines": 2884,
       "Bytes": 88338,
       "Sha256": "9b62df833e1bfffae694c537cc429a705e26b973df37fdd27b0f12291f9dbc33"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\12_edl_dump_qualcomm.c",
+      "Functions": 325,
+      "Lines": 16310,
+      "Bytes": 502986,
+      "Sha256": "2eb15ffb95e040d2caa7e45c5f71ef37d72e653f11590e0776e65b08d0988b8d"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+      "Functions": 305,
+      "Lines": 12091,
+      "Bytes": 386045,
+      "Sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\14_soc_mtk_unisoc_exynos_and_packages.c",
+      "Functions": 480,
+      "Lines": 24507,
+      "Bytes": 763465,
+      "Sha256": "bda6d88da7ff647b01639a1db0fcfc6637b032e4027c5dd94cf71c27012e8caa"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\15_live_device_agent_and_cve_extractor.c",
+      "Functions": 526,
+      "Lines": 28884,
+      "Bytes": 826858,
+      "Sha256": "ef024e90a465bffb4cfe16eda5c4cb1df332a6267318ce8f3ce53854a0114bc8"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\16_password_scheduler_generators_and_gpu.c",
+      "Functions": 305,
+      "Lines": 17351,
+      "Bytes": 542365,
+      "Sha256": "430be9707486b78b5a635a2633785dca0ebf6fb0534d321cebb4c91e6b6d26f3"
+    },
+    {
+      "Path": "F:\\mobile_edit\\android_unlocking\\src\\17_physical_image_tsk_and_f2fs_filesystem.c",
+      "Functions": 959,
+      "Lines": 53491,
+      "Bytes": 1677118,
+      "Sha256": "6ae09452997f1d83634d33c73cb9bce621ac261575902ae3e97b57fad2db7a62"
     }
   ],
   "decompiled_function_evidence_map": [
@@ -472,10 +520,130 @@
       "rea_procedure_evidence_id": "ev_bbb2b5fefe4f1bc5efa807b5230a4e615be055b86657a120ae71b6f40455615f",
       "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\11_logical_backups_and_live_adb_ref.c",
       "carved_owner_sha256": "9b62df833e1bfffae694c537cc429a705e26b973df37fdd27b0f12291f9dbc33"
+    },
+    {
+      "obligation_id": "android.edl.negotiate_protocol",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1400dff20",
+      "ghidra_name": "FUN_1400dff20",
+      "reconstructed_symbol": "EdlDump_connectAndNegotiateProtocol",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\12_edl_dump_qualcomm.c",
+      "carved_owner_sha256": "2eb15ffb95e040d2caa7e45c5f71ef37d72e653f11590e0776e65b08d0988b8d"
+    },
+    {
+      "obligation_id": "android.edl.firehose_read",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1400f7960",
+      "ghidra_name": "FUN_1400f7960",
+      "reconstructed_symbol": "FirehoseProtocol_configureAndRead",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\12_edl_dump_qualcomm.c",
+      "carved_owner_sha256": "2eb15ffb95e040d2caa7e45c5f71ef37d72e653f11590e0776e65b08d0988b8d"
+    },
+    {
+      "obligation_id": "android.soc.hw_key_manager",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403b7930",
+      "ghidra_name": "FUN_1403b7930",
+      "reconstructed_symbol": "HardwareKeyManager_extractDeviceKeys",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+      "carved_owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+    },
+    {
+      "obligation_id": "android.soc.kirin_fastboot_hook",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403de380",
+      "ghidra_name": "FUN_1403de380",
+      "reconstructed_symbol": "CKirinCryptoEngine_execFastbootHook",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+      "carved_owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+    },
+    {
+      "obligation_id": "android.soc.kirin_cryptocell_patch",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403e59d0",
+      "ghidra_name": "FUN_1403e59d0",
+      "reconstructed_symbol": "KirinHack_locateCryptoCellCmacDeriveKey",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+      "carved_owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+    },
+    {
+      "obligation_id": "android.soc.kirin_ufs_unwrap",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403e7960",
+      "ghidra_name": "FUN_1403e7960",
+      "reconstructed_symbol": "KirinUfsKeys_aesEcbOrCbcUnwrap",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+      "carved_owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+    },
+    {
+      "obligation_id": "android.soc.unlocking_package_db",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140389670",
+      "ghidra_name": "FUN_140389670",
+      "reconstructed_symbol": "UnlockingPackage_queryDevicePayloads",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\14_soc_mtk_unisoc_exynos_and_packages.c",
+      "carved_owner_sha256": "bda6d88da7ff647b01639a1db0fcfc6637b032e4027c5dd94cf71c27012e8caa"
+    },
+    {
+      "obligation_id": "android.soc.mtk_unisoc_engines",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1404071a0",
+      "ghidra_name": "FUN_1404071a0",
+      "reconstructed_symbol": "CSpreadtrumCryptoEngine_deriveHardwareKey",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\14_soc_mtk_unisoc_exynos_and_packages.c",
+      "carved_owner_sha256": "bda6d88da7ff647b01639a1db0fcfc6637b032e4027c5dd94cf71c27012e8caa"
+    },
+    {
+      "obligation_id": "android.live.agent_and_cve",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1404101f0",
+      "ghidra_name": "FUN_1404101f0",
+      "reconstructed_symbol": "CAndroidDeviceBinaryComm_startAgent",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\15_live_device_agent_and_cve_extractor.c",
+      "carved_owner_sha256": "ef024e90a465bffb4cfe16eda5c4cb1df332a6267318ce8f3ce53854a0114bc8"
+    },
+    {
+      "obligation_id": "android.scheduler.attack_pipeline",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x140381040",
+      "ghidra_name": "FUN_140381040",
+      "reconstructed_symbol": "CPasswordScheduler_runAttackPipeline",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\16_password_scheduler_generators_and_gpu.c",
+      "carved_owner_sha256": "430be9707486b78b5a635a2633785dca0ebf6fb0534d321cebb4c91e6b6d26f3"
+    },
+    {
+      "obligation_id": "android.fs.physical_image_source",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1403a5c80",
+      "ghidra_name": "FUN_1403a5c80",
+      "reconstructed_symbol": "CPhysicalImageSource_initAndroidDecrypt",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\17_physical_image_tsk_and_f2fs_filesystem.c",
+      "carved_owner_sha256": "6ae09452997f1d83634d33c73cb9bce621ac261575902ae3e97b57fad2db7a62"
+    },
+    {
+      "obligation_id": "android.fs.f2fs_and_tsk_reader",
+      "module_family": "android_unlocking",
+      "virtual_address": "0x1404ddc80",
+      "ghidra_name": "FUN_1404ddc80",
+      "reconstructed_symbol": "CF2fsFilesystem_mountAndReadSuperblock",
+      "rea_procedure_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+      "carved_owner_path": "F:\\mobile_edit\\android_unlocking\\src\\17_physical_image_tsk_and_f2fs_filesystem.c",
+      "carved_owner_sha256": "6ae09452997f1d83634d33c73cb9bce621ac261575902ae3e97b57fad2db7a62"
     }
   ],
   "rea_obligation_ledger": {
-    "evidence_id": "ev_bb57b9e940a6824966404501be535729064a42558200af34116a1458c76c5ba5",
+    "evidence_id": "ev_128276371ecc8886d1b8a3a7c96aa246f79892c4b59d670ff56642ec97b8d21a",
     "subject": null,
     "provider": {
       "id": "rea-javascript-application-workflows",
@@ -486,23 +654,23 @@
     "predicate_type": "rea.reconstruction-obligation-ledger",
     "operation": "build_reconstruction_obligation_ledger",
     "parameters": {
-      "ledger_id": "rol_c88d60624dfed1207cb5bb556692dede11fa7d869ab8a8c0ee62c0b235e60bf9",
-      "closure_digest": "96ef7c3e93f5f5c0629e2c4e15398d4929c5a31e8d3343d4ecdb9feaf26d9e95"
+      "ledger_id": "rol_59529ca235227b2e6b391c74b4a1961bdd2137234d2b57fe1874852dd4fb1c67",
+      "closure_digest": "c53457c22d4d358b437470767d64967d418b5cef2ace2ab3e829fc860e2217b6"
     },
     "raw_result": null,
     "normalized_result": {
       "schema": "ReconstructionObligationLedger",
-      "ledger_id": "rol_c88d60624dfed1207cb5bb556692dede11fa7d869ab8a8c0ee62c0b235e60bf9",
-      "closure_digest": "96ef7c3e93f5f5c0629e2c4e15398d4929c5a31e8d3343d4ecdb9feaf26d9e95",
+      "ledger_id": "rol_59529ca235227b2e6b391c74b4a1961bdd2137234d2b57fe1874852dd4fb1c67",
+      "closure_digest": "c53457c22d4d358b437470767d64967d418b5cef2ace2ab3e829fc860e2217b6",
       "status": "open",
       "coverage": {
         "status": "complete"
       },
       "summary": {
-        "total": 32,
-        "required": 32,
+        "total": 44,
+        "required": 44,
         "verified": 0,
-        "required_open": 32,
+        "required_open": 44,
         "by_status": [
           {
             "key": "unowned",
@@ -514,7 +682,7 @@
           },
           {
             "key": "implemented",
-            "count": 32
+            "count": 44
           },
           {
             "key": "verified",
@@ -568,7 +736,7 @@
           },
           {
             "key": "native-abi",
-            "count": 32
+            "count": 44
           },
           {
             "key": "application",
@@ -590,7 +758,7 @@
           },
           {
             "key": "reviewed",
-            "count": 32
+            "count": 44
           },
           {
             "key": "unknown",
@@ -711,6 +879,66 @@
           "symbol": "CMiuiPasswordCracker_loadAccessControlKeys (FUN_1403d7490)"
         },
         {
+          "obligation_id": "android.edl.firehose_read",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\12_edl_dump_qualcomm.c",
+          "symbol": "FirehoseProtocol_configureAndRead (FUN_1400f7960)"
+        },
+        {
+          "obligation_id": "android.edl.negotiate_protocol",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\12_edl_dump_qualcomm.c",
+          "symbol": "EdlDump_connectAndNegotiateProtocol (FUN_1400dff20)"
+        },
+        {
+          "obligation_id": "android.soc.hw_key_manager",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+          "symbol": "HardwareKeyManager_extractDeviceKeys (FUN_1403b7930)"
+        },
+        {
+          "obligation_id": "android.soc.kirin_cryptocell_patch",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+          "symbol": "KirinHack_locateCryptoCellCmacDeriveKey (FUN_1403e59d0)"
+        },
+        {
+          "obligation_id": "android.soc.kirin_fastboot_hook",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+          "symbol": "CKirinCryptoEngine_execFastbootHook (FUN_1403de380)"
+        },
+        {
+          "obligation_id": "android.soc.kirin_ufs_unwrap",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+          "symbol": "KirinUfsKeys_aesEcbOrCbcUnwrap (FUN_1403e7960)"
+        },
+        {
+          "obligation_id": "android.soc.mtk_unisoc_engines",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\14_soc_mtk_unisoc_exynos_and_packages.c",
+          "symbol": "CSpreadtrumCryptoEngine_deriveHardwareKey (FUN_1404071a0)"
+        },
+        {
+          "obligation_id": "android.soc.unlocking_package_db",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\14_soc_mtk_unisoc_exynos_and_packages.c",
+          "symbol": "UnlockingPackage_queryDevicePayloads (FUN_140389670)"
+        },
+        {
+          "obligation_id": "android.live.agent_and_cve",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\15_live_device_agent_and_cve_extractor.c",
+          "symbol": "CAndroidDeviceBinaryComm_startAgent (FUN_1404101f0)"
+        },
+        {
+          "obligation_id": "android.scheduler.attack_pipeline",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\16_password_scheduler_generators_and_gpu.c",
+          "symbol": "CPasswordScheduler_runAttackPipeline (FUN_140381040)"
+        },
+        {
+          "obligation_id": "android.fs.f2fs_and_tsk_reader",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\17_physical_image_tsk_and_f2fs_filesystem.c",
+          "symbol": "CF2fsFilesystem_mountAndReadSuperblock (FUN_1404ddc80)"
+        },
+        {
+          "obligation_id": "android.fs.physical_image_source",
+          "module_path": "F:\\mobile_edit\\android_unlocking\\src\\17_physical_image_tsk_and_f2fs_filesystem.c",
+          "symbol": "CPhysicalImageSource_initAndroidDecrypt (FUN_1403a5c80)"
+        },
+        {
           "obligation_id": "ios.apfs.two_tier_keybag",
           "module_path": "F:\\mobile_edit\\apple_ios_unlocking\\src\\ios_apfs_keybag.c",
           "symbol": "APFSKeybag_unlockContainerAndVolume (FUN_14051cdf0)"
@@ -769,6 +997,194 @@
       "dependency_graph": [],
       "obligations": [
         {
+          "obligation_id": "android.edl.firehose_read",
+          "obligation_version": 1,
+          "title": "Qualcomm Firehose XML partition configure and raw sector dump",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1400f7960"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1400f7960 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.edl.firehose_read",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\12_edl_dump_qualcomm.c",
+              "symbol": "FirehoseProtocol_configureAndRead (FUN_1400f7960)",
+              "owner_sha256": "2eb15ffb95e040d2caa7e45c5f71ef37d72e653f11590e0776e65b08d0988b8d"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1400f7960 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.edl.firehose_read",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.edl.firehose_read",
+              "claim_id": "claim.android.edl.firehose_read",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.edl.firehose_read"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.edl.negotiate_protocol",
+          "obligation_version": 1,
+          "title": "Qualcomm EDL 9008 Sahara / Firehose / StreamingDload protocol negotiation",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1400dff20"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1400dff20 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.edl.negotiate_protocol",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\12_edl_dump_qualcomm.c",
+              "symbol": "EdlDump_connectAndNegotiateProtocol (FUN_1400dff20)",
+              "owner_sha256": "2eb15ffb95e040d2caa7e45c5f71ef37d72e653f11590e0776e65b08d0988b8d"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1400dff20 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.edl.negotiate_protocol",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.edl.negotiate_protocol",
+              "claim_id": "claim.android.edl.negotiate_protocol",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.edl.negotiate_protocol"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
           "obligation_id": "android.fbe.spblob_loader",
           "obligation_version": 1,
           "title": "Synthetic Password .pwd/.spblob/.secdis loader & .weaver SE detector",
@@ -783,17 +1199,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140451040 [ev_e8f52adc7c998acf534a5b7b53c2e170380298e98cd2d69145b40d1c05d1e012]"
             }
           ],
@@ -820,7 +1236,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140451040 [ev_e8f52adc7c998acf534a5b7b53c2e170380298e98cd2d69145b40d1c05d1e012]"
               }
             ],
@@ -830,39 +1246,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fbe.spblob_loader",
               "claim_id": "claim.android.fbe.spblob_loader",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fbe.spblob_loader"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -885,17 +1293,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1404548f0 [ev_e21a66e5635640dc7b615a8942f774e4cdcbe4047203d1f73e18db99fedfa0ca]"
             }
           ],
@@ -922,7 +1330,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1404548f0 [ev_e21a66e5635640dc7b615a8942f774e4cdcbe4047203d1f73e18db99fedfa0ca]"
               }
             ],
@@ -932,39 +1340,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fbe.spblob_unwrap",
               "claim_id": "claim.android.fbe.spblob_unwrap",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fbe.spblob_unwrap"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -987,17 +1387,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140452ba0 [ev_80ff821205058680511289aecf87a1d86aa6681d58c0af5bc1c55ee92479a7cb]"
             }
           ],
@@ -1024,7 +1424,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140452ba0 [ev_80ff821205058680511289aecf87a1d86aa6681d58c0af5bc1c55ee92479a7cb]"
               }
             ],
@@ -1034,39 +1434,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fbe.vold_user_key",
               "claim_id": "claim.android.fbe.vold_user_key",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fbe.vold_user_key"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1089,17 +1481,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140469880 [ev_c4d195917d8e27d9d0bc4e5c665fe542f62ea37512b2acc6a57490f4a57cb640]"
             }
           ],
@@ -1126,7 +1518,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140469880 [ev_c4d195917d8e27d9d0bc4e5c665fe542f62ea37512b2acc6a57490f4a57cb640]"
               }
             ],
@@ -1136,39 +1528,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fde.block_essiv_mtk",
               "claim_id": "claim.android.fde.block_essiv_mtk",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fde.block_essiv_mtk"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1191,17 +1575,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140469650 [ev_12e6c4b4cb3ec6104c48f2466e7031b50fc82a3ec82defde86b208952d00c2af]"
             }
           ],
@@ -1228,7 +1612,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140469650 [ev_12e6c4b4cb3ec6104c48f2466e7031b50fc82a3ec82defde86b208952d00c2af]"
               }
             ],
@@ -1238,39 +1622,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fde.block_essiv_std",
               "claim_id": "claim.android.fde.block_essiv_std",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fde.block_essiv_std"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1293,17 +1669,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140456590 [ev_446b885a16c2f5bc8e430a78632c34d50948e8ca2edc71663a6baf16a3986c93]"
             }
           ],
@@ -1330,7 +1706,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140456590 [ev_446b885a16c2f5bc8e430a78632c34d50948e8ca2edc71663a6baf16a3986c93]"
               }
             ],
@@ -1340,39 +1716,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fde.parse_footer",
               "claim_id": "claim.android.fde.parse_footer",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fde.parse_footer"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1395,17 +1763,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1404552d0 [ev_fb5040ec3a0435d33774db09aedab8ec1899bb3803fb091498e31d2c700d126f]"
             }
           ],
@@ -1432,7 +1800,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1404552d0 [ev_fb5040ec3a0435d33774db09aedab8ec1899bb3803fb091498e31d2c700d126f]"
               }
             ],
@@ -1442,39 +1810,219 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fde.scrypt_keymaster",
               "claim_id": "claim.android.fde.scrypt_keymaster",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fde.scrypt_keymaster"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fs.f2fs_and_tsk_reader",
+          "obligation_version": 1,
+          "title": "Decrypted F2FS & Ext4/TSK filesystem directory walker and file stream extractor",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1404ddc80"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1404ddc80 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fs.f2fs_and_tsk_reader",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\17_physical_image_tsk_and_f2fs_filesystem.c",
+              "symbol": "CF2fsFilesystem_mountAndReadSuperblock (FUN_1404ddc80)",
+              "owner_sha256": "6ae09452997f1d83634d33c73cb9bce621ac261575902ae3e97b57fad2db7a62"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1404ddc80 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fs.f2fs_and_tsk_reader",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fs.f2fs_and_tsk_reader",
+              "claim_id": "claim.android.fs.f2fs_and_tsk_reader",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.fs.f2fs_and_tsk_reader"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
             {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
             {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.fs.physical_image_source",
+          "obligation_version": 1,
+          "title": "CPhysicalImageSource & CEncryptedFilesystem post-unlock partition mount bridge",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403a5c80"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1403a5c80 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.fs.physical_image_source",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\17_physical_image_tsk_and_f2fs_filesystem.c",
+              "symbol": "CPhysicalImageSource_initAndroidDecrypt (FUN_1403a5c80)",
+              "owner_sha256": "6ae09452997f1d83634d33c73cb9bce621ac261575902ae3e97b57fad2db7a62"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1403a5c80 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.fs.physical_image_source",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.fs.physical_image_source",
+              "claim_id": "claim.android.fs.physical_image_source",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.fs.physical_image_source"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1497,17 +2045,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140492de0 [ev_bfe6cdc39e79541f07302c1389282ee4286d4ee7ea2948962166bf519a05a767]"
             }
           ],
@@ -1534,7 +2082,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140492de0 [ev_bfe6cdc39e79541f07302c1389282ee4286d4ee7ea2948962166bf519a05a767]"
               }
             ],
@@ -1544,39 +2092,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fscrypt.factory_8variants",
               "claim_id": "claim.android.fscrypt.factory_8variants",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fscrypt.factory_8variants"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1599,17 +2139,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140493770 [ev_04ee3c0c6d0399d45c851d45e1c322a5dc4660854decb45783dcc42cc91fc072]"
             }
           ],
@@ -1636,7 +2176,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140493770 [ev_04ee3c0c6d0399d45c851d45e1c322a5dc4660854decb45783dcc42cc91fc072]"
               }
             ],
@@ -1646,39 +2186,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fscrypt.filename_cts",
               "claim_id": "claim.android.fscrypt.filename_cts",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fscrypt.filename_cts"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1701,17 +2233,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1404939d0 [ev_56270a89315b005ebcb134da92cb32e5e01905ab3772f16d2adc651c77129145]"
             }
           ],
@@ -1738,7 +2270,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1404939d0 [ev_56270a89315b005ebcb134da92cb32e5e01905ab3772f16d2adc651c77129145]"
               }
             ],
@@ -1748,39 +2280,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fscrypt.huawei_fbe2_ufs",
               "claim_id": "claim.android.fscrypt.huawei_fbe2_ufs",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fscrypt.huawei_fbe2_ufs"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1803,17 +2327,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140494340 [ev_05b437af4feda993c7c6ba910134cea1efe2e8004679d606b816fa83b3fb935c]"
             }
           ],
@@ -1840,7 +2364,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140494340 [ev_05b437af4feda993c7c6ba910134cea1efe2e8004679d606b816fa83b3fb935c]"
               }
             ],
@@ -1850,39 +2374,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fscrypt.v1_samsung",
               "claim_id": "claim.android.fscrypt.v1_samsung",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fscrypt.v1_samsung"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -1905,17 +2421,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1404948c0 [ev_6ce68baa8c72c960a959c5a4fa62be574d00f7105eba3b2868e85d8ce9d7790d]"
             }
           ],
@@ -1942,7 +2458,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1404948c0 [ev_6ce68baa8c72c960a959c5a4fa62be574d00f7105eba3b2868e85d8ce9d7790d]"
               }
             ],
@@ -1952,39 +2468,125 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.fscrypt.v2_hkdf_sha512",
               "claim_id": "claim.android.fscrypt.v2_hkdf_sha512",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.fscrypt.v2_hkdf_sha512"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
             {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.live.agent_and_cve",
+          "obligation_version": 1,
+          "title": "Live Android android_decrypt_main.so JSON RPC & CVE-2024-0044/31317 AppDataExtractor",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1404101f0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1404101f0 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.live.agent_and_cve",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\15_live_device_agent_and_cve_extractor.c",
+              "symbol": "CAndroidDeviceBinaryComm_startAgent (FUN_1404101f0)",
+              "owner_sha256": "ef024e90a465bffb4cfe16eda5c4cb1df332a6267318ce8f3ce53854a0114bc8"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1404101f0 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.live.agent_and_cve",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.live.agent_and_cve",
+              "claim_id": "claim.android.live.agent_and_cve",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.live.agent_and_cve"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2007,17 +2609,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403ecf60 [ev_ac97f7576765be9f3ce23e54cf140114a2227bf884088a71531f0ecd309e4157]"
             }
           ],
@@ -2044,7 +2646,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403ecf60 [ev_ac97f7576765be9f3ce23e54cf140114a2227bf884088a71531f0ecd309e4157]"
               }
             ],
@@ -2054,39 +2656,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.orchestrator.detect_tee",
               "claim_id": "claim.android.orchestrator.detect_tee",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.orchestrator.detect_tee"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2109,17 +2703,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403efcc0 [ev_f96395fc72b5b047fd2e137bb3f984e7552218124afba8c229b6708a006577e6]"
             }
           ],
@@ -2146,7 +2740,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403efcc0 [ev_f96395fc72b5b047fd2e137bb3f984e7552218124afba8c229b6708a006577e6]"
               }
             ],
@@ -2156,39 +2750,689 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.orchestrator.fbe_stages",
               "claim_id": "claim.android.orchestrator.fbe_stages",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.orchestrator.fbe_stages"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.scheduler.attack_pipeline",
+          "obligation_version": 1,
+          "title": "End-to-end PasswordScheduler, PIN/Pattern/Dictionary generators & OpenCL GpuPasswordCracker",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140381040"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x140381040 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.scheduler.attack_pipeline",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\16_password_scheduler_generators_and_gpu.c",
+              "symbol": "CPasswordScheduler_runAttackPipeline (FUN_140381040)",
+              "owner_sha256": "430be9707486b78b5a635a2633785dca0ebf6fb0534d321cebb4c91e6b6d26f3"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x140381040 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.scheduler.attack_pipeline",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.scheduler.attack_pipeline",
+              "claim_id": "claim.android.scheduler.attack_pipeline",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.scheduler.attack_pipeline"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
             {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
             {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.soc.hw_key_manager",
+          "obligation_version": 1,
+          "title": "SoC HardwareKeyManager RTTI dispatch (MTK / Spreadtrum / Kirin) & keys.json builder",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403b7930"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1403b7930 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.soc.hw_key_manager",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+              "symbol": "HardwareKeyManager_extractDeviceKeys (FUN_1403b7930)",
+              "owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1403b7930 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.soc.hw_key_manager",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.soc.hw_key_manager",
+              "claim_id": "claim.android.soc.hw_key_manager",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.soc.hw_key_manager"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.soc.kirin_cryptocell_patch",
+          "obligation_version": 1,
+          "title": "Huawei Kirin ARM64 bootloader binary scanner & DX_UTIL_CmacDeriveKey hooker",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403e59d0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1403e59d0 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.soc.kirin_cryptocell_patch",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+              "symbol": "KirinHack_locateCryptoCellCmacDeriveKey (FUN_1403e59d0)",
+              "owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1403e59d0 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.soc.kirin_cryptocell_patch",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.soc.kirin_cryptocell_patch",
+              "claim_id": "claim.android.soc.kirin_cryptocell_patch",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.soc.kirin_cryptocell_patch"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.soc.kirin_fastboot_hook",
+          "obligation_version": 1,
+          "title": "Huawei Kirin patched fastboot getvar:rescue_version hardware key derivation RPC",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403de380"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1403de380 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.soc.kirin_fastboot_hook",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+              "symbol": "CKirinCryptoEngine_execFastbootHook (FUN_1403de380)",
+              "owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1403de380 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.soc.kirin_fastboot_hook",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.soc.kirin_fastboot_hook",
+              "claim_id": "claim.android.soc.kirin_fastboot_hook",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.soc.kirin_fastboot_hook"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.soc.kirin_ufs_unwrap",
+          "obligation_version": 1,
+          "title": "Huawei Kirin 30-slot UFS inline crypto table AES-ECB/CBC unwrapper",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1403e7960"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1403e7960 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.soc.kirin_ufs_unwrap",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\13_soc_hardware_key_manager_and_kirin.c",
+              "symbol": "KirinUfsKeys_aesEcbOrCbcUnwrap (FUN_1403e7960)",
+              "owner_sha256": "a55a75084de959563af9177d2b2f9b53437adf7bfb387eb348d3df0a24156523"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1403e7960 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.soc.kirin_ufs_unwrap",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.soc.kirin_ufs_unwrap",
+              "claim_id": "claim.android.soc.kirin_ufs_unwrap",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.soc.kirin_ufs_unwrap"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.soc.mtk_unisoc_engines",
+          "obligation_version": 1,
+          "title": "MediaTek & Unisoc/Spreadtrum plugin-backed device CryptoEngine & RPMB extractors",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x1404071a0"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x1404071a0 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.soc.mtk_unisoc_engines",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\14_soc_mtk_unisoc_exynos_and_packages.c",
+              "symbol": "CSpreadtrumCryptoEngine_deriveHardwareKey (FUN_1404071a0)",
+              "owner_sha256": "bda6d88da7ff647b01639a1db0fcfc6637b032e4027c5dd94cf71c27012e8caa"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x1404071a0 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.soc.mtk_unisoc_engines",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.soc.mtk_unisoc_engines",
+              "claim_id": "claim.android.soc.mtk_unisoc_engines",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.soc.mtk_unisoc_engines"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
+            },
+            {
+              "code": "weak-verifier-authority",
+              "detail": "Verifier authority does not satisfy unit."
+            }
+          ]
+        },
+        {
+          "obligation_id": "android.soc.unlocking_package_db",
+          "obligation_version": 1,
+          "title": "UnlockingPackage SQLite chipset/HWID/mtkChipConfig & payload resolver",
+          "origin": "reviewed",
+          "application_layer": "native-abi",
+          "family": "android_unlocking",
+          "target": {
+            "artifact_sha256": "f09fc96de4905ffd42511b80c30a445a917b1eb6c215183fef2ff9f5d30350c3",
+            "application_node_id": null,
+            "semantic_node_id": null,
+            "location": "0x140389670"
+          },
+          "authority_references": [
+            {
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "authority": "shipped-artifact",
+              "state": "candidate",
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+            }
+          ],
+          "source_state": "reviewed",
+          "observed_cases": [
+            {
+              "kind": "positive",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "location": "0x140389670 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+            }
+          ],
+          "required": true,
+          "required_case_kinds": [
+            "positive"
+          ],
+          "required_original_authority": "static",
+          "required_fixture_authority": "unit",
+          "required_verifier_authority": "unit",
+          "requires_parser_type": false,
+          "dependency_obligation_ids": [],
+          "residual_unknown_ids": [],
+          "unavailable_authority": [],
+          "required_next_evidence": [],
+          "binding": {
+            "obligation_id": "android.soc.unlocking_package_db",
+            "owner": {
+              "module_path": "F:\\mobile_edit\\android_unlocking\\src\\14_soc_mtk_unisoc_exynos_and_packages.c",
+              "symbol": "UnlockingPackage_queryDevicePayloads (FUN_140389670)",
+              "owner_sha256": "bda6d88da7ff647b01639a1db0fcfc6637b032e4027c5dd94cf71c27012e8caa"
+            },
+            "parser_type": null,
+            "original_cases": [
+              {
+                "kind": "positive",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+                "location": "0x140389670 [ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa]"
+              }
+            ],
+            "fixtures": [
+              {
+                "fixture_id": "carved.android.soc.unlocking_package_db",
+                "case_kind": "positive",
+                "authority": "unit",
+                "evidence_ids": [
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
+                ]
+              }
+            ],
+            "verifier": {
+              "verifier_id": "verifier.android.soc.unlocking_package_db",
+              "claim_id": "claim.android.soc.unlocking_package_db",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
+              "authority": "unit",
+              "status": "pass",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
+              "enumerated_obligation_ids": [
+                "android.soc.unlocking_package_db"
+              ],
+              "nondeterminism": {
+                "mode": "total-order",
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
+              }
+            }
+          },
+          "status": "implemented",
+          "diagnostics": [
+            {
+              "code": "weak-fixture-authority",
+              "detail": "positive fixture lacks unit authority or authenticated Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2211,17 +3455,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140465b60 [ev_b25d931f7a568d6fa0f663a3c33bf4d06c9801baad81362c91d83520bd7baf8b]"
             }
           ],
@@ -2248,7 +3492,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140465b60 [ev_b25d931f7a568d6fa0f663a3c33bf4d06c9801baad81362c91d83520bd7baf8b]"
               }
             ],
@@ -2258,39 +3502,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.tee.huawei_hikm",
               "claim_id": "claim.android.tee.huawei_hikm",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.tee.huawei_hikm"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2313,17 +3549,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x14048ab20 [ev_cc9b792687650f1a6287322fe082ff3716ffff24f43ffa7403f5c45a7901e0df]"
             }
           ],
@@ -2350,7 +3586,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x14048ab20 [ev_cc9b792687650f1a6287322fe082ff3716ffff24f43ffa7403f5c45a7901e0df]"
               }
             ],
@@ -2360,39 +3596,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.tee.optee_rpmb",
               "claim_id": "claim.android.tee.optee_rpmb",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.tee.optee_rpmb"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2415,17 +3643,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x14048c670 [ev_ecd7788dbe172cdc71d79d954083f98879cc3cc52674a52837883d226a3778ed]"
             }
           ],
@@ -2452,7 +3680,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x14048c670 [ev_ecd7788dbe172cdc71d79d954083f98879cc3cc52674a52837883d226a3778ed]"
               }
             ],
@@ -2462,39 +3690,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.tee.samsung_mdfpp",
               "claim_id": "claim.android.tee.samsung_mdfpp",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.tee.samsung_mdfpp"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2517,17 +3737,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403d2520 [ev_38ee69143f7c6e8524b8869cf83cbf80aafc9d1dd990f68c297088412ea07a44]"
             }
           ],
@@ -2554,7 +3774,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403d2520 [ev_38ee69143f7c6e8524b8869cf83cbf80aafc9d1dd990f68c297088412ea07a44]"
               }
             ],
@@ -2564,39 +3784,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.verifier.adb_backup",
               "claim_id": "claim.android.verifier.adb_backup",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.verifier.adb_backup"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2619,17 +3831,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403d7490 [ev_bbb2b5fefe4f1bc5efa807b5230a4e615be055b86657a120ae71b6f40455615f]"
             }
           ],
@@ -2656,7 +3868,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403d7490 [ev_bbb2b5fefe4f1bc5efa807b5230a4e615be055b86657a120ae71b6f40455615f]"
               }
             ],
@@ -2666,39 +3878,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.verifier.miui_applock",
               "claim_id": "claim.android.verifier.miui_applock",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.verifier.miui_applock"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2721,17 +3925,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403dcf60 [ev_5dc319ff47681c6a0570dd719c4ce4f768d06c517d035388934b280dbea06a4d]"
             }
           ],
@@ -2758,7 +3962,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403dcf60 [ev_5dc319ff47681c6a0570dd719c4ce4f768d06c517d035388934b280dbea06a4d]"
               }
             ],
@@ -2768,39 +3972,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.verifier.physical_cpu",
               "claim_id": "claim.android.verifier.physical_cpu",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.verifier.physical_cpu"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2823,17 +4019,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403d9e00 [ev_f811974f91f6b8398c5060cd9633082e0d7e2ffd02df936f3d93e191c12ebb45]"
             }
           ],
@@ -2860,7 +4056,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403d9e00 [ev_f811974f91f6b8398c5060cd9633082e0d7e2ffd02df936f3d93e191c12ebb45]"
               }
             ],
@@ -2870,39 +4066,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.android.verifier.physical_gpu",
               "claim_id": "claim.android.verifier.physical_gpu",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "android.verifier.physical_gpu"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -2925,17 +4113,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x14051cdf0 [ev_77c925de37df287f54883ceea608225ee7bbb7da24ae3568dd78b5be8000645d]"
             }
           ],
@@ -2962,7 +4150,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x14051cdf0 [ev_77c925de37df287f54883ceea608225ee7bbb7da24ae3568dd78b5be8000645d]"
               }
             ],
@@ -2972,39 +4160,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.apfs.two_tier_keybag",
               "claim_id": "claim.ios.apfs.two_tier_keybag",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.apfs.two_tier_keybag"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3027,17 +4207,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140d31cb0 [ev_e5960a3dc7a435cfecba25726da8441944a0360cb6b1bd243a03b4683f836f20]"
             }
           ],
@@ -3064,7 +4244,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140d31cb0 [ev_e5960a3dc7a435cfecba25726da8441944a0360cb6b1bd243a03b4683f836f20]"
               }
             ],
@@ -3074,39 +4254,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.backup.file_stream",
               "claim_id": "claim.ios.backup.file_stream",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.backup.file_stream"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3129,17 +4301,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140d26460 [ev_4eb169fb6bdcbaaa1f354ea5eef54a0be58f6721dbac238305633d27e6f0c77d]"
             }
           ],
@@ -3166,7 +4338,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140d26460 [ev_4eb169fb6bdcbaaa1f354ea5eef54a0be58f6721dbac238305633d27e6f0c77d]"
               }
             ],
@@ -3176,39 +4348,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.keybag.class_dispatch",
               "claim_id": "claim.ios.keybag.class_dispatch",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.keybag.class_dispatch"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3231,17 +4395,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140d24eb0 [ev_7f0df75662a9f60a2af55a46de8543e2c346d77d2e6917d670940902681fa317]"
             }
           ],
@@ -3268,7 +4432,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140d24eb0 [ev_7f0df75662a9f60a2af55a46de8543e2c346d77d2e6917d670940902681fa317]"
               }
             ],
@@ -3278,39 +4442,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.keybag.derive_kek",
               "claim_id": "claim.ios.keybag.derive_kek",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.keybag.derive_kek"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3333,17 +4489,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140d23310 [ev_be1431ee1497ba719820a54694c76a539581c585094994197cc78b64fed42879]"
             }
           ],
@@ -3370,7 +4526,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140d23310 [ev_be1431ee1497ba719820a54694c76a539581c585094994197cc78b64fed42879]"
               }
             ],
@@ -3380,39 +4536,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.keybag.extract_params",
               "claim_id": "claim.ios.keybag.extract_params",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.keybag.extract_params"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3435,17 +4583,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140d25b00 [ev_caf466c528e3890419d856c3f329d3f9d00e12437f2b2873d53ccab77c8c19a5]"
             }
           ],
@@ -3472,7 +4620,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140d25b00 [ev_caf466c528e3890419d856c3f329d3f9d00e12437f2b2873d53ccab77c8c19a5]"
               }
             ],
@@ -3482,39 +4630,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.keybag.ota_autounlock",
               "claim_id": "claim.ios.keybag.ota_autounlock",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.keybag.ota_autounlock"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3537,17 +4677,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x140d9c5f0 [ev_c4226719372a3c3ed3f1ed948dddc48790a8b9a4625e928ca734bbfc36c5e7d9]"
             }
           ],
@@ -3574,7 +4714,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x140d9c5f0 [ev_c4226719372a3c3ed3f1ed948dddc48790a8b9a4625e928ca734bbfc36c5e7d9]"
               }
             ],
@@ -3584,39 +4724,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.keychain.decrypt_xml",
               "claim_id": "claim.ios.keychain.decrypt_xml",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.keychain.decrypt_xml"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3639,17 +4771,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x141256820 [ev_1af4e08e64cf5c006cd1da20439310cc14bbe3e28fc6a05469a0374c0ed8583d]"
             }
           ],
@@ -3676,7 +4808,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x141256820 [ev_1af4e08e64cf5c006cd1da20439310cc14bbe3e28fc6a05469a0374c0ed8583d]"
               }
             ],
@@ -3686,39 +4818,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.unwrap.aes_rfc3394",
               "claim_id": "claim.ios.unwrap.aes_rfc3394",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.unwrap.aes_rfc3394"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3741,17 +4865,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x14125a270 [ev_41e92032867faf6044fbc5210a9b7d1ec40ec2adb7f7e1c77d02526f7cafd974]"
             }
           ],
@@ -3778,7 +4902,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x14125a270 [ev_41e92032867faf6044fbc5210a9b7d1ec40ec2adb7f7e1c77d02526f7cafd974]"
               }
             ],
@@ -3788,39 +4912,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.unwrap.curve25519_class_b",
               "claim_id": "claim.ios.unwrap.curve25519_class_b",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.unwrap.curve25519_class_b"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3843,17 +4959,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403d5fa0 [ev_1b5c7a442e7ddeb8cf2bcecc9d944eb37f686ad3f4a33fe4c7acf4c6497c6cbc]"
             }
           ],
@@ -3880,7 +4996,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403d5fa0 [ev_1b5c7a442e7ddeb8cf2bcecc9d944eb37f686ad3f4a33fe4c7acf4c6497c6cbc]"
               }
             ],
@@ -3890,39 +5006,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.verifier.cpu_modes",
               "claim_id": "claim.ios.verifier.cpu_modes",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.verifier.cpu_modes"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -3945,17 +5053,17 @@
           },
           "authority_references": [
             {
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "authority": "shipped-artifact",
               "state": "candidate",
-              "location": "/evidence/ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+              "location": "/evidence/ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
             }
           ],
           "source_state": "reviewed",
           "observed_cases": [
             {
               "kind": "positive",
-              "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "location": "0x1403d4860 [ev_ec73ebe372b96443a68fe87dfb3b52b3294573556d183867e743db3ac2c807e6]"
             }
           ],
@@ -3982,7 +5090,7 @@
             "original_cases": [
               {
                 "kind": "positive",
-                "evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+                "evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
                 "location": "0x1403d4860 [ev_ec73ebe372b96443a68fe87dfb3b52b3294573556d183867e743db3ac2c807e6]"
               }
             ],
@@ -3992,39 +5100,31 @@
                 "case_kind": "positive",
                 "authority": "unit",
                 "evidence_ids": [
-                  "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+                  "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
                 ]
               }
             ],
             "verifier": {
               "verifier_id": "verifier.ios.verifier.gpu_buffers",
               "claim_id": "claim.ios.verifier.gpu_buffers",
-              "command": "static-ghidra-carve-sha256-audit",
+              "command": "static-ghidra-carve-sha256-and-ctest-audit",
               "authority": "unit",
               "status": "pass",
-              "result_evidence_id": "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca",
+              "result_evidence_id": "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa",
               "enumerated_obligation_ids": [
                 "ios.verifier.gpu_buffers"
               ],
               "nondeterminism": {
                 "mode": "total-order",
-                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction"
+                "specification": "Deterministic VA-sorted Ghidra CppExporter slice extraction + CTest suite"
               }
             }
           },
           "status": "implemented",
           "diagnostics": [
             {
-              "code": "static-only",
-              "detail": "No static authority characterizes the original finite behavior."
-            },
-            {
               "code": "weak-fixture-authority",
               "detail": "positive fixture lacks unit authority or authenticated Evidence."
-            },
-            {
-              "code": "weak-original-case-authority",
-              "detail": "Original positive behavior lacks static Evidence."
             },
             {
               "code": "weak-verifier-authority",
@@ -4034,7 +5134,7 @@
         }
       ],
       "evidence_links": [
-        "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+        "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
       ],
       "limitations": []
     },
@@ -4047,21 +5147,21 @@
     "relationship_coverage": null,
     "locations": [],
     "evidence_links": [
-      "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+      "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
     ]
   },
   "rea_coverage_evaluation": {
-    "boundary_id": "modules.ios_and_android_unlocking.v2",
+    "boundary_id": "modules.ios_and_android_unlocking.v3_e2e",
     "status": "ready",
     "summary": {
-      "required_surfaces": 20,
+      "required_surfaces": 26,
       "required_claims": 1,
       "reasons": 0
     },
     "reasons": [],
     "recommended_probes": [],
     "evidence_ids": [
-      "ev_12e5a8ee503bbb2151433c8d0dea46605e5f7bee0055c8ec4a3da7ac1342e0ca"
+      "ev_5261b3dfd4a8a725470e07f4d79cbb9714f353ecb39c37fa705035696f2bebaa"
     ]
   }
 }

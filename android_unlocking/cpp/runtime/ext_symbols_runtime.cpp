@@ -308,6 +308,28 @@ uint64_t c_FUN_1405db950(int mode, const void *inBuf, uint64_t inLen,
                               outBuf, outMaxLen, ivData, paddingFlag, true);
 }
 
+/* [VA: 0x1403e7960 | MOBILeditForensic.exe.c:634515 | 13_soc_hardware_key_manager_and_kirin.c]
+ * Reconstructed: Kirin UFS 30-slot inline crypto key table unwrap via qutils::AES (FUN_1405db000).
+ * mode == 0 -> AES-ECB decrypt, mode == 1 -> AES-CBC decrypt (with kUnwrapIv), padding = tail. */
+void c_FUN_1403e7960(QByteArray *out, unsigned mode,
+                     const MsvcStdString *ufsKeys, const MsvcStdString *ufsMasterKey,
+                     const uint8_t iv[16], unsigned paddingFlag) {
+    if (!out) return;
+    *out = QByteArray();
+    if (!ufsKeys || !ufsMasterKey || ufsKeys->size == 0 || ufsMasterKey->size == 0) {
+        return;
+    }
+    const size_t cap = static_cast<size_t>(ufsKeys->size) + (paddingFlag & 0xFFU) * 16U;
+    out->resize(static_cast<int>(cap));
+    const size_t n = static_cast<size_t>(c_FUN_1405db000(
+        static_cast<int>(mode),
+        qunlocking_abi::msvcStrData(ufsKeys), ufsKeys->size,
+        qunlocking_abi::msvcStrData(ufsMasterKey), ufsMasterKey->size,
+        out->data(), cap,
+        iv, static_cast<int>(paddingFlag & 0xFFU)));
+    out->resize(static_cast<int>(n));
+}
+
 uint64_t c_FUN_1405db0c0(int aeadMode,
                          const void *inBuf, uint64_t inLen,
                          const void *keyData, uint64_t keyLen,

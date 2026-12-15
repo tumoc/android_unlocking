@@ -212,8 +212,7 @@
 #pragma comment(linker, "/alternatename:?FUN_1403d08d0@qunlocking@@YA_KPEA_JH@Z=c_ext_noop_ret0")
 #pragma comment(linker, "/alternatename:?FUN_1403d08d0@qunlocking@@YA_NPEAXH@Z=c_ext_noop_ret0")
 #pragma comment(linker, "/alternatename:?FUN_1403d14d0@@YAPEAHPEA_JPEAHHPEAUQListData@@@Z=c_ext_noop_ret0")
-#pragma comment(linker, "/alternatename:?FUN_1403d19c0@qunlocking@@YAXPEAXHPEBX11H@Z=c_ext_noop_ret0")
-#pragma comment(linker, "/alternatename:?FUN_1403d1c30@qunlocking@@YAXPEAX@Z=c_ext_noop_ret0")
+/* FUN_1403d19c0 & FUN_1403d1c30 are now strongly reconstructed in GpuPasswordCracker.cpp (Module 16) */
 #pragma comment(linker, "/alternatename:?FUN_1403d1df0@@YAXPEAX@Z=c_ext_noop_ret0")
 #pragma comment(linker, "/alternatename:?FUN_1403d20c0@@YAXPEAX@Z=c_ext_noop_ret0")
 #pragma comment(linker, "/alternatename:?FUN_1403d2fd0@@YAXPEAX_KD@Z=c_msvc_str_resize_fill")
@@ -222,7 +221,7 @@
 #pragma comment(linker, "/alternatename:?FUN_1403d8820@@YAPEA_KPEAUMsvcStdString@@HPEAUStrSizePair@@1111@Z=?FUN_1403d8820@@YAPEA_KPEAUMsvcStdString@@HPEAX1111@Z")
 #pragma comment(linker, "/alternatename:?FUN_1403d8820@@YAPEAUMsvcStdString@@PEAU1@HPEBUTrustonicSpan@@1111@Z=?FUN_1403d8820@@YAPEA_KPEAUMsvcStdString@@HPEAX1111@Z")
 #pragma comment(linker, "/alternatename:?FUN_1403e4e40@@YA_KPEA_J@Z=c_ext_noop_ret0")
-#pragma comment(linker, "/alternatename:?FUN_1403e7960@@YAXPEAUQByteArray@@IPEBUMsvcStdString@@1QEBEI@Z=c_ext_noop_ret0")
+#pragma comment(linker, "/alternatename:?FUN_1403e7960@@YAXPEAUQByteArray@@IPEBUMsvcStdString@@1QEBEI@Z=c_FUN_1403e7960")
 #pragma comment(linker, "/alternatename:?FUN_1403e8720@@YAHPEA_J@Z=?getTeeType@CPhysicalCryptoEngine@qunlocking@@QEAAHXZ")
 #pragma comment(linker, "/alternatename:?FUN_1403e8e20@@YAXPEA_JPEA_K1@Z=?FUN_1403e8e20@@YAPEAXPEAUMsvcStdVectorBytes@@PEAXPEBX@Z")
 #pragma comment(linker, "/alternatename:?FUN_1403e8e20@@YAXPEAX0PEBX@Z=?FUN_1403e8e20@@YAPEAXPEAUMsvcStdVectorBytes@@PEAXPEBX@Z")

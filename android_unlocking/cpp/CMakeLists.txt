@@ -10,6 +10,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# End-to-End Subsystem Feature Gates (Modules 12..17, all ON by default)
+option(QUNLOCKING_ENABLE_ACQUISITION
+    "Enable Qualcomm EDL, Kirin Bootloader/KeyMgr, MTK/Unisoc/Exynos & Live Agent units (Modules 12..15)" ON)
+option(QUNLOCKING_ENABLE_SCHEDULER
+    "Enable password scheduler, PIN/Pattern/Dictionary/Smart generators & OpenCL GPU runner (Module 16)" ON)
+option(QUNLOCKING_ENABLE_FILESYSTEM
+    "Enable Ext4/TSK, F2FS & PhysicalImageSource post-unlock filesystem mount & decryption (Module 17)" ON)
+
 set(QUNLOCKING_SOURCES
     # 01: CryptoEngine & Platform SoC Bridge
     CryptoEngine.cpp
@@ -53,10 +61,74 @@ set(QUNLOCKING_SOURCES
     CSmartSwitchBackupCracker.cpp
 )
 
+if(QUNLOCKING_ENABLE_ACQUISITION)
+    list(APPEND QUNLOCKING_SOURCES
+        # 12: Qualcomm EDL 9008 Partition Dump Stack (Sahara, Firehose XML, Streaming DLOAD, HDLC)
+        edl_dump/edl.cpp
+        edl_dump/DeviceAutodetect.cpp
+        edl_dump/SerialPortImpl.cpp
+        edl_dump/Protocol.cpp
+        edl_dump/SaharaProtocol.cpp
+        edl_dump/FirehoseProtocol.cpp
+        edl_dump/StreamingDloadProtocol.cpp
+        edl_dump/HdlcSerialProtocol.cpp
+        edl_dump/HdlcEncoder.cpp
+        # 13: DeviceCryptoEngine, HardwareKeyManager & Huawei HiSilicon Kirin Bootloader/CryptoCell Stack
+        DeviceCryptoEngine.cpp
+        KirinCryptoEngine.cpp
+        KirinHack.cpp
+        KirinFastbootHack.cpp
+        KirinXmodem.cpp
+        KirinSource.cpp
+        HardwareKeyManager.cpp
+        # 14: UnlockingPackage SQLite & MediaTek / Unisoc / Exynos / EDL Acquisition Sources
+        UnlockingPackage.cpp
+        MtkCryptoEngine.cpp
+        MTKSource.cpp
+        SpreadtrumCryptoEngine.cpp
+        SpreadtrumSource.cpp
+        SpreadtrumImporterParser.cpp
+        ExynosSource.cpp
+        EdlSource.cpp
+        # 15: Live Device Binary Agent RPC, CVE AppDataExtractor & Host REE FS/Keystore Loaders
+        AndroidDeviceBinaryCommunication.cpp
+        AppDataExtractor.cpp
+        AndroidDecryptReeLoaders.cpp
+    )
+endif()
+
+if(QUNLOCKING_ENABLE_SCHEDULER)
+    list(APPEND QUNLOCKING_SOURCES
+        # 16: Password Scheduler, PIN/Pattern/Dictionary/Smart Generators & OpenCL GPU Runner
+        PasswordGenerator.cpp
+        DictionaryGenerator.cpp
+        GpuPasswordCracker.cpp
+        PasswordScheduler.cpp
+        qunlocking.cpp
+    )
+endif()
+
+if(QUNLOCKING_ENABLE_FILESYSTEM)
+    list(APPEND QUNLOCKING_SOURCES
+        # 17: PhysicalImageSource, Ext4/TSK & F2FS Post-Unlock Filesystem Mount & Decryption
+        PhysicalImageSource.cpp
+        fs/pi_databuffer.cpp
+        fs/EncryptedFilesystem.cpp
+        fs/F2fsFilesystem.cpp
+        fs/F2fsDirectory.cpp
+        fs/F2fsFileInputStream.cpp
+        fs/TskImgInfo.cpp
+        fs/tsk_physical.cpp
+        fs/tsk_directory.cpp
+        fs/TskImageInfoInputStream.cpp
+    )
+endif()
+
 add_library(qunlocking_objs OBJECT ${QUNLOCKING_SOURCES})
 
 target_include_directories(qunlocking_objs PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )
 
@@ -85,6 +157,7 @@ add_library(qunlocking_abi_check OBJECT
 )
 target_include_directories(qunlocking_abi_check PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )
 if(MSVC)
@@ -113,6 +186,21 @@ if(QUNLOCKING_USE_BUNDLED_RUNTIME)
         runtime/qt_minimal_runtime.cpp
         runtime/ext_symbols_runtime.cpp
     )
+    if(QUNLOCKING_ENABLE_ACQUISITION)
+        list(APPEND QUNLOCKING_RUNTIME_SOURCES
+            runtime/win32_serial_transport.cpp
+        )
+    endif()
+    if(QUNLOCKING_ENABLE_SCHEDULER)
+        list(APPEND QUNLOCKING_RUNTIME_SOURCES
+            runtime/opencl_dynload.cpp
+        )
+    endif()
+    if(QUNLOCKING_ENABLE_FILESYSTEM)
+        list(APPEND QUNLOCKING_RUNTIME_SOURCES
+            runtime/tsk_ext4_minimal.cpp
+        )
+    endif()
 endif()
 
 add_library(qunlocking STATIC
@@ -122,6 +210,7 @@ add_library(qunlocking STATIC
 
 target_include_directories(qunlocking PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )
 
@@ -148,9 +237,36 @@ if(MSVC)
 endif()
 
 # ============================================================================
-# Phase 3: CTest Verification Suite (`qunlocking_tests`)
+# End-to-End CLI Executable (`qunlocking_cli`)
 # ============================================================================
-option(QUNLOCKING_BUILD_TESTS "Build CTest verification suite qunlocking_tests" ON)
+option(QUNLOCKING_BUILD_CLI "Build end-to-end qunlocking_cli executable" ON)
+
+if(QUNLOCKING_BUILD_CLI AND QUNLOCKING_USE_BUNDLED_RUNTIME
+   AND QUNLOCKING_ENABLE_ACQUISITION
+   AND QUNLOCKING_ENABLE_SCHEDULER
+   AND QUNLOCKING_ENABLE_FILESYSTEM)
+    add_executable(qunlocking_cli
+        tools/qunlocking_cli.cpp
+    )
+    target_link_libraries(qunlocking_cli PRIVATE qunlocking)
+    if(MSVC)
+        target_compile_options(qunlocking_cli PRIVATE
+            /utf-8
+            /EHsc
+            /W3
+        )
+        target_compile_definitions(qunlocking_cli PRIVATE
+            _CRT_SECURE_NO_WARNINGS
+            NOMINMAX
+            WIN32_LEAN_AND_MEAN
+        )
+    endif()
+endif()
+
+# ============================================================================
+# Phase 3: CTest Verification Suites (`qunlocking_tests`, `qunlocking_device_tests`, `qunlocking_e2e_tests`)
+# ============================================================================
+option(QUNLOCKING_BUILD_TESTS "Build CTest verification suites" ON)
 
 if(QUNLOCKING_BUILD_TESTS AND QUNLOCKING_USE_BUNDLED_RUNTIME)
     enable_testing()
@@ -173,7 +289,7 @@ if(QUNLOCKING_BUILD_TESTS AND QUNLOCKING_USE_BUNDLED_RUNTIME)
             NOMINMAX
             WIN32_LEAN_AND_MEAN
         )
-        # Force full-archive link verification across all 29 reconstructed .obj units
+        # Force full-archive link verification across all reconstructed .obj units
         target_link_options(qunlocking_tests PRIVATE
             "/WHOLEARCHIVE:$<TARGET_FILE:qunlocking>"
         )
@@ -196,11 +312,7 @@ if(QUNLOCKING_BUILD_TESTS AND QUNLOCKING_USE_BUNDLED_RUNTIME)
     endforeach()
 
     # =========================================================================
-    # Phase 1 (device harness): manifest-driven dispatch plan builder.
-    # Reads tests/device_manifest.json (generated by tools/gen_device_manifest.ps1
-    # from Danh_Sach_Thiet_Bi_Va_Chip_Mo_Khoa.xlsx) and resolves a per-device
-    # unlock plan: SoC row -> EAndroidTeeType -> TEE class -> modules m02..m11.
-    # Regenerate the manifest with:  powershell -File tools/gen_device_manifest.ps1
+    # Device harness (Suite #9): manifest-driven dispatch plan builder
     # =========================================================================
     add_executable(qunlocking_device_tests
         tests/device_harness.cpp
@@ -226,4 +338,42 @@ if(QUNLOCKING_BUILD_TESTS AND QUNLOCKING_USE_BUNDLED_RUNTIME)
         NAME "qunlocking.device_harness"
         COMMAND qunlocking_device_tests
     )
+
+    # =========================================================================
+    # End-to-End Suites #10..#14 (Modules 12..17)
+    # =========================================================================
+    if(QUNLOCKING_ENABLE_ACQUISITION AND QUNLOCKING_ENABLE_SCHEDULER AND QUNLOCKING_ENABLE_FILESYSTEM)
+        add_executable(qunlocking_e2e_tests
+            tests/qunlocking_e2e_tests.cpp
+        )
+        target_link_libraries(qunlocking_e2e_tests PRIVATE qunlocking)
+        if(MSVC)
+            target_compile_options(qunlocking_e2e_tests PRIVATE
+                /utf-8
+                /EHsc
+                /W3
+            )
+            target_compile_definitions(qunlocking_e2e_tests PRIVATE
+                _CRT_SECURE_NO_WARNINGS
+                NOMINMAX
+                WIN32_LEAN_AND_MEAN
+            )
+            target_link_options(qunlocking_e2e_tests PRIVATE
+                "/WHOLEARCHIVE:$<TARGET_FILE:qunlocking>"
+            )
+        endif()
+
+        foreach(E2E_SUITE IN ITEMS
+            module12_edl_sahara_firehose
+            module13_kirin_hack_and_keymgr
+            module14_15_packages_and_live_rpc
+            module16_scheduler_and_generators
+            module17_f2fs_and_ext4_decrypt
+        )
+            add_test(
+                NAME "qunlocking.${E2E_SUITE}"
+                COMMAND qunlocking_e2e_tests "${E2E_SUITE}"
+            )
+        endforeach()
+    endif()
 endif()

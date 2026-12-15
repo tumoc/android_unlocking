@@ -340,6 +340,37 @@ bool test_module01_platform() {
     TEST_CHECK(b32.at(0) == 'W', "MediaTek Base32 index 22 == 'W'");
     TEST_CHECK(b32.at(2) == 'S', "MediaTek Base32 index 23 == 'S' (swapped W/S quirk!)");
 
+    /* Verify newly wired Kirin UFS 30-slot inline crypto unwrap (FUN_1403e7960 -> AES-ECB/CBC):
+     * Encrypt 64-byte dummy UFS key slot with AES-256-CBC using kUnwrapIv, then verify
+     * CPhysicalCryptoEngine::getExtraData(request=0) for teeType=1 unwraps exact plaintext! */
+    static const uint8_t kKirinIv[16] = {
+        0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0,
+        0x01, 0x02, 0x21, 0x43, 0x65, 0x87, 0xa9, 0xcd
+    };
+    uint8_t ufsMaster[32], plainUfs[64], wrappedUfs[64];
+    for (int i = 0; i < 32; ++i) ufsMaster[i] = static_cast<uint8_t>(0xA0 + i);
+    for (int i = 0; i < 64; ++i) plainUfs[i]  = static_cast<uint8_t>(0x10 + i);
+    size_t encLen = qunlocking_cng::aesCbcCrypt(
+        /*encrypt=*/true, /*pkcs7Padding=*/false,
+        ufsMaster, sizeof(ufsMaster), kKirinIv,
+        plainUfs, sizeof(plainUfs), wrappedUfs, sizeof(wrappedUfs));
+    TEST_CHECK(encLen == sizeof(wrappedUfs), "Kirin UFS test vector AES-256-CBC encrypt");
+
+    QJsonObject kirinJson;
+    kirinJson.insert("type", QJsonValue(1));
+    kirinJson.insert("ufs_keys_algorithm", QJsonValue(1));
+    kirinJson.insert("ufs_master_key", QJsonValue(QString::fromUtf8(
+        QByteArray(reinterpret_cast<const char *>(ufsMaster), 32).toHex())));
+    kirinJson.insert("ufs_keys", QJsonValue(QString::fromUtf8(
+        QByteArray(reinterpret_cast<const char *>(wrappedUfs), 64).toHex())));
+    TestCryptoEngine kirinEngine(/*defaultTee=*/1, kirinJson);
+    QVariant kirinExtra;
+    kirinEngine.getExtraData(&kirinExtra, /*request=*/0);
+    QByteArray unwrappedUfs = kirinExtra.toByteArray();
+    TEST_CHECK(unwrappedUfs.size() == 64 &&
+               memcmp(unwrappedUfs.constData(), plainUfs, 64) == 0,
+               "Kirin CPhysicalCryptoEngine::getExtraData(0) unwraps ufs_keys via FUN_1403e7960!");
+
     return true;
 }
 
