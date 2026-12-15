@@ -38,7 +38,7 @@ Quy ước: xem **STYLE_GUIDE.md**. Header chung: `include/qunlocking/`.
 | Verifiers (10..11) | `cpassword_cracker.h`, `PhysicalCracker.h`, `android_backup_cracker.h`, `candroid_device_cracker.h`, `miui_password_cracker.h`, `smart_switch_backup_cracker.h` | `CPasswordCracker`, `CGpuPasswordCracker`, `CPhysicalCracker` (Modes 2..9), `CAndroidBackupCracker` (`.ab`), `CAndroidDeviceCracker`, `CMiuiPasswordCracker`, `CSmartSwitchBackupCracker` |
 | Qualcomm EDL (12) | `edl/edl_protocol.h`, `edl/hdlc_protocol.h`, `edl/sahara_protocol.h`, `edl/firehose_protocol.h`, `edl/streaming_dload.h`, `edl/edl_api.h` | Win32 COM/USB `9008` autodetect, HDLC CRC-16/CCITT-FALSE (`0x7E`/`0x7D`), Sahara v2/v3 ELF64 loader + memory debug, Firehose XML (`configure`/`read`/`program`/`peek`) & Streaming DLOAD |
 | Kirin & KeyMgr (13) | `device_crypto_engine.h`, `kirin_hack.h`, `kirin_source.h`, `hardware_key_manager.h` | `CDeviceCryptoEngine`, `CKirinCryptoEngine` (HISI `DeriveKey` RPC), `CKirinHack` (USB VCOM XMODEM BootROM + AArch64 `STP/LDP/BL/ADRP` patcher), `CKirinFastbootHack` (`FBLOCK`), `CHardwareKeyManager` (`keys.json`) |
-| MTK / Unisoc / Exynos / Packages / Live RPC (14..15) | `unlocking_package.h`, `soc_crypto_engines.h`, `soc_sources.h`, `spreadtrum_importer.h`, `live_device_comm.h` | `CUnlockingPackage` (`index.sqlite` + blob AES-256-CBC), `CMtkCryptoEngine`/`CMTKSource` (`sej_derive` / `mtk_derive`), `CSpreadtrumCryptoEngine`/`CSpreadtrumSource`/`SpreadtrumImporterParser` (`.pac`/FDL1/FDL2), `CExynosSource` (EUB/SBOOT), `CEdlSource`, `CAndroidDeviceBinaryCommunication` (JSON-over-ADB socket v4), `CAppDataExtractor` |
+| MTK / Unisoc / Exynos / Packages / Plugin DLLs / Live RPC (14..15) | `unlocking_package.h`, `plugin_abi.h`, `soc_crypto_engines.h`, `soc_sources.h`, `spreadtrum_importer.h`, `live_device_comm.h` | `CUnlockingPackage` + `CHostDirPackageRepository` (`UNL/unlocking.db` + blob AES-256-CBC), C-ABI dynamic Win32 `LoadLibraryW` plugin loader (`plugins/qunlocking_mtk.dll`, `qunlocking_spd.dll`, `qunlocking_exn.dll`), `CMtkCryptoEngine`/`CMTKSource`, `CSpreadtrumCryptoEngine`/`CSpreadtrumSource`/`SpreadtrumImporterParser`, `CExynosSource`, `CEdlSource`, `CAndroidDeviceBinaryCommunication`, `CHostReeFilesystemBridge` |
 | Scheduler & GPU (16) | `password_generators.h`, `gpu_opencl_cracker.h`, `password_scheduler.h` | `CPinGenerator`, `CMaskPasswordGenerator`, `CSmartPasswordGenerator` (leet + date + numeric suffix), `CGestureGenerator` (16 vector bước tia `DAT_143665f78`), `CDictionaryPasswordGenerator`, `COpenClRuntime` (dynamic `OpenCL.dll`), `CPasswordScheduler` |
 | Physical Image, TSK/Ext4 & F2FS (17) | `fs/pi_databuffer.h`, `fs/encrypted_filesystem.h`, `fs/f2fs_filesystem.h`, `fs/tsk_filesystem.h`, `fs/physical_image_source.h` | `DataBuffer` (`0x28` B), `CEncryptedFilesystem`, `CF2fsFilesystem`/`CF2fsDirectory`/`CF2fsFileInputStream` (superblock `0xF2F52010`, NAT/SIT/inline/extent/xattr index 9 fscrypt), `CTskImgInfo`/`CTskDirectory`/`CTskImageInfoInputStream` (GPT/MBR + Ext4 superblock `0xEF53`, extent tree, xattr `"encryption"`/`"c"`), `CPhysicalImageSource` |
 
@@ -52,8 +52,9 @@ Dự án biên dịch độc lập bằng **Visual Studio 2022 (`MSVC v143 x64`)
 | `QUNLOCKING_ENABLE_ACQUISITION` | `ON` | Bật cụm `12..15` (Qualcomm EDL, Kirin, MTK, Unisoc, Exynos, Unlocking Packages, Live RPC Agent) |
 | `QUNLOCKING_ENABLE_SCHEDULER` | `ON` | Bật cụm `16` (Password Scheduler, PIN/Mask/Smart/Gesture/Dictionary Generators, OpenCL GPU Cracker) |
 | `QUNLOCKING_ENABLE_FILESYSTEM` | `ON` | Bật cụm `17` (GPT/MBR Physical Image, Ext4/TSK & F2FS inline fscrypt v1/v2 decryption) |
+| `QUNLOCKING_BUILD_PLUGINS` | `ON` | Biên dịch 3 DLL plugin độc lập cho các dòng SoC (`plugins/qunlocking_mtk.dll`, `plugins/qunlocking_spd.dll`, `plugins/qunlocking_exn.dll`) theo giao diện `include/qunlocking/plugin_abi.h` |
 | `QUNLOCKING_BUILD_CLI` | `ON` | Biên dịch công cụ dòng lệnh đầu-cuối `qunlocking_cli.exe` (`tools/qunlocking_cli.cpp`) |
-| `QUNLOCKING_BUILD_TESTS` | `ON` | Biên dịch 3 test binaries (`qunlocking_tests`, `qunlocking_device_tests`, `qunlocking_e2e_tests`) cho `14` bộ CTest |
+| `QUNLOCKING_BUILD_TESTS` | `ON` | Biên dịch 3 test binaries (`qunlocking_tests`, `qunlocking_device_tests`, `qunlocking_e2e_tests`) cho `16` bộ CTest |
 
 ### Lệnh biên dịch & chạy CTest (`vcvars64.bat`)
 
@@ -73,9 +74,12 @@ build\msvc-x64\qunlocking_cli.exe decrypt-fde --in <enc.bin> --out <dec.bin> --k
 build\msvc-x64\qunlocking_cli.exe decrypt-fscrypt --mode v2 --master-key-hex <128_hex> --nonce-hex <32_hex> --block-xts-hex <hex>
 build\msvc-x64\qunlocking_cli.exe extract-keys-json --soc kirin --out keys.json
 build\msvc-x64\qunlocking_cli.exe mount-image <userdata.img> --fbe-key-hex <128_hex> --ls / --cat /secret.txt
+build\msvc-x64\qunlocking_cli.exe pack-repo --repo <repo_dir> --init --seed-redmi-note9 [--add-file <src> --rel <UNL/...> --encrypt]
+build\msvc-x64\qunlocking_cli.exe acquire-device --soc <mtk|spd|exn|qcom> --repo <repo_dir> --device <COMx|mock:mt6769z> --out-dir <bundle_dir>
+build\msvc-x64\qunlocking_cli.exe unlock-fbe --bundle <bundle_dir> [--userdata <userdata.img>] [--pin-len 4 | --passcode <pin>] [--ls /] [--cat /file]
 ```
 
-## 14 bộ kiểm thử CTest (`14/14` PASS — 100%, liên kết `/WHOLEARCHIVE:qunlocking.lib`)
+## 16 bộ kiểm thử CTest (`16/16` PASS — 100%, liên kết `/WHOLEARCHIVE:qunlocking.lib`)
 
 1. `qunlocking.abi_and_runtime` — Layout ABI x64 (`abi_layout_check.cpp`), `MsvcStdString` SSO & heap `> 0xFFF`, `QJsonDocument`, OpenSSL/CNG SHA-256, PBKDF2, RFC 7914 `scrypt`.
 2. `qunlocking.module01_platform` — `CPhysicalCryptoEngine` JSON hardware key oracle (`"kirin980"` / `"exynos9820"`), `CAndroidDecryptPlatform` refcounting & key hex parser.
@@ -91,3 +95,5 @@ build\msvc-x64\qunlocking_cli.exe mount-image <userdata.img> --fbe-key-hex <128_
 12. `qunlocking.module14_15_packages_and_live_rpc` — Giải mã gói `.medpkg` SQLite `unlockingsData` (AES-256-CBC + SHA-256), parser Unisoc `.pac`, nạp ELF64 trustlet image (`AndroidDecryptReeLoaders`), và phiên loopback TCP `CAndroidDeviceBinaryCommunication` (`protocol_version: 4`).
 13. `qunlocking.module16_scheduler_and_generators` — Kiểm chứng `CPinGenerator`, `CGestureGenerator` (`1,624` mẫu 4 điểm chuẩn toán học trên lưới Android 3×3), `CSmartPasswordGenerator` (leet/date/suffix), `CDictionaryPasswordGenerator`, và bẻ khóa đa luồng `CPasswordScheduler` với `CMiuiPasswordCracker`.
 14. `qunlocking.module17_f2fs_and_ext4_decrypt` — Dựng ảnh đĩa GPT chứa 2 phân vùng tổng hợp **Ext4** (`0xEF53`, extent + xattr `"c"`) và **F2FS** (`0xF2F52010`, NAT/inode + xattr index 9) mã hóa `fscrypt v2` (HKDF-SHA512 + `AES-256-CBC-CTS` filename + `AES-256-XTS` content), mount qua `CPhysicalImageSource` và giải mã khớp 100% tên tệp + nội dung gốc.
+15. `qunlocking.e2e_fbe_4tier_unlock` — Kiểm thử liên đơn vị (Cross-TU) toàn bộ cây khóa FBE 4 tầng (`Metadata` → `Global DE` → `User 0 DE` → `locksettings.db` SQLite `sp-handle` + `.pwd`/`.secdis`/`.spblob` → `CPasswordScheduler` khôi phục mã PIN → giải bọc khóa gốc `User 0 CE` 64-byte → giải mã tệp ảnh trên phân vùng Ext4 mã hóa `fscrypt v2`) với `stub_hits == 0` (`qunlocking_get_stub_hit_count()`).
+16. `qunlocking.plugin_loader_and_repo` — Đóng gói kho gói phần cứng `CHostDirPackageRepository` (`UNL/unlocking.db` + blob mã hóa `AES-256-CBC` với khóa dẫn xuất `SHA-256(unlockingId + "Compelson")` cho Xiaomi Redmi Note 9 `merlin` / `MT6769Z` `hwCode=0x0707`), nạp động 3 DLL plugin thật (`qunlocking_mtk.dll`, `qunlocking_spd.dll`, `qunlocking_exn.dll`) qua `LoadLibraryW`, trích xuất khóa phần cứng `CMtkCryptoEngine` (`keys.json`) và đọc sector phân vùng qua `CMTKSource`.

@@ -443,6 +443,8 @@ private:
  *        `CKeystoreDirLoader` (legacy `user_0` / `user_<uid>` `.chr` & key blobs),
  *        `CKeystoreDbLoader` (Keystore2 `persistent.sqlite` + `keyparameter` SQL).
  * ============================================================================ */
+class CPhysicalImageSource;
+
 struct SHostMountEntry {
     std::string blockDevice; /* col 0 before '\t' */
     std::string mountPoint;  /* col 1 after '\t' ("/" normalized to "") */
@@ -456,6 +458,16 @@ public:
 
     void setRootDirectory(const std::filesystem::path &rootDirectory);
     const std::filesystem::path &rootDirectory() const noexcept { return m_rootDir; }
+
+    /* Attach mounted physical partition images (e.g. `"/data"` -> userdata `CPhysicalImageSource*`,
+     * `"/metadata"` -> metadata `CPhysicalImageSource*`) so REE/FBE/Keystore loaders read directly
+     * from mounted Ext4 / F2FS images without unpacking to disk! */
+    void attachPhysicalMount(const std::string &mountPrefix, CPhysicalImageSource *imageSource);
+    void clearPhysicalMounts();
+
+    /* Global / thread-active REE filesystem bridge consulted by cross-TU `FUN_14041a*` / `FUN_14041b*` */
+    static void setActiveBridge(CHostReeFilesystemBridge *bridge) noexcept;
+    static CHostReeFilesystemBridge *activeBridge() noexcept;
 
     /* Register in-memory virtual file (for unit tests or virtual `"mounts"` / partition blobs) */
     void setVirtualFile(const std::string &virtualPath, const std::string &contents);
@@ -487,8 +499,9 @@ public:
     std::string readCryptoFooterBytes(const std::string &footerPath) const;
 
 private:
-    std::filesystem::path                m_rootDir;
-    std::map<std::string, std::string>   m_virtualFiles;
+    std::filesystem::path                           m_rootDir;
+    std::map<std::string, std::string>              m_virtualFiles;
+    std::map<std::string, CPhysicalImageSource *>   m_physicalMounts;
 };
 
 /* Keystore entry & KeyMaster parameter structures loaded by `CKeystoreDirLoader` / `CKeystoreDbLoader` */

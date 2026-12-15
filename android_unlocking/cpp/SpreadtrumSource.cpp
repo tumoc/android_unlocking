@@ -68,12 +68,17 @@ void CSpreadtrumSource::setPlugin(std::shared_ptr<ISpreadtrumDevicePlugin> plugi
 
 /* [VA: 0x1403c3490 | MOBILeditForensic.exe.c:608520 | FUN_1403c3490] */
 bool CSpreadtrumSource::initializePlugin() {
+    const IPackageRepository *repo = nullptr;
     if (m_packageDb && m_packageDb->repository()) {
-        if (!m_packageDb->repository()->hasPackage(QString("SPD"))) {
+        repo = m_packageDb->repository().get();
+        if (!repo->hasPackage(QString("SPD"))) {
             m_lastError = QString("Cannot get Spreadtrum package");
             qWarning() << "Cannot get Spreadtrum package";
             return false;
         }
+    }
+    if (!m_plugin) {
+        m_plugin = loadDynamicSocPlugin<ISpreadtrumDevicePlugin>(QString("SPD"), repo);
     }
     if (!m_plugin) {
         m_lastError = QString("Cannot load plugin: %1")

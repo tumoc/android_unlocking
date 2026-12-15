@@ -237,6 +237,57 @@ if(MSVC)
 endif()
 
 # ============================================================================
+# Standalone SoC Plugin DLLs (`qunlocking_mtk.dll`, `qunlocking_spd.dll`, `qunlocking_exn.dll`)
+# ============================================================================
+option(QUNLOCKING_BUILD_PLUGINS
+    "Build standalone SoC acquisition plugin DLLs (MTK, Spreadtrum, Exynos)" ON)
+
+if(QUNLOCKING_BUILD_PLUGINS AND QUNLOCKING_USE_BUNDLED_RUNTIME AND QUNLOCKING_ENABLE_ACQUISITION)
+    foreach(PLUGIN_PAIR IN ITEMS
+        "qunlocking_mtk;plugins/mtk_plugin/MtkPlugin.cpp"
+        "qunlocking_spd;plugins/spd_plugin/SpdPlugin.cpp"
+        "qunlocking_exn;plugins/exn_plugin/ExnPlugin.cpp"
+    )
+        list(GET PLUGIN_PAIR 0 PLUGIN_TARGET)
+        list(GET PLUGIN_PAIR 1 PLUGIN_SRC)
+        add_library(${PLUGIN_TARGET} SHARED
+            ${PLUGIN_SRC}
+            runtime/qt_minimal_runtime.cpp
+            runtime/openssl_cng_compat.cpp
+        )
+        target_include_directories(${PLUGIN_TARGET} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.."
+        )
+        set_target_properties(${PLUGIN_TARGET} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins"
+            RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/plugins"
+            RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/plugins"
+            RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${CMAKE_BINARY_DIR}/plugins"
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins"
+        )
+        if(MSVC)
+            target_compile_options(${PLUGIN_TARGET} PRIVATE
+                /utf-8
+                /EHsc
+                /W3
+                /wd4100
+                /wd4244
+                /wd4267
+            )
+            target_compile_definitions(${PLUGIN_TARGET} PRIVATE
+                _CRT_SECURE_NO_WARNINGS
+                NOMINMAX
+                WIN32_LEAN_AND_MEAN
+                QUNLOCKING_STANDALONE_PLUGIN_DLL
+            )
+            target_link_libraries(${PLUGIN_TARGET} PRIVATE bcrypt)
+        endif()
+    endforeach()
+endif()
+
+# ============================================================================
 # End-to-End CLI Executable (`qunlocking_cli`)
 # ============================================================================
 option(QUNLOCKING_BUILD_CLI "Build end-to-end qunlocking_cli executable" ON)
@@ -369,6 +420,8 @@ if(QUNLOCKING_BUILD_TESTS AND QUNLOCKING_USE_BUNDLED_RUNTIME)
             module14_15_packages_and_live_rpc
             module16_scheduler_and_generators
             module17_f2fs_and_ext4_decrypt
+            e2e_fbe_4tier_unlock
+            plugin_loader_and_repo
         )
             add_test(
                 NAME "qunlocking.${E2E_SUITE}"

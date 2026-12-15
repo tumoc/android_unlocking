@@ -13,8 +13,13 @@
 #include <string.h>
 #include "../../include/android_unlocking_structs.h"
 
+#if defined(QUNLOCKING_STANDALONE_PLUGIN_DLL)
+inline void *FUN_140e361a4(size_t size) { return ::operator new(size ? size : 1); }
+inline void  thunk_FUN_140e3676c(void *block) { ::operator delete(block); }
+#else
 void *FUN_140e361a4(size_t size);
 void  thunk_FUN_140e3676c(void *block);
+#endif
 
 namespace qunlocking_abi {
 

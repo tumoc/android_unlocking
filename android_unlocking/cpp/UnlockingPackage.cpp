@@ -45,6 +45,7 @@
  *       0x140390d50/0x140391190 (`loadKirinActionsById`), 0x1403935d0 (`parseKirinActionsJson`).
  */
 #include "qunlocking/unlocking_package.h"
+#include "qunlocking/plugin_abi.h"
 
 #include <atomic>
 #include <cstdio>
@@ -52,6 +53,14 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <set>
+
+#if defined(_WIN32)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
 
 namespace qunlocking {
 
@@ -1404,6 +1413,564 @@ QString CUnlockingPackageDb::methodCodeFromEnum(int32_t methodEnum) {
     case 22: return QString("cve");
     default: return QString::number(methodEnum);
     }
+}
+
+/* ============================================================================
+ * Package DB Schema & Authoring Helpers
+ * ============================================================================ */
+
+bool CUnlockingPackageDb::openDatabaseReadWrite(const QString &sqliteFilePath) {
+    closeDatabase();
+    std::string utf8Path = toStdStr(sqliteFilePath);
+    if (utf8Path.empty()) {
+        return false;
+    }
+
+    std::filesystem::path p = std::filesystem::u8path(utf8Path);
+    if (p.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(p.parent_path(), ec);
+    }
+
+    sqlite3 *handle = nullptr;
+    int rc = sqlite3_open_v2(
+        utf8Path.c_str(), &handle,
+        SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
+    if (rc != SQLITE_OK) {
+        if (handle) sqlite3_close_v2(handle);
+        return false;
+    }
+
+    m_db = handle;
+    m_dbPath = sqliteFilePath;
+    m_ownsTempFile = false;
+    return initializeSchema(m_db);
+}
+
+bool CUnlockingPackageDb::initializeSchema(sqlite3 *db) {
+    if (!db) {
+        return false;
+    }
+    static const char *kSchemaDdl =
+        "CREATE TABLE IF NOT EXISTS chipsets ("
+        "  chipsetId INTEGER PRIMARY KEY,"
+        "  vendor TEXT NOT NULL,"
+        "  name TEXT NOT NULL"
+        ");"
+        "CREATE TABLE IF NOT EXISTS phones ("
+        "  phoneId INTEGER PRIMARY KEY,"
+        "  manufacturer TEXT NOT NULL,"
+        "  model TEXT NOT NULL,"
+        "  modelVariant TEXT"
+        ");"
+        "CREATE TABLE IF NOT EXISTS unlockingsData ("
+        "  unlockingsDataId INTEGER PRIMARY KEY,"
+        "  data BLOB"
+        ");"
+        "CREATE TABLE IF NOT EXISTS instructionsData ("
+        "  instructionsDataId INTEGER PRIMARY KEY,"
+        "  data BLOB"
+        ");"
+        "CREATE TABLE IF NOT EXISTS unlockings ("
+        "  unlockingId INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "  phoneId INTEGER,"
+        "  chipsetId INTEGER,"
+        "  unlockingMethod TEXT NOT NULL,"
+        "  criteria TEXT,"
+        "  unlockingsDataId INTEGER,"
+        "  instructionsDataId INTEGER"
+        ");"
+        "CREATE TABLE IF NOT EXISTS edl ("
+        "  edlId INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "  path TEXT NOT NULL,"
+        "  rootSha1 TEXT,"
+        "  rootSha256 TEXT,"
+        "  rootSha384 TEXT,"
+        "  hwIdMsm INTEGER DEFAULT 0,"
+        "  hwIdOem INTEGER DEFAULT 0,"
+        "  hwIdModel INTEGER DEFAULT 0,"
+        "  swIdVersion INTEGER DEFAULT 0"
+        ");"
+        "CREATE TABLE IF NOT EXISTS mtkChipConfig ("
+        "  hwCode INTEGER PRIMARY KEY,"
+        "  data BLOB"
+        ");"
+        "CREATE TABLE IF NOT EXISTS mtkDownloadAgent ("
+        "  daId INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "  daCode INTEGER NOT NULL,"
+        "  hwSubCode INTEGER DEFAULT 0,"
+        "  hwVer INTEGER DEFAULT 0,"
+        "  swVer INTEGER DEFAULT 0,"
+        "  data BLOB"
+        ");";
+    char *errMsg = nullptr;
+    int rc = sqlite3_exec(db, kSchemaDdl, nullptr, nullptr, &errMsg);
+    if (errMsg) {
+        sqlite3_free(errMsg);
+    }
+    return rc == SQLITE_OK;
+}
+
+bool CUnlockingPackageDb::createEmptyDatabaseFile(const QString &sqliteFilePath) {
+    CUnlockingPackageDb tmp;
+    if (!tmp.openDatabaseReadWrite(sqliteFilePath)) {
+        return false;
+    }
+    tmp.closeDatabase();
+    return true;
+}
+
+bool CUnlockingPackageDb::insertChipset(int32_t chipsetId,
+                                        const QString &vendor,
+                                        const QString &name) {
+    if (!m_db) return false;
+    const char *sql = "INSERT OR REPLACE INTO chipsets (chipsetId, vendor, name) VALUES (?1, ?2, ?3)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    std::string v = toStdStr(vendor);
+    std::string n = toStdStr(name);
+    sqlite3_bind_int(stmt, 1, chipsetId);
+    sqlite3_bind_text(stmt, 2, v.c_str(), static_cast<int>(v.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, n.c_str(), static_cast<int>(n.size()), SQLITE_TRANSIENT);
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool CUnlockingPackageDb::insertPhone(int32_t phoneId,
+                                      const QString &manufacturer,
+                                      const QString &model,
+                                      const QString &modelVariant) {
+    if (!m_db) return false;
+    const char *sql =
+        "INSERT OR REPLACE INTO phones (phoneId, manufacturer, model, modelVariant) VALUES (?1, ?2, ?3, ?4)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    std::string mfg = toStdStr(manufacturer);
+    std::string mdl = toStdStr(model);
+    std::string var = toStdStr(modelVariant);
+    sqlite3_bind_int(stmt, 1, phoneId);
+    sqlite3_bind_text(stmt, 2, mfg.c_str(), static_cast<int>(mfg.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, mdl.c_str(), static_cast<int>(mdl.size()), SQLITE_TRANSIENT);
+    if (modelVariant.isEmpty()) {
+        sqlite3_bind_null(stmt, 4);
+    } else {
+        sqlite3_bind_text(stmt, 4, var.c_str(), static_cast<int>(var.size()), SQLITE_TRANSIENT);
+    }
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool CUnlockingPackageDb::insertUnlockingDataJson(int32_t unlockingDataId,
+                                                  const QByteArray &jsonBytes) {
+    if (!m_db) return false;
+    const char *sql = "INSERT OR REPLACE INTO unlockingsData (unlockingsDataId, data) VALUES (?1, ?2)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int(stmt, 1, unlockingDataId);
+    sqlite3_bind_blob(stmt, 2, jsonBytes.constData(), jsonBytes.size(), SQLITE_TRANSIENT);
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool CUnlockingPackageDb::insertInstructionsDataJson(int32_t instructionsDataId,
+                                                     const QByteArray &jsonBytes) {
+    if (!m_db) return false;
+    const char *sql = "INSERT OR REPLACE INTO instructionsData (instructionsDataId, data) VALUES (?1, ?2)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int(stmt, 1, instructionsDataId);
+    sqlite3_bind_blob(stmt, 2, jsonBytes.constData(), jsonBytes.size(), SQLITE_TRANSIENT);
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool CUnlockingPackageDb::insertUnlockingRecord(int32_t phoneId,
+                                                int32_t chipsetId,
+                                                const QString &unlockingMethod,
+                                                const QString &criteria,
+                                                int32_t unlockingsDataId,
+                                                int32_t instructionsDataId) {
+    if (!m_db) return false;
+    const char *sql =
+        "INSERT INTO unlockings (phoneId, chipsetId, unlockingMethod, criteria, unlockingsDataId, instructionsDataId) "
+        "VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    if (phoneId < 0) sqlite3_bind_null(stmt, 1); else sqlite3_bind_int(stmt, 1, phoneId);
+    if (chipsetId < 0) sqlite3_bind_null(stmt, 2); else sqlite3_bind_int(stmt, 2, chipsetId);
+    std::string m = toStdStr(unlockingMethod);
+    sqlite3_bind_text(stmt, 3, m.c_str(), static_cast<int>(m.size()), SQLITE_TRANSIENT);
+    if (criteria.isEmpty()) {
+        sqlite3_bind_null(stmt, 4);
+    } else {
+        std::string c = toStdStr(criteria);
+        sqlite3_bind_text(stmt, 4, c.c_str(), static_cast<int>(c.size()), SQLITE_TRANSIENT);
+    }
+    if (unlockingsDataId < 0) sqlite3_bind_null(stmt, 5); else sqlite3_bind_int(stmt, 5, unlockingsDataId);
+    if (instructionsDataId < 0) sqlite3_bind_null(stmt, 6); else sqlite3_bind_int(stmt, 6, instructionsDataId);
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool CUnlockingPackageDb::insertEdlProgrammer(const QString &path,
+                                              const QString &rootSha1,
+                                              const QString &rootSha256,
+                                              const QString &rootSha384,
+                                              uint32_t hwIdMsm,
+                                              int32_t hwIdOem,
+                                              int32_t hwIdModel,
+                                              uint32_t swIdVersion) {
+    if (!m_db) return false;
+    const char *sql =
+        "INSERT INTO edl (path, rootSha1, rootSha256, rootSha384, hwIdMsm, hwIdOem, hwIdModel, swIdVersion) "
+        "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    std::string p  = toStdStr(path);
+    std::string h1 = toStdStr(rootSha1);
+    std::string h2 = toStdStr(rootSha256);
+    std::string h3 = toStdStr(rootSha384);
+    sqlite3_bind_text(stmt, 1, p.c_str(), static_cast<int>(p.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, h1.c_str(), static_cast<int>(h1.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, h2.c_str(), static_cast<int>(h2.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 4, h3.c_str(), static_cast<int>(h3.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_int64(stmt, 5, static_cast<sqlite3_int64>(hwIdMsm));
+    sqlite3_bind_int(stmt, 6, hwIdOem);
+    sqlite3_bind_int(stmt, 7, hwIdModel);
+    sqlite3_bind_int64(stmt, 8, static_cast<sqlite3_int64>(swIdVersion));
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool CUnlockingPackageDb::insertMtkChipConfig(uint16_t hwCode,
+                                              const QByteArray &configBlob) {
+    if (!m_db) return false;
+    const char *sql = "INSERT OR REPLACE INTO mtkChipConfig (hwCode, data) VALUES (?1, ?2)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int(stmt, 1, static_cast<int>(hwCode));
+    sqlite3_bind_blob(stmt, 2, configBlob.constData(), configBlob.size(), SQLITE_TRANSIENT);
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool CUnlockingPackageDb::insertMtkDownloadAgent(uint16_t daCode,
+                                                 uint16_t hwSubCode,
+                                                 uint16_t hwVer,
+                                                 uint16_t swVer,
+                                                 const QByteArray &daBlob) {
+    if (!m_db) return false;
+    const char *sql =
+        "INSERT INTO mtkDownloadAgent (daCode, hwSubCode, hwVer, swVer, data) VALUES (?1, ?2, ?3, ?4, ?5)";
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int(stmt, 1, static_cast<int>(daCode));
+    sqlite3_bind_int(stmt, 2, static_cast<int>(hwSubCode));
+    sqlite3_bind_int(stmt, 3, static_cast<int>(hwVer));
+    sqlite3_bind_int(stmt, 4, static_cast<int>(swVer));
+    sqlite3_bind_blob(stmt, 5, daBlob.constData(), daBlob.size(), SQLITE_TRANSIENT);
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+/* ============================================================================
+ * CHostDirPackageRepository
+ * ============================================================================ */
+
+namespace {
+
+std::filesystem::path resolvePkgDir(const QString &rootDir,
+                                    const QString &packageCode,
+                                    const QString &version) {
+    std::filesystem::path root = std::filesystem::u8path(toStdStr(rootDir));
+    std::string pkg = toStdStr(packageCode);
+    if (pkg.empty()) {
+        return root;
+    }
+    std::filesystem::path pkgBase = root / std::filesystem::u8path(pkg);
+    std::string ver = toStdStr(version);
+    if (!ver.empty()) {
+        std::filesystem::path verDir = pkgBase / std::filesystem::u8path(ver);
+        std::error_code ec;
+        if (std::filesystem::is_directory(verDir, ec)) {
+            return verDir;
+        }
+    }
+    return pkgBase;
+}
+
+std::string normalizeRelPath(const QString &rel) {
+    std::string s = toStdStr(rel);
+    for (char &c : s) {
+        if (c == '\\') c = '/';
+    }
+    while (!s.empty() && s.front() == '/') {
+        s.erase(s.begin());
+    }
+    return s;
+}
+
+} // namespace
+
+CHostDirPackageRepository::CHostDirPackageRepository(const QString &rootDirectory)
+    : m_rootDir(rootDirectory) {}
+
+bool CHostDirPackageRepository::hasPackage(const QString &packageCode,
+                                           const QString &version) const {
+    if (m_rootDir.isEmpty() || packageCode.isEmpty()) {
+        return false;
+    }
+    std::error_code ec;
+    std::filesystem::path root = std::filesystem::u8path(toStdStr(m_rootDir));
+    std::filesystem::path pkgBase = root / std::filesystem::u8path(toStdStr(packageCode));
+    if (!std::filesystem::is_directory(pkgBase, ec)) {
+        return false;
+    }
+    std::string ver = toStdStr(version);
+    if (!ver.empty()) {
+        std::filesystem::path verDir = pkgBase / std::filesystem::u8path(ver);
+        if (std::filesystem::is_directory(verDir, ec)) {
+            return true;
+        }
+    }
+    return true;
+}
+
+bool CHostDirPackageRepository::hasPackageFile(const QString &packageCode,
+                                               const QString &version,
+                                               const QString &relativePath) const {
+    std::string rel = normalizeRelPath(relativePath);
+    if (rel.empty() || rel.find("..") != std::string::npos) {
+        return false;
+    }
+    std::error_code ec;
+    std::filesystem::path base = resolvePkgDir(m_rootDir, packageCode, version);
+    std::filesystem::path full = base / std::filesystem::u8path(rel);
+    if (std::filesystem::is_regular_file(full, ec)) {
+        return true;
+    }
+    /* Fallback to unversioned `<root>/<PKG>/<rel>` if `<root>/<PKG>/<ver>/<rel>` was checked */
+    if (!version.isEmpty()) {
+        std::filesystem::path unver =
+            std::filesystem::u8path(toStdStr(m_rootDir)) /
+            std::filesystem::u8path(toStdStr(packageCode)) /
+            std::filesystem::u8path(rel);
+        if (std::filesystem::is_regular_file(unver, ec)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QByteArray CHostDirPackageRepository::readPackageFile(const QString &packageCode,
+                                                      const QString &version,
+                                                      const QString &relativePath) const {
+    std::string rel = normalizeRelPath(relativePath);
+    if (rel.empty() || rel.find("..") != std::string::npos) {
+        return QByteArray();
+    }
+    std::error_code ec;
+    std::filesystem::path full =
+        resolvePkgDir(m_rootDir, packageCode, version) / std::filesystem::u8path(rel);
+    if (!std::filesystem::is_regular_file(full, ec) && !version.isEmpty()) {
+        full = std::filesystem::u8path(toStdStr(m_rootDir)) /
+               std::filesystem::u8path(toStdStr(packageCode)) /
+               std::filesystem::u8path(rel);
+    }
+    std::ifstream ifs(full, std::ios::binary | std::ios::ate);
+    if (!ifs.is_open()) {
+        return QByteArray();
+    }
+    std::streamsize sz = ifs.tellg();
+    if (sz <= 0) {
+        return QByteArray();
+    }
+    ifs.seekg(0, std::ios::beg);
+    std::string buf(static_cast<size_t>(sz), '\0');
+    if (!ifs.read(&buf[0], sz)) {
+        return QByteArray();
+    }
+    return QByteArray(buf.data(), static_cast<int>(buf.size()));
+}
+
+std::vector<QString> CHostDirPackageRepository::listPackageFiles(
+    const QString &packageCode,
+    const QString &version) const {
+    std::vector<QString> out;
+    std::error_code ec;
+    std::filesystem::path base = resolvePkgDir(m_rootDir, packageCode, version);
+    if (!std::filesystem::is_directory(base, ec)) {
+        return out;
+    }
+    for (auto it = std::filesystem::recursive_directory_iterator(base, ec);
+         !ec && it != std::filesystem::recursive_directory_iterator();
+         it.increment(ec)) {
+        if (!it->is_regular_file(ec)) {
+            continue;
+        }
+        std::filesystem::path relP = std::filesystem::relative(it->path(), base, ec);
+        if (ec) {
+            continue;
+        }
+        std::string relStr = relP.generic_u8string();
+        out.push_back(QString::fromUtf8(relStr.c_str(), static_cast<int>(relStr.size())));
+    }
+    return out;
+}
+
+bool CHostDirPackageRepository::writePackageFile(const QString &packageCode,
+                                                 const QString &version,
+                                                 const QString &relativePath,
+                                                 const QByteArray &data) const {
+    std::string rel = normalizeRelPath(relativePath);
+    if (m_rootDir.isEmpty() || packageCode.isEmpty() || rel.empty() ||
+        rel.find("..") != std::string::npos) {
+        return false;
+    }
+    std::filesystem::path base =
+        std::filesystem::u8path(toStdStr(m_rootDir)) /
+        std::filesystem::u8path(toStdStr(packageCode));
+    if (!version.isEmpty()) {
+        base /= std::filesystem::u8path(toStdStr(version));
+    }
+    std::filesystem::path full = base / std::filesystem::u8path(rel);
+    std::error_code ec;
+    if (full.has_parent_path()) {
+        std::filesystem::create_directories(full.parent_path(), ec);
+    }
+    std::ofstream ofs(full, std::ios::binary | std::ios::trunc);
+    if (!ofs.is_open()) {
+        return false;
+    }
+    if (!data.isEmpty()) {
+        ofs.write(data.constData(), data.size());
+    }
+    return ofs.good();
+}
+
+/* ============================================================================
+ * Dynamic SoC Plugin DLL Loader (`LoadLibraryW` + `plugin_abi.h`)
+ * ============================================================================ */
+
+std::shared_ptr<void> loadDynamicSocPluginByIid(
+    const char *expectedIid,
+    const QString &packageCode,
+    const IPackageRepository *repository,
+    QString *outLoadedDllPath) {
+    if (!expectedIid || expectedIid[0] == '\0') {
+        return nullptr;
+    }
+
+#if defined(_WIN32)
+    std::vector<std::filesystem::path> searchDirs;
+    if (repository) {
+        QString repoRoot = repository->hostRootPath();
+        if (!repoRoot.isEmpty()) {
+            std::filesystem::path rootP = std::filesystem::u8path(toStdStr(repoRoot));
+            if (!packageCode.isEmpty()) {
+                std::filesystem::path pkgP = rootP / std::filesystem::u8path(toStdStr(packageCode));
+                searchDirs.push_back(pkgP / "plugins");
+                searchDirs.push_back(pkgP);
+            }
+            searchDirs.push_back(rootP / "plugins");
+        }
+    }
+
+    const char *envPluginDir = std::getenv("QUNLOCKING_PLUGIN_DIR");
+    if (envPluginDir && envPluginDir[0] != '\0') {
+        searchDirs.push_back(std::filesystem::u8path(envPluginDir));
+    }
+
+    wchar_t exeBuf[MAX_PATH * 4] = {};
+    DWORD exeLen = GetModuleFileNameW(nullptr, exeBuf, static_cast<DWORD>(sizeof(exeBuf) / sizeof(exeBuf[0])));
+    if (exeLen > 0) {
+        std::filesystem::path exeDir = std::filesystem::path(exeBuf).parent_path();
+        searchDirs.push_back(exeDir / "plugins");
+        searchDirs.push_back(exeDir);
+    }
+
+    std::set<std::wstring> visitedDlls;
+    for (const auto &dir : searchDirs) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(dir, ec)) {
+            continue;
+        }
+        for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+            if (!entry.is_regular_file(ec)) {
+                continue;
+            }
+            std::filesystem::path dllPath = entry.path();
+            std::string ext = dllPath.extension().u8string();
+            for (char &ch : ext) {
+                if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+            }
+            if (ext != ".dll") {
+                continue;
+            }
+            std::wstring canonicalKey = std::filesystem::weakly_canonical(dllPath, ec).wstring();
+            if (!visitedDlls.insert(canonicalKey).second) {
+                continue;
+            }
+
+            HMODULE hMod = LoadLibraryW(dllPath.wstring().c_str());
+            if (!hMod) {
+                continue;
+            }
+
+            auto fnVer = reinterpret_cast<QUnlockingPluginAbiVersionFn>(
+                GetProcAddress(hMod, QUNLOCKING_SYM_PLUGIN_ABI_VER));
+            auto fnIid = reinterpret_cast<QUnlockingPluginIidFn>(
+                GetProcAddress(hMod, QUNLOCKING_SYM_PLUGIN_IID));
+            auto fnCreate = reinterpret_cast<QUnlockingCreatePluginFn>(
+                GetProcAddress(hMod, QUNLOCKING_SYM_CREATE_PLUGIN));
+            auto fnDestroy = reinterpret_cast<QUnlockingDestroyPluginFn>(
+                GetProcAddress(hMod, QUNLOCKING_SYM_DESTROY_PLUGIN));
+
+            if (!fnVer || !fnIid || !fnCreate || !fnDestroy ||
+                fnVer() != QUNLOCKING_PLUGIN_ABI_VERSION) {
+                FreeLibrary(hMod);
+                continue;
+            }
+            const char *iid = fnIid();
+            if (!iid || std::strcmp(iid, expectedIid) != 0) {
+                FreeLibrary(hMod);
+                continue;
+            }
+
+            void *instance = fnCreate();
+            if (!instance) {
+                FreeLibrary(hMod);
+                continue;
+            }
+
+            if (outLoadedDllPath) {
+                std::string u8 = dllPath.u8string();
+                *outLoadedDllPath = QString::fromUtf8(u8.c_str(), static_cast<int>(u8.size()));
+            }
+
+            /* Keep HMODULE pinned until plugin instance is destroyed */
+            return std::shared_ptr<void>(instance, [hMod, fnDestroy](void *ptr) {
+                if (ptr) {
+                    fnDestroy(ptr);
+                }
+                FreeLibrary(hMod);
+            });
+        }
+    }
+#else
+    (void)packageCode;
+    (void)repository;
+    (void)outLoadedDllPath;
+#endif
+    return nullptr;
 }
 
 } // namespace qunlocking

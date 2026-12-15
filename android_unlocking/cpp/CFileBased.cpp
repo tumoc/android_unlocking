@@ -301,8 +301,12 @@ inline const char *msvcStrData(const MsvcStdString *s)
     return (s->capacity > 0xF) ? s->u.heap_ptr : s->u.inline_buf;
 }
 
+} // namespace
+
 /* ============================================================================
- * Structs suy từ layout Ghidra (offset byte).
+ * Structs suy từ layout Ghidra (offset byte) — đặt trong namespace
+ * androidDecrypt::support (external linkage) để CMake /alternatename có thể
+ * nối trực tiếp từ AndroidDecrypt.cpp không bị ?A0x... anonymous mangling.
  * ============================================================================ */
 
 /* Holder {tree-map header @+0x00, MsvcString @+0x10} — dtor @FUN_14044ba70,
@@ -383,6 +387,7 @@ struct RowMapNode {
  * Library Function - Single Match: std::basic_string<>::append(unsigned
  * __int64,char) '::`2'::<lambda_1>::operator()(char*, const char*, uint64,
  * uint64, char) — Visual Studio 2019 Release. */
+namespace {
 void appendFillLambda(char *dst, const char *src, uint64_t n, uint64_t fill,
                      char fillChar)
 {
@@ -390,7 +395,6 @@ void appendFillLambda(char *dst, const char *src, uint64_t n, uint64_t fill,
     memset(dst + n, (int)fillChar, fill);
     (dst + n)[fill] = '\0';
 }
-
 } // namespace
 
 /* ============================================================================
@@ -620,7 +624,7 @@ void parseSpHandleValue(SpHandleOut *outStruct, void *unusedParam2,
     if (processValue) {
         /* Ghidra 5836-5839: value @node+0x40; byte tag @node+0x60 phải
          * == 2,否则 value = 0 (bỏ qua). UNKNOWN: discriminant của tag. */
-        if (found->tag60 == 2) {
+        if (static_cast<uint8_t>(found->tag60) == 2) {
             /* Ghidra 5840-5854: stoull — errno=0, ERANGE(0x22) →
              * _Xout_of_range("stoull argument out of range"); begin==end →
              * _Xinvalid_argument("invalid stoull argument"). */
@@ -643,11 +647,13 @@ void parseSpHandleValue(SpHandleOut *outStruct, void *unusedParam2,
             *outStruct->out = (uint64_t)v;
 
             /* Ghidra 5856-5860: log — QtMsgType 0 = qDebug. */
-            void *msgSlot = nullptr;          /* Ghidra: &local_58 */
+            MsvcStdString msgSlot = {};
             const char *msg = reinterpret_cast<const char *>(
                 FUN_140482120(&msgSlot, "Found sp-handle value: %.16llx",
                               (int64_t)v, logCtx));
-            logMsg(outStruct->logOwner, 0, msg);
+            logMsg(*reinterpret_cast<void **>(outStruct->logOwner), 0, msg);
+            if (msgSlot.capacity > 0xF)
+                thunk_FUN_140e3676c(msgSlot.u.heap_ptr);
         }
     }
 
@@ -1069,11 +1075,10 @@ MsvcStdString *mapFindValue(MsvcStdMapHeader *map, const MsvcStdString *target)
  *                = clearTwoStrings (FUN_14044baf0).
  * ============================================================================ */
 struct ScryptInput {
-    uint64_t saltLen;    /* +0x00 — uVar10 = *param_4 */
-    uint32_t N;          /* +0x08 — *(uint*)(param_4+1) */
-    uint32_t r;          /* +0x10 — *(uint*)(param_4+2) */
-    uint32_t p;          /* +0x14 — UNKNOWN: chỉ xuất hiện trong fmt message */
-    uint8_t  salt[1];    /* +0x18 — param_4+3 (byte array) */
+    int64_t       scryptN;   /* +0x00 */
+    int64_t       scryptR;   /* +0x08 */
+    int64_t       scryptP;   /* +0x10 */
+    MsvcStdString salt;      /* +0x18 */
 };
 
 MsvcStdString *deriveScryptOrDefaultKey(void *loggerHolder, MsvcStdString *out,
@@ -1125,8 +1130,10 @@ MsvcStdString *deriveScryptOrDefaultKey(void *loggerHolder, MsvcStdString *out,
     void *owner = *reinterpret_cast<void **>(loggerHolder);   /* Ghidra 6295 */
 
     /* ext: scrypt(pwd, salt, saltLen, N, r) → holder, outLen = 0x20. */
-    FUN_140486e10(&holder, pwd, params->salt, params->saltLen,
-                  params->N, params->r, 0x20);   /* Ghidra 6291-6293 */
+    FUN_140486e10(&holder, pwd, &params->salt,
+                  static_cast<uint64_t>(params->scryptN),
+                  static_cast<uint32_t>(params->scryptR),
+                  static_cast<uint32_t>(params->scryptP), 0x20);
 
     if (holder.field00 == 0) {       /* Ghidra 6294: local_a8[0] == '\0' → fail */
         /* log #1 — qCritical: "scrypt failure: %s" (%s = strB = error msg). */
@@ -1136,24 +1143,22 @@ MsvcStdString *deriveScryptOrDefaultKey(void *loggerHolder, MsvcStdString *out,
         const char *msg1 = reinterpret_cast<const char *>(
             FUN_140482120(&d0Slot, "scrypt failure: %s",
                           reinterpret_cast<int64_t>(errData),
-                          static_cast<int64_t>(params->saltLen))); /* 6301 */
-        /* Ghidra 6302: (*fn)(owner, 3) — arg msg bị Ghidra đánh mất (artifact). */
+                          static_cast<int64_t>(params->scryptN)));
         logMsg(owner, 3, msg1);
 
-        /* log #2 — build salt C-string (FUN_1404814b0 ghi đè d0Slot, 6305)
-         * rồi "scrypt pwd %s salt %s N %u, r %u, p %u" (6312, slot local_f0). */
-        MsvcStdString msgSlot;        /* local_f0 */
+        MsvcStdString msgSlot;
         memset(&msgSlot, 0, sizeof(MsvcStdString));
-        FUN_1404814b0(&d0Slot, reinterpret_cast<const char *>(params->salt),
-                      '\0');           /* Ghidra 6305 */
-        const char *saltData = msvcStrData(&d0Slot);        /* Ghidra 6306-6308 */
-        const char *pwdData = msvcStrData(pwd);             /* Ghidra 6309-6311 */
+        FUN_1404814b0(&d0Slot, reinterpret_cast<const char *>(&params->salt),
+                      '\0');
+        const char *saltData = msvcStrData(&d0Slot);
+        const char *pwdData = msvcStrData(pwd);
         const char *msg2 = reinterpret_cast<const char *>(
             FUN_140482120(&msgSlot, "scrypt pwd %s salt %s N %u, r %u, p %u",
                           reinterpret_cast<int64_t>(pwdData),
                           reinterpret_cast<int64_t>(saltData),
-                          params->N, params->r, params->p));  /* Ghidra 6312:
-                          * chỉ hiện 2 vararg — N/r/p trong register (artifact) */
+                          static_cast<uint32_t>(params->scryptN),
+                          static_cast<uint32_t>(params->scryptR),
+                          static_cast<uint32_t>(params->scryptP)));
         /* Ghidra 6313: (*fn)(owner, 3, plVar6) — arg#3 artifact (phải là msg2). */
         logMsg(owner, 3, msg2);
 
@@ -4171,10 +4176,9 @@ uint64_t readUserCeKey(void **param1, VoldEncryptedKeyEntry *outKey,
  * ========================================================================== */
 MsvcStdString *decryptVoldUserKey(void **param1, MsvcStdString *outKey,
                                   const VoldEncryptedKeyEntry *voldEntry,
-                                  const void *decryptOpts,
-                                  const MsvcStdString *secret)
+                                  const MsvcStdString *secret,
+                                  const MsvcStdString *authToken)
 {
-    /* Ghidra 11164-11183: tạo appId qua stretchVoldKey(secret, stretching, salt, secdiscardable). */
     MsvcStdString appId = {};
     appId.capacity = 0xF;
     stretchVoldKey(param1, &appId, secret,
@@ -4288,9 +4292,8 @@ MsvcStdString *decryptVoldUserKey(void **param1, MsvcStdString *outKey,
     };
 
     /* Ghidra 11238-11246: chọn software AES-GCM hay Keymaster. */
-    int64_t forceKmFlag = *reinterpret_cast<const int64_t *>(
-        reinterpret_cast<const char *>(decryptOpts) + 0x10);
-    bool useKeymaster = !(forceKmFlag == 0 && secret->size != 0);
+    bool useKeymaster = (voldEntry->keymasterKeyBlob.size != 0 &&
+                         !(secret->size == 0 && authToken != nullptr && authToken->size != 0));
 
     if (!useKeymaster) {
         /* Ghidra 11246-11444: Software unwrap bằng "Android key wrapping key generation SHA512". */

@@ -59,12 +59,17 @@ void CExynosSource::setPlugin(std::shared_ptr<IExynosDevicePlugin> plugin) {
 
 /* [VA: 0x1403959b0 | MOBILeditForensic.exe.c:591320 | FUN_1403959b0] */
 bool CExynosSource::initializePlugin() {
+    const IPackageRepository *repo = nullptr;
     if (m_packageDb && m_packageDb->repository()) {
-        if (!m_packageDb->repository()->hasPackage(QString("EXN"))) {
+        repo = m_packageDb->repository().get();
+        if (!repo->hasPackage(QString("EXN"))) {
             m_lastError = QString("Cannot get Exynos package");
             qWarning() << "Cannot get Exynos package";
             return false;
         }
+    }
+    if (!m_plugin) {
+        m_plugin = loadDynamicSocPlugin<IExynosDevicePlugin>(QString("EXN"), repo);
     }
     if (!m_plugin) {
         m_lastError = QString("Cannot load plugin: %1")

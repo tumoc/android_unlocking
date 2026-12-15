@@ -32,8 +32,9 @@ MOBILeditForensic.exe.c
 /apple_ios_unlocking/
 /android_tee_crypto_engine/
 
-# Scratch / archive / IDE temporary files
+# Scratch / archive / IDE temporary files & generated package DB
 android_unlocking/_archive/
+android_unlocking/cpp/packages/
 .vs/
 .vscode/
 .idea/

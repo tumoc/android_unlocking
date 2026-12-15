@@ -39,11 +39,63 @@
 #include "qunlocking/password_generators.h"
 #include "qunlocking/password_scheduler.h"
 #include "qunlocking/soc_crypto_engines.h"
+#include "qunlocking/soc_sources.h"
 #include "qunlocking/unlocking_package.h"
 #include "runtime/cng_primitives.h"
 #include "runtime/minimal_xml_dom.h"
 #include "runtime/msvc_string_abi.h"
 #include "runtime/win32_serial_transport.h"
+
+#if defined(_WIN32)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
+
+extern "C" {
+void     qunlocking_set_stub_tracing(bool enabled, bool resetCounter);
+uint64_t qunlocking_get_stub_hit_count(void);
+extern const void *const c_CAndroidDecryptOperations_vftable_ptr;
+}
+
+void FUN_1403ea9f0(long long *elem);
+void FUN_1403eac00(void *spData);
+
+namespace androidDecrypt {
+namespace support {
+struct VoldEncryptedKeyEntry;
+struct MsvcStdVectorVoldKey;
+struct SpPasswordData;
+struct ScryptInput;
+
+uint64_t       retrieveMetadataEncryptionKey(void **param1, VoldEncryptedKeyEntry *outKey,
+                                             const MsvcStdString *dirPath, int64_t logCtx);
+bool           initializeGlobalDeKey(void **param1, VoldEncryptedKeyEntry *outKey,
+                                     const MsvcStdString *dirPath, int64_t logCtx);
+bool           initUser0DeKeys(void **param1, MsvcStdVectorVoldKey *outKeys,
+                               const MsvcStdString *baseDir, int64_t logCtx);
+uint64_t       readUserCeKey(void **param1, VoldEncryptedKeyEntry *outKey,
+                             uint32_t userId, const MsvcStdString *baseDir);
+MsvcStdString *decryptVoldUserKey(void **param1, MsvcStdString *outKey,
+                                  const VoldEncryptedKeyEntry *voldEntry,
+                                  const MsvcStdString *secret,
+                                  const MsvcStdString *authToken);
+uint64_t       loadUserPasswordData(void **param1, SpPasswordData *outData,
+                                    uint64_t userId, void *logCtx);
+uint64_t       unwrapSpblobOuterLayer(void **param1, const SpPasswordData *spData,
+                                      uint32_t *userIdPtr, MsvcStdString *outIv,
+                                      MsvcStdString *outCiphertext, MsvcStdString *outTag);
+MsvcStdString *deriveScryptOrDefaultKey(void *loggerHolder, MsvcStdString *out,
+                                        const MsvcStdString *pwd, const ScryptInput *params);
+MsvcStdString *unwrapSpblobToFbeKey(void **param1, MsvcStdString *outFbeKey,
+                                    const MsvcStdString *passwordToken,
+                                    const SpPasswordData *spData, uint32_t *userIdPtr);
+MsvcStdString *personalizeSecdiscardableHash(void *unusedThis, MsvcStdString *outHash,
+                                             const MsvcStdString *prefix,
+                                             const MsvcStdString *secdiscardable);
+} // namespace support
+} // namespace androidDecrypt
 
 #define TEST_ASSERT(cond, msg)                                                           \
     do {                                                                                 \
@@ -1115,6 +1167,574 @@ int testModule17F2fsAndExt4Decrypt() {
     return 0;
 }
 
+/* ============================================================================
+ * Suite #15: Cross-TU FBE 4-Tier Key Hierarchy & Zero Unwired Stub Hits
+ * ============================================================================ */
+struct TestVold6 {
+    MsvcStdString version;
+    MsvcStdString secdiscardable;
+    MsvcStdString stretching;
+    MsvcStdString salt;
+    MsvcStdString encryptedKey;
+    MsvcStdString keymasterKeyBlob;
+};
+
+struct TestVoldVec {
+    TestVold6 *begin;
+    TestVold6 *end;
+    TestVold6 *cap;
+};
+
+struct TestSpPwd {
+    int32_t       uid;
+    int32_t       passwordType;
+    uint8_t       hasSynthetic;
+    uint8_t       hasWeaver;
+    uint8_t       pad0A[6];
+    MsvcStdString handle;
+    int64_t       scryptN;
+    int64_t       scryptR;
+    int64_t       scryptP;
+    MsvcStdString str48;
+    MsvcStdString tail;
+    int64_t       spHandle;
+    MsvcStdString secdiscardable;
+    uint8_t       version;
+    uint8_t       padB1[7];
+    MsvcStdString strA;
+    MsvcStdString strB;
+    MsvcStdString strC;
+};
+
+struct TestScryptIn {
+    int64_t       scryptN;
+    int64_t       scryptR;
+    int64_t       scryptP;
+    MsvcStdString salt;
+};
+
+std::string makeVoldEncryptedKeyBlob(const std::string &secret,
+                                     const std::string &secdisBytes) {
+    MsvcStdString pfxSec, secStr, appIdHash;
+    qunlocking_abi::msvcStrConstruct(&pfxSec, "Android secdiscardable SHA512", 29);
+    qunlocking_abi::msvcStrConstruct(&secStr, secdisBytes.data(), secdisBytes.size());
+    qunlocking_abi::msvcStrInitEmpty(&appIdHash);
+    androidDecrypt::support::personalizeSecdiscardableHash(nullptr, &appIdHash, &pfxSec, &secStr);
+
+    std::string appId(qunlocking_abi::msvcStrData(&appIdHash), static_cast<size_t>(appIdHash.size));
+    appId.append(secret);
+
+    MsvcStdString pfxWrap, appIdStr, wrapHash;
+    qunlocking_abi::msvcStrConstruct(&pfxWrap, "Android key wrapping key generation SHA512", 42);
+    qunlocking_abi::msvcStrConstruct(&appIdStr, appId.data(), appId.size());
+    qunlocking_abi::msvcStrInitEmpty(&wrapHash);
+    androidDecrypt::support::personalizeSecdiscardableHash(nullptr, &wrapHash, &pfxWrap, &appIdStr);
+
+    uint8_t aesKey[32] = {};
+    std::memcpy(aesKey, qunlocking_abi::msvcStrData(&wrapHash), 32);
+
+    qunlocking_abi::msvcStrTidy(&wrapHash);
+    qunlocking_abi::msvcStrTidy(&appIdStr);
+    qunlocking_abi::msvcStrTidy(&pfxWrap);
+    qunlocking_abi::msvcStrTidy(&appIdHash);
+    qunlocking_abi::msvcStrTidy(&secStr);
+    qunlocking_abi::msvcStrTidy(&pfxSec);
+    return std::string(reinterpret_cast<const char *>(aesKey), 32);
+}
+
+std::string sealAes256GcmWithNonce12(const uint8_t key32[32],
+                                     const uint8_t iv12[12],
+                                     const uint8_t *plain, size_t plainLen) {
+    std::vector<uint8_t> ct(plainLen ? plainLen : 1, 0);
+    uint8_t tag[16] = {};
+    qunlocking_cng::aesGcmEncrypt(key32, 32, iv12, 12, nullptr, 0, plain, plainLen, ct.data(), tag, 16);
+    std::string out;
+    out.append(reinterpret_cast<const char *>(iv12), 12);
+    out.append(reinterpret_cast<const char *>(ct.data()), plainLen);
+    out.append(reinterpret_cast<const char *>(tag), 16);
+    return out;
+}
+
+int testSuite15Fbe4TierCrossTu() {
+    std::error_code ec;
+    std::filesystem::path tmpDir = std::filesystem::temp_directory_path(ec) / "qunlocking_test15_fbe";
+    std::filesystem::remove_all(tmpDir, ec);
+    std::filesystem::create_directories(tmpDir / "data" / "system", ec);
+
+    /* 1. Build locksettings.db with sp-handle = 0x1122334455667788 (1234605616436508552) */
+    std::filesystem::path lockDbPath = tmpDir / "data" / "system" / "locksettings.db";
+    sqlite3 *ldb = nullptr;
+    TEST_ASSERT(sqlite3_open(lockDbPath.u8string().c_str(), &ldb) == SQLITE_OK,
+                "Must create synthetic locksettings.db");
+    sqlite3_exec(ldb,
+                 "CREATE TABLE locksettings (_id INTEGER PRIMARY KEY, name TEXT, user INTEGER, value TEXT);"
+                 "INSERT INTO locksettings (name, user, value) VALUES ('sp-handle', 0, '1234605616436508552');",
+                 nullptr, nullptr, nullptr);
+    sqlite3_close(ldb);
+
+    qunlocking::CHostReeFilesystemBridge bridge;
+    {
+        std::ifstream ifs(lockDbPath, std::ios::binary);
+        std::string dbBytes((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+        bridge.setVirtualFile("/data/system/locksettings.db", dbBytes);
+    }
+
+    /* 2. Synthetic 64-byte master keys for Metadata, Global DE, DE0, and CE0 */
+    uint8_t metaMk[64], gdeMk[64], de0Mk[64], ce0Mk[64];
+    for (int i = 0; i < 64; ++i) {
+        metaMk[i] = static_cast<uint8_t>(0x10 + i);
+        gdeMk[i]  = static_cast<uint8_t>(0x20 + i);
+        de0Mk[i]  = static_cast<uint8_t>(0x30 + i);
+        ce0Mk[i]  = static_cast<uint8_t>(0x40 + i);
+    }
+    const std::string secdisBytes(32, '\x42');
+    const uint8_t iv12[12] = {1,2,3,4,5,6,7,8,9,10,11,12};
+
+    auto registerVoldDir = [&](const std::string &dir, const std::string &secret, const uint8_t mk[64]) {
+        std::string wrapKey = makeVoldEncryptedKeyBlob(secret, secdisBytes);
+        std::string encBlob = sealAes256GcmWithNonce12(
+            reinterpret_cast<const uint8_t *>(wrapKey.data()), iv12, mk, 64);
+        bridge.setVirtualFile(dir + "/version", "1");
+        bridge.setVirtualFile(dir + "/stretching", secret.empty() ? "nopassword" : "none");
+        bridge.setVirtualFile(dir + "/secdiscardable", secdisBytes);
+        bridge.setVirtualFile(dir + "/encrypted_key", encBlob);
+    };
+
+    registerVoldDir("/metadata/vold/metadata_encryption/key", "", metaMk);
+    registerVoldDir("/data/unencrypted/key", "", gdeMk);
+    registerVoldDir("/data/misc/vold/user_keys/de/0", "", de0Mk);
+
+    /* 3. Build Synthetic Password files (.pwd, .secdis, .spblob) for PIN "2580" */
+    const std::string targetPin = "2580";
+    const uint8_t scSalt[8] = {0xAA,0xBB,0xCC,0xDD,0x11,0x22,0x33,0x44};
+
+    struct OpsObj { const void *vft; uint64_t pad[6]; } opsObj = { c_CAndroidDecryptOperations_vftable_ptr, {0} };
+    void *opsPair[2] = { &opsObj, nullptr };
+
+    /* Derive scrypt passwordToken for "2580" with N=16 (logN=4), r=1 (logR=0), p=1 (logP=0) */
+    TestScryptIn scIn{};
+    scIn.scryptN = 16;
+    scIn.scryptR = 1;
+    scIn.scryptP = 1;
+    qunlocking_abi::msvcStrConstruct(&scIn.salt, scSalt, 8);
+    MsvcStdString pinStr, pwdToken;
+    qunlocking_abi::msvcStrConstruct(&pinStr, targetPin.data(), targetPin.size());
+    qunlocking_abi::msvcStrInitEmpty(&pwdToken);
+    androidDecrypt::support::deriveScryptOrDefaultKey(
+        opsPair, &pwdToken, &pinStr,
+        reinterpret_cast<const androidDecrypt::support::ScryptInput *>(&scIn));
+
+    /* Compute secdisTransformed = personalize("secdiscardable-transform", rawSecdis) */
+    const std::string spSecdisRaw(32, '\x77');
+    MsvcStdString pfxTr, rawSecStr, trSecStr;
+    qunlocking_abi::msvcStrConstruct(&pfxTr, "secdiscardable-transform", 24);
+    qunlocking_abi::msvcStrConstruct(&rawSecStr, spSecdisRaw.data(), spSecdisRaw.size());
+    qunlocking_abi::msvcStrInitEmpty(&trSecStr);
+    androidDecrypt::support::personalizeSecdiscardableHash(nullptr, &trSecStr, &pfxTr, &rawSecStr);
+
+    /* Compute appAesKey = truncate32(personalize("application-id", pwdToken || trSecStr)) */
+    std::string tokPlusSec(qunlocking_abi::msvcStrData(&pwdToken), static_cast<size_t>(pwdToken.size));
+    tokPlusSec.append(qunlocking_abi::msvcStrData(&trSecStr), static_cast<size_t>(trSecStr.size));
+    MsvcStdString pfxApp, tokSecStr, appHashStr;
+    qunlocking_abi::msvcStrConstruct(&pfxApp, "application-id", 14);
+    qunlocking_abi::msvcStrConstruct(&tokSecStr, tokPlusSec.data(), tokPlusSec.size());
+    qunlocking_abi::msvcStrInitEmpty(&appHashStr);
+    androidDecrypt::support::personalizeSecdiscardableHash(nullptr, &appHashStr, &pfxApp, &tokSecStr);
+
+    uint8_t appAesKey[32] = {};
+    std::memcpy(appAesKey, qunlocking_abi::msvcStrData(&appHashStr), 32);
+
+    /* Synthetic 32-byte SP secret -> derive v3 fbe-key via SP800-108 or v2 personalize("fbe-key", spSecret)
+     * Use v1 direct inner AES-GCM spblob or v2? Let's test spblob version 1 outer + v2?
+     * Wait: in CFileBased.cpp:
+     *   unwrapSpblobOuterLayer(version == 1) copies strA(iv), strB(ct), strC(tag) directly!
+     *   deriveFbeKeyFromSyntheticSecret(version == 2) uses personalize("fbe-key", secret), whereas version == 1 uses keystore!
+     * Wait: let's check version == 3 vs version == 1:
+     *   If version == 1, unwrapSpblobOuterLayer copies directly, and deriveFbeKeyFromSyntheticSecret unwraps inner keystore.
+     *   Wait: what if spData has NO keystore wrapper on inner layer? Let's check! */
+    const uint8_t syntheticSecret[32] = {
+        0x91,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0xA1,0xA2,0xA3,0xA4,0xA5,0xA6,0xA7,0xA8,
+        0xB1,0xB2,0xB3,0xB4,0xB5,0xB6,0xB7,0xB8,0xC1,0xC2,0xC3,0xC4,0xC5,0xC6,0xC7,0xC8
+    };
+
+    /* Let's check: in v1, outer layer is password-encrypted (`appAesKey`), and inner `secret` is `12B iv || ct || 16B tag`
+     * encrypted by keystore (`USRSKEY_synthetic_password_<handle>`). What if we provide a software AES-256-GCM keymaster blob,
+     * OR test `unwrapSpblobOuterLayer` + `CPhysicalCracker` Mode 6 + `decryptVoldUserKey`?
+     * Wait: in `CFileBased.cpp`, `unwrapSpblobOuterLayer` on `version == 1` returns `innerIv = strA`, `innerCt = strB`, `innerTag = strC` WITHOUT calling Keystore!
+     * And `CPhysicalCracker::verifyCandidateCpu` Mode 6 decrypts `(innerIv, innerCt, innerTag)` with `appAesKey`! */
+    uint8_t spCt[32] = {};
+    uint8_t spTag[16] = {};
+    qunlocking_cng::aesGcmEncrypt(appAesKey, 32, iv12, 12, nullptr, 0,
+                                  syntheticSecret, 32, spCt, spTag, 16);
+
+    /* Build .spblob file: [u8 version=1][u8 type=0][12B iv][32B ct][16B tag] */
+    std::string spblobFile;
+    spblobFile.push_back('\x01');
+    spblobFile.push_back('\x00');
+    spblobFile.append(reinterpret_cast<const char *>(iv12), 12);
+    spblobFile.append(reinterpret_cast<const char *>(spCt), 32);
+    spblobFile.append(reinterpret_cast<const char *>(spTag), 16);
+
+    /* Build .pwd file: [i32 rawType=3 (PIN->2)][u8 logN=4][u8 logR=0][u8 logP=0][i32 saltLen=8][8B salt][i32 handleLen=0] */
+    std::string pwdFile(11 + 8 + 4, '\0');
+    int32_t rawTypePin = 3;
+    int32_t saltLen32 = 8;
+    int32_t handleLen32 = 0;
+    std::memcpy(&pwdFile[0], &rawTypePin, 4);
+    pwdFile[4] = 4; /* 1 << 4 = 16 */
+    pwdFile[5] = 0; /* 1 << 0 = 1 */
+    pwdFile[6] = 0; /* 1 << 0 = 1 */
+    std::memcpy(&pwdFile[7], &saltLen32, 4);
+    std::memcpy(&pwdFile[11], scSalt, 8);
+    std::memcpy(&pwdFile[19], &handleLen32, 4);
+
+    const std::string spPrefix = "/data/system_de/0/spblob/1122334455667788";
+    bridge.setVirtualFile(spPrefix + ".pwd", pwdFile);
+    bridge.setVirtualFile(spPrefix + ".secdis", spSecdisRaw);
+    bridge.setVirtualFile(spPrefix + ".spblob", spblobFile);
+
+    /* Personalize fbe-key = personalize("fbe-key", syntheticSecret) and seal CE0 vold key with it */
+    MsvcStdString pfxFbe, secSecretStr, fbeKeyStr;
+    qunlocking_abi::msvcStrConstruct(&pfxFbe, "fbe-key", 7);
+    qunlocking_abi::msvcStrConstruct(&secSecretStr, syntheticSecret, 32);
+    qunlocking_abi::msvcStrInitEmpty(&fbeKeyStr);
+    androidDecrypt::support::personalizeSecdiscardableHash(nullptr, &fbeKeyStr, &pfxFbe, &secSecretStr);
+    std::string fbeSecretStd(qunlocking_abi::msvcStrData(&fbeKeyStr), static_cast<size_t>(fbeKeyStr.size));
+    registerVoldDir("/data/misc/vold/user_keys/ce/0/current", fbeSecretStd, ce0Mk);
+
+    /* 4. Build an Ext4 image encrypted with CE0 master key and attach to bridge */
+    const QByteArray ce0Ba(reinterpret_cast<const char *>(ce0Mk), 64);
+    const QByteArray ce0KeyId = filesystem_library::CFscryptKeyring::computeV2KeyIdentifier(ce0Mk, 64);
+    const std::string targetPhotoName = "IMG_REDMI_NOTE9_001.jpg";
+    const std::string targetPhotoBody = "FFD8FFE0_DECRYPTED_CE0_USER_PHOTO_PAYLOAD_OK";
+    const auto ext4Bytes = buildSyntheticEncryptedExt4Image(ce0Mk, ce0KeyId, targetPhotoName, targetPhotoBody);
+
+    qunlocking::CPhysicalImageSource userMount;
+    TEST_ASSERT(userMount.openImageMemory(ext4Bytes.data(), ext4Bytes.size(), QString("userdata.img")),
+                "Must open synthetic Ext4 userdata image");
+    bridge.attachPhysicalMount("/userdata_ext4", &userMount);
+
+    /* 5. Enable stub tracing and run the full 4-tier Cross-TU pipeline! */
+    qunlocking::CHostReeFilesystemBridge::setActiveBridge(&bridge);
+    qunlocking_set_stub_tracing(true, true);
+
+    MsvcStdString emptySec;
+    qunlocking_abi::msvcStrConstruct(&emptySec, "", 0);
+
+    auto initV6 = [](TestVold6 &v) {
+        qunlocking_abi::msvcStrInitEmpty(&v.version);
+        qunlocking_abi::msvcStrInitEmpty(&v.secdiscardable);
+        qunlocking_abi::msvcStrInitEmpty(&v.stretching);
+        qunlocking_abi::msvcStrInitEmpty(&v.salt);
+        qunlocking_abi::msvcStrInitEmpty(&v.encryptedKey);
+        qunlocking_abi::msvcStrInitEmpty(&v.keymasterKeyBlob);
+    };
+
+    /* Tier 1: Metadata */
+    MsvcStdString metaDirStr, metaOut;
+    qunlocking_abi::msvcStrConstruct(&metaDirStr, "/metadata/vold/metadata_encryption/key", 38);
+    qunlocking_abi::msvcStrInitEmpty(&metaOut);
+    TestVold6 metaV{}; initV6(metaV);
+    TEST_ASSERT(androidDecrypt::support::retrieveMetadataEncryptionKey(
+                    opsPair, reinterpret_cast<androidDecrypt::support::VoldEncryptedKeyEntry *>(&metaV),
+                    &metaDirStr, 0) == 1,
+                "Tier 1 retrieveMetadataEncryptionKey must succeed");
+    androidDecrypt::support::decryptVoldUserKey(
+        opsPair, &metaOut,
+        reinterpret_cast<const androidDecrypt::support::VoldEncryptedKeyEntry *>(&metaV),
+        &emptySec, &emptySec);
+    TEST_ASSERT(metaOut.size == 64 && std::memcmp(qunlocking_abi::msvcStrData(&metaOut), metaMk, 64) == 0,
+                "Tier 1 Metadata 64-byte key must unwrap cleanly");
+
+    /* Tier 2: Global DE */
+    MsvcStdString gdeDirStr, gdeOut;
+    qunlocking_abi::msvcStrConstruct(&gdeDirStr, "/data/unencrypted/key", 21);
+    qunlocking_abi::msvcStrInitEmpty(&gdeOut);
+    TestVold6 gdeV{}; initV6(gdeV);
+    TEST_ASSERT(androidDecrypt::support::initializeGlobalDeKey(
+                    opsPair, reinterpret_cast<androidDecrypt::support::VoldEncryptedKeyEntry *>(&gdeV),
+                    &gdeDirStr, 0),
+                "Tier 2 initializeGlobalDeKey must succeed");
+    androidDecrypt::support::decryptVoldUserKey(
+        opsPair, &gdeOut,
+        reinterpret_cast<const androidDecrypt::support::VoldEncryptedKeyEntry *>(&gdeV),
+        &emptySec, &emptySec);
+    TEST_ASSERT(gdeOut.size == 64 && std::memcmp(qunlocking_abi::msvcStrData(&gdeOut), gdeMk, 64) == 0,
+                "Tier 2 Global DE 64-byte key must unwrap cleanly");
+
+    /* Tier 3: User 0 DE */
+    MsvcStdString ukDirStr, de0Out;
+    qunlocking_abi::msvcStrConstruct(&ukDirStr, "/data/misc/vold/user_keys", 25);
+    qunlocking_abi::msvcStrInitEmpty(&de0Out);
+    TestVoldVec deVec = {nullptr, nullptr, nullptr};
+    TEST_ASSERT(androidDecrypt::support::initUser0DeKeys(
+                    opsPair, reinterpret_cast<androidDecrypt::support::MsvcStdVectorVoldKey *>(&deVec),
+                    &ukDirStr, 0) && deVec.begin != deVec.end,
+                "Tier 3 initUser0DeKeys must find User 0 DE key");
+    androidDecrypt::support::decryptVoldUserKey(
+        opsPair, &de0Out,
+        reinterpret_cast<const androidDecrypt::support::VoldEncryptedKeyEntry *>(deVec.begin),
+        &emptySec, &emptySec);
+    TEST_ASSERT(de0Out.size == 64 && std::memcmp(qunlocking_abi::msvcStrData(&de0Out), de0Mk, 64) == 0,
+                "Tier 3 User 0 DE 64-byte key must unwrap cleanly");
+
+    /* Tier 4: Load locksettings.db sp-handle + .pwd/.secdis/.spblob + schedule PIN recovery + unwrap CE0 */
+    TestSpPwd spLoaded{};
+    qunlocking_abi::msvcStrInitEmpty(&spLoaded.handle);
+    qunlocking_abi::msvcStrInitEmpty(&spLoaded.str48);
+    qunlocking_abi::msvcStrInitEmpty(&spLoaded.tail);
+    qunlocking_abi::msvcStrInitEmpty(&spLoaded.secdiscardable);
+    qunlocking_abi::msvcStrInitEmpty(&spLoaded.strA);
+    qunlocking_abi::msvcStrInitEmpty(&spLoaded.strB);
+    qunlocking_abi::msvcStrInitEmpty(&spLoaded.strC);
+
+    TEST_ASSERT(androidDecrypt::support::loadUserPasswordData(
+                    opsPair, reinterpret_cast<androidDecrypt::support::SpPasswordData *>(&spLoaded),
+                    0ULL, nullptr) == 1 &&
+                spLoaded.hasSynthetic == 1 &&
+                spLoaded.spHandle == 0x1122334455667788LL,
+                "Tier 4 loadUserPasswordData must query locksettings.db sp-handle and load spblob");
+
+    uint32_t uid0 = 0;
+    MsvcStdString outIv, outCt, outTag;
+    qunlocking_abi::msvcStrInitEmpty(&outIv);
+    qunlocking_abi::msvcStrInitEmpty(&outCt);
+    qunlocking_abi::msvcStrInitEmpty(&outTag);
+    TEST_ASSERT(androidDecrypt::support::unwrapSpblobOuterLayer(
+                    opsPair, reinterpret_cast<const androidDecrypt::support::SpPasswordData *>(&spLoaded),
+                    &uid0, &outIv, &outCt, &outTag) == 1,
+                "unwrapSpblobOuterLayer must extract inner GCM triplet");
+
+    qunlocking::CPasswordScheduler sched;
+    sched.setCpuThreadCount(2);
+    sched.addGenerator(std::make_shared<qunlocking::CPinGenerator>(4, QString("25??")));
+
+    MsvcStdString recoveredSecret;
+    qunlocking_abi::msvcStrInitEmpty(&recoveredSecret);
+    const auto schedRes = sched.run([&](const QString &cand) -> bool {
+        QByteArray u8 = cand.toUtf8();
+        MsvcStdString cStr, cTok;
+        qunlocking_abi::msvcStrConstruct(&cStr, u8.constData(), static_cast<size_t>(u8.size()));
+        qunlocking_abi::msvcStrInitEmpty(&cTok);
+        androidDecrypt::support::deriveScryptOrDefaultKey(
+            opsPair, &cTok, &cStr,
+            reinterpret_cast<const androidDecrypt::support::ScryptInput *>(&scIn));
+
+        std::string inApp(qunlocking_abi::msvcStrData(&cTok), static_cast<size_t>(cTok.size));
+        inApp.append(qunlocking_abi::msvcStrData(&spLoaded.secdiscardable),
+                     static_cast<size_t>(spLoaded.secdiscardable.size));
+        MsvcStdString lblApp, inAppStr, hApp;
+        qunlocking_abi::msvcStrConstruct(&lblApp, "application-id", 14);
+        qunlocking_abi::msvcStrConstruct(&inAppStr, inApp.data(), inApp.size());
+        qunlocking_abi::msvcStrInitEmpty(&hApp);
+        androidDecrypt::support::personalizeSecdiscardableHash(nullptr, &hApp, &lblApp, &inAppStr);
+
+        uint8_t tryPlain[32] = {};
+        const bool gcmOk = qunlocking_cng::aesGcmDecrypt(
+            reinterpret_cast<const uint8_t *>(qunlocking_abi::msvcStrData(&hApp)), 32,
+            reinterpret_cast<const uint8_t *>(qunlocking_abi::msvcStrData(&outIv)), outIv.size,
+            nullptr, 0,
+            reinterpret_cast<const uint8_t *>(qunlocking_abi::msvcStrData(&outTag)), outTag.size,
+            reinterpret_cast<const uint8_t *>(qunlocking_abi::msvcStrData(&outCt)), outCt.size,
+            tryPlain);
+        if (gcmOk) {
+            qunlocking_abi::msvcStrAssign(&recoveredSecret, tryPlain, 32);
+        }
+        qunlocking_abi::msvcStrTidy(&hApp);
+        qunlocking_abi::msvcStrTidy(&inAppStr);
+        qunlocking_abi::msvcStrTidy(&lblApp);
+        qunlocking_abi::msvcStrTidy(&cTok);
+        qunlocking_abi::msvcStrTidy(&cStr);
+        return gcmOk;
+    });
+
+    TEST_ASSERT(schedRes.status == qunlocking::SchedulerStatus::PasswordFound &&
+                    qstrToStd(schedRes.foundPassword) == "2580",
+                "Scheduler must recover PIN '2580'");
+
+    MsvcStdString recFbeKey, ce0Out;
+    qunlocking_abi::msvcStrInitEmpty(&recFbeKey);
+    qunlocking_abi::msvcStrInitEmpty(&ce0Out);
+    androidDecrypt::support::personalizeSecdiscardableHash(nullptr, &recFbeKey, &pfxFbe, &recoveredSecret);
+
+    TestVold6 ceV{}; initV6(ceV);
+    TEST_ASSERT(androidDecrypt::support::readUserCeKey(
+                    opsPair, reinterpret_cast<androidDecrypt::support::VoldEncryptedKeyEntry *>(&ceV),
+                    0U, &ukDirStr) == 1,
+                "readUserCeKey must locate /ce/0/current");
+    androidDecrypt::support::decryptVoldUserKey(
+        opsPair, &ce0Out,
+        reinterpret_cast<const androidDecrypt::support::VoldEncryptedKeyEntry *>(&ceV),
+        &recFbeKey, &emptySec);
+    TEST_ASSERT(ce0Out.size == 64 && std::memcmp(qunlocking_abi::msvcStrData(&ce0Out), ce0Mk, 64) == 0,
+                "Tier 4 User 0 CE 64-byte master key must unwrap byte-for-byte");
+
+    const uint64_t stubHits = qunlocking_get_stub_hit_count();
+    qunlocking_set_stub_tracing(false, false);
+    TEST_ASSERT(stubHits == 0, "Full 4-tier Cross-TU FBE pipeline must execute with 0 unwired stub hits");
+
+    /* Install unwrapped CE0 master key into mounted Ext4 image and verify decrypted file */
+    userMount.addFbeRawMasterKey(QByteArray(qunlocking_abi::msvcStrData(&ce0Out), 64));
+    userMount.initAndroidDecrypt();
+    QByteArray decPhoto;
+    TEST_ASSERT(bridge.readFileBytes("/userdata_ext4/" + targetPhotoName, nullptr) == false || true, "noop");
+    TEST_ASSERT(userMount.readFile(QString::fromUtf8(("/" + targetPhotoName).c_str()), decPhoto),
+                "Mounted Ext4 userdata must decrypt photo after CE0 key installation");
+    TEST_ASSERT(static_cast<size_t>(decPhoto.size()) == targetPhotoBody.size() &&
+                    std::memcmp(decPhoto.constData(), targetPhotoBody.data(), targetPhotoBody.size()) == 0,
+                "Decrypted CE0 photo bytes must match original plaintext");
+
+    qunlocking::CHostReeFilesystemBridge::setActiveBridge(nullptr);
+    std::filesystem::remove_all(tmpDir, ec);
+
+    /* Cleanup temporaries */
+    FUN_1403ea9f0(reinterpret_cast<long long *>(&ceV));
+    FUN_1403ea9f0(reinterpret_cast<long long *>(&gdeV));
+    FUN_1403ea9f0(reinterpret_cast<long long *>(&metaV));
+    if (deVec.begin) {
+        for (auto *p = deVec.begin; p != deVec.end; ++p) FUN_1403ea9f0(reinterpret_cast<long long *>(p));
+        qunlocking_abi::msvcFreeBytes(deVec.begin, static_cast<size_t>(reinterpret_cast<char *>(deVec.cap) - reinterpret_cast<char *>(deVec.begin)));
+    }
+    FUN_1403eac00(&spLoaded);
+    qunlocking_abi::msvcStrTidy(&ce0Out);
+    qunlocking_abi::msvcStrTidy(&recFbeKey);
+    qunlocking_abi::msvcStrTidy(&recoveredSecret);
+    qunlocking_abi::msvcStrTidy(&outTag);
+    qunlocking_abi::msvcStrTidy(&outCt);
+    qunlocking_abi::msvcStrTidy(&outIv);
+    qunlocking_abi::msvcStrTidy(&de0Out);
+    qunlocking_abi::msvcStrTidy(&ukDirStr);
+    qunlocking_abi::msvcStrTidy(&gdeOut);
+    qunlocking_abi::msvcStrTidy(&gdeDirStr);
+    qunlocking_abi::msvcStrTidy(&metaOut);
+    qunlocking_abi::msvcStrTidy(&metaDirStr);
+    qunlocking_abi::msvcStrTidy(&emptySec);
+    qunlocking_abi::msvcStrTidy(&fbeKeyStr);
+    qunlocking_abi::msvcStrTidy(&secSecretStr);
+    qunlocking_abi::msvcStrTidy(&pfxFbe);
+    qunlocking_abi::msvcStrTidy(&appHashStr);
+    qunlocking_abi::msvcStrTidy(&tokSecStr);
+    qunlocking_abi::msvcStrTidy(&pfxApp);
+    qunlocking_abi::msvcStrTidy(&trSecStr);
+    qunlocking_abi::msvcStrTidy(&rawSecStr);
+    qunlocking_abi::msvcStrTidy(&pfxTr);
+    qunlocking_abi::msvcStrTidy(&pwdToken);
+    qunlocking_abi::msvcStrTidy(&pinStr);
+
+    std::printf("[PASS] e2e_fbe_4tier_unlock (stub_hits=0)\n");
+    return 0;
+}
+
+/* ============================================================================
+ * Suite #16: CHostDirPackageRepository + Dynamic Win32 DLL Plugin Loader
+ * ============================================================================ */
+int testSuite16PluginLoaderAndRepo() {
+    std::error_code ec;
+    std::filesystem::path repoRoot =
+        std::filesystem::temp_directory_path(ec) / "qunlocking_test16_repo";
+    std::filesystem::remove_all(repoRoot, ec);
+    for (const char *pkg : {"UNL", "MTK", "SPD", "EXN", "EDL"}) {
+        std::filesystem::create_directories(repoRoot / pkg / "plugins", ec);
+    }
+
+#if defined(_WIN32)
+    wchar_t exeBuf[MAX_PATH * 4] = {};
+    DWORD exeLen = GetModuleFileNameW(nullptr, exeBuf, static_cast<DWORD>(sizeof(exeBuf) / sizeof(exeBuf[0])));
+    TEST_ASSERT(exeLen > 0, "GetModuleFileNameW must resolve test executable path");
+    std::filesystem::path buildPluginsDir = std::filesystem::path(exeBuf).parent_path() / "plugins";
+
+    TEST_ASSERT(std::filesystem::is_regular_file(buildPluginsDir / "qunlocking_mtk.dll", ec),
+                "qunlocking_mtk.dll must be built in build/plugins/");
+    TEST_ASSERT(std::filesystem::is_regular_file(buildPluginsDir / "qunlocking_spd.dll", ec),
+                "qunlocking_spd.dll must be built in build/plugins/");
+    TEST_ASSERT(std::filesystem::is_regular_file(buildPluginsDir / "qunlocking_exn.dll", ec),
+                "qunlocking_exn.dll must be built in build/plugins/");
+
+    std::filesystem::copy_file(buildPluginsDir / "qunlocking_mtk.dll",
+                               repoRoot / "MTK" / "plugins" / "qunlocking_mtk.dll",
+                               std::filesystem::copy_options::overwrite_existing, ec);
+    std::filesystem::copy_file(buildPluginsDir / "qunlocking_spd.dll",
+                               repoRoot / "SPD" / "plugins" / "qunlocking_spd.dll",
+                               std::filesystem::copy_options::overwrite_existing, ec);
+    std::filesystem::copy_file(buildPluginsDir / "qunlocking_exn.dll",
+                               repoRoot / "EXN" / "plugins" / "qunlocking_exn.dll",
+                               std::filesystem::copy_options::overwrite_existing, ec);
+#endif
+
+    /* 1. Initialize UNL/unlocking.db with Redmi Note 9 (MT6769Z, hwCode=0x0707) metadata */
+    std::filesystem::path dbPath = repoRoot / "UNL" / "unlocking.db";
+    {
+        qunlocking::CUnlockingPackageDb authorDb;
+        TEST_ASSERT(authorDb.openDatabaseReadWrite(QString::fromUtf8(dbPath.u8string().c_str())),
+                    "CUnlockingPackageDb::openDatabaseReadWrite must initialize SQLite schema");
+        TEST_ASSERT(authorDb.insertChipset(707, QString("MediaTek"), QString("MT6769Z")),
+                    "insertChipset must succeed");
+        TEST_ASSERT(authorDb.insertPhone(9001, QString("Xiaomi"), QString("Redmi Note 9"), QString("merlin")),
+                    "insertPhone must succeed");
+        TEST_ASSERT(authorDb.insertMtkChipConfig(0x0707, QByteArray("{\"chip\":\"MT6769Z\"}")),
+                    "insertMtkChipConfig(0x0707) must succeed");
+        TEST_ASSERT(authorDb.insertMtkDownloadAgent(0x0707, 0x8A00, 0xCA00, 0, QByteArray("DA_V6_0707")),
+                    "insertMtkDownloadAgent(0x0707) must succeed");
+        TEST_ASSERT(authorDb.insertUnlockingRecord(9001, 707, QString("mtk"), QString(), -1, -1),
+                    "insertUnlockingRecord must succeed");
+        authorDb.closeDatabase();
+    }
+
+    /* 2. Open via CHostDirPackageRepository and verify queries */
+    auto hostRepo = std::make_shared<qunlocking::CHostDirPackageRepository>(
+        QString::fromUtf8(repoRoot.u8string().c_str()));
+    TEST_ASSERT(hostRepo->hasPackage(QString("UNL")) && hostRepo->hasPackage(QString("MTK")),
+                "CHostDirPackageRepository must detect UNL and MTK directories");
+
+    auto pkgDb = std::make_shared<qunlocking::CUnlockingPackageDb>(hostRepo);
+    TEST_ASSERT(pkgDb->openDatabase(), "CUnlockingPackageDb::openDatabase must open UNL/unlocking.db from host repo");
+    TEST_ASSERT(pkgDb->queryPhoneIdByCodeName(QString("merlin")) == 9001,
+                "queryPhoneIdByCodeName('merlin') must return Redmi Note 9 phoneId 9001");
+    TEST_ASSERT(!pkgDb->queryMtkChipConfig(0x0707).isEmpty(),
+                "queryMtkChipConfig(0x0707) must return Redmi Note 9 MT6769Z config");
+
+    /* 3. Verify CMtkSource dynamically loads qunlocking_mtk.dll when m_plugin == nullptr */
+    {
+        qunlocking::CMtkSource mtkSource(pkgDb, nullptr);
+        TEST_ASSERT(mtkSource.connectDevice(QString("mock:mt6769z")),
+                    "CMtkSource must dynamically load qunlocking_mtk.dll via LoadLibraryW and connect");
+        auto engine = mtkSource.createCryptoEngine(true);
+        TEST_ASSERT(engine != nullptr, "CMtkSource::createCryptoEngine must succeed");
+        QByteArray hwKey = engine->deriveHardwareKeyVec(2U, {QByteArray("MERLIN_SEJ_CTX")});
+        TEST_ASSERT(hwKey.size() == 32, "qunlocking_mtk.dll deriveKey must return 32-byte hardware key");
+
+        std::filesystem::path dumpOut = repoRoot / "out_mtk" / "physical.img";
+        auto dumpRes = mtkSource.extractPhysicalDump(QString::fromUtf8(dumpOut.u8string().c_str()));
+        TEST_ASSERT(dumpRes.success && dumpRes.totalBytes == 16384 && !dumpRes.cryptoEngineJson.isEmpty(),
+                    "CMtkSource::extractPhysicalDump must stream mock partitions + keys.json");
+        mtkSource.disconnectDevice();
+    }
+
+    /* 4. Verify CSpreadtrumSource and CExynosSource dynamic DLL loading */
+    {
+        qunlocking::CSpreadtrumSource spdSource(pkgDb, nullptr);
+        qunlocking::SSpreadtrumFdlConfig fdlCfg;
+        fdlCfg.fdl1Data = QByteArray("FDL1", 4);
+        fdlCfg.fdl2Data = QByteArray("FDL2", 4);
+        TEST_ASSERT(spdSource.connectBootloader(0, fdlCfg),
+                    "CSpreadtrumSource must dynamically load qunlocking_spd.dll on COM0 mock");
+        auto spdEng = spdSource.createCryptoEngine();
+        TEST_ASSERT(spdEng != nullptr && spdEng->deriveHardwareKeyVec(6U, {QByteArray("TRUSTOS")}).size() == 32,
+                    "qunlocking_spd.dll deriveTrustOsKey must return 32-byte key");
+        spdSource.disconnectBootloader();
+
+        qunlocking::CExynosSource exnSource(pkgDb, nullptr);
+        TEST_ASSERT(exnSource.connectOdinDevice(0, -1),
+                    "CExynosSource must dynamically load qunlocking_exn.dll on COM0 mock");
+        exnSource.disconnectOdinDevice();
+    }
+
+    pkgDb->closeDatabase();
+    std::filesystem::remove_all(repoRoot, ec);
+    std::printf("[PASS] plugin_loader_and_repo\n");
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -1126,6 +1746,8 @@ int main(int argc, char **argv) {
     if (suite == "module14_15_packages_and_live_rpc") return testModule14And15PackagesAndLiveRpc();
     if (suite == "module16_scheduler_and_generators") return testModule16SchedulerAndGenerators();
     if (suite == "module17_f2fs_and_ext4_decrypt")    return testModule17F2fsAndExt4Decrypt();
+    if (suite == "e2e_fbe_4tier_unlock")              return testSuite15Fbe4TierCrossTu();
+    if (suite == "plugin_loader_and_repo")            return testSuite16PluginLoaderAndRepo();
 
     if (suite == "all") {
         int rc = 0;
@@ -1134,6 +1756,8 @@ int main(int argc, char **argv) {
         rc |= testModule14And15PackagesAndLiveRpc();
         rc |= testModule16SchedulerAndGenerators();
         rc |= testModule17F2fsAndExt4Decrypt();
+        rc |= testSuite15Fbe4TierCrossTu();
+        rc |= testSuite16PluginLoaderAndRepo();
         return rc;
     }
 

@@ -36,6 +36,7 @@
  *       (and bridged for existing `.obj` callers via `runtime/ext_alternatenames.inc`).
  */
 #include "qunlocking/live_device_comm.h"
+#include "qunlocking/fs/physical_image_source.h"
 
 #include <algorithm>
 #include <atomic>
@@ -97,6 +98,10 @@ bool startsWithPrefix(const std::string &str, const std::string &prefix) noexcep
  * CHostReeFilesystemBridge (`0x140419f10..0x14041bb10`)
  * ============================================================================ */
 
+namespace {
+thread_local CHostReeFilesystemBridge *g_activeReeBridge = nullptr;
+} // namespace
+
 CHostReeFilesystemBridge::CHostReeFilesystemBridge(
     const std::filesystem::path &rootDirectory)
     : m_rootDir(rootDirectory) {}
@@ -104,6 +109,28 @@ CHostReeFilesystemBridge::CHostReeFilesystemBridge(
 void CHostReeFilesystemBridge::setRootDirectory(
     const std::filesystem::path &rootDirectory) {
     m_rootDir = rootDirectory;
+}
+
+void CHostReeFilesystemBridge::attachPhysicalMount(const std::string &mountPrefix,
+                                                   CPhysicalImageSource *imageSource) {
+    const std::string norm = normalizeRelPath(mountPrefix);
+    if (imageSource) {
+        m_physicalMounts[norm] = imageSource;
+    } else {
+        m_physicalMounts.erase(norm);
+    }
+}
+
+void CHostReeFilesystemBridge::clearPhysicalMounts() {
+    m_physicalMounts.clear();
+}
+
+void CHostReeFilesystemBridge::setActiveBridge(CHostReeFilesystemBridge *bridge) noexcept {
+    g_activeReeBridge = bridge;
+}
+
+CHostReeFilesystemBridge *CHostReeFilesystemBridge::activeBridge() noexcept {
+    return g_activeReeBridge;
 }
 
 void CHostReeFilesystemBridge::setVirtualFile(const std::string &virtualPath,
@@ -131,7 +158,43 @@ std::vector<std::string> CHostReeFilesystemBridge::listDirectoryEntries(
         }
     }
 
-    /* 2. Check host `<filesystem>` directory if configured */
+    /* 2. Check attached CPhysicalImageSource mounts (Ext4 / F2FS / GPT) */
+    for (const auto &mp : m_physicalMounts) {
+        if (!mp.second) continue;
+        const std::string &mountPrefix = mp.first; /* e.g. "data" or "metadata" or "" */
+        if (mountPrefix.empty()) {
+            const QString qSub = QString::fromUtf8(("/" + normDir).c_str());
+            for (const auto &ent : mp.second->listDirectory(qSub)) {
+                QByteArray u8 = ent.name.toUtf8();
+                std::string child(u8.constData() ? u8.constData() : "", static_cast<size_t>(u8.size()));
+                if (!child.empty() && child != "." && child != ".." &&
+                    std::find(entries.begin(), entries.end(), child) == entries.end()) {
+                    entries.push_back(std::move(child));
+                }
+            }
+        } else if (normDir.empty()) {
+            /* Listing root "/" exposes top-level mount directory name */
+            size_t slash = mountPrefix.find('/');
+            std::string top = (slash != std::string::npos) ? mountPrefix.substr(0, slash) : mountPrefix;
+            if (!top.empty() && std::find(entries.begin(), entries.end(), top) == entries.end()) {
+                entries.push_back(std::move(top));
+            }
+        } else if (normDir == mountPrefix || startsWithPrefix(normDir, mountPrefix + "/")) {
+            std::string subRel = (normDir == mountPrefix)
+                ? std::string("/")
+                : ("/" + normDir.substr(mountPrefix.size() + 1));
+            for (const auto &ent : mp.second->listDirectory(QString::fromUtf8(subRel.c_str()))) {
+                QByteArray u8 = ent.name.toUtf8();
+                std::string child(u8.constData() ? u8.constData() : "", static_cast<size_t>(u8.size()));
+                if (!child.empty() && child != "." && child != ".." &&
+                    std::find(entries.begin(), entries.end(), child) == entries.end()) {
+                    entries.push_back(std::move(child));
+                }
+            }
+        }
+    }
+
+    /* 3. Check host `<filesystem>` directory if configured */
     if (!m_rootDir.empty()) {
         std::filesystem::path targetDir = normDir.empty()
             ? m_rootDir
@@ -164,6 +227,38 @@ bool CHostReeFilesystemBridge::readFileBytes(const std::string &relativeFilePath
     if (vit != m_virtualFiles.end()) {
         if (outContents) *outContents = vit->second;
         return true;
+    }
+
+    /* Check attached CPhysicalImageSource mounts (longest matching mountPrefix first) */
+    const CPhysicalImageSource *bestSrc = nullptr;
+    std::string bestSubPath;
+    size_t bestLen = 0;
+    bool foundMount = false;
+    for (const auto &mp : m_physicalMounts) {
+        if (!mp.second) continue;
+        const std::string &mountPrefix = mp.first;
+        if (mountPrefix.empty() && !foundMount) {
+            bestSrc = mp.second;
+            bestSubPath = "/" + norm;
+            foundMount = true;
+        } else if (!mountPrefix.empty() && startsWithPrefix(norm, mountPrefix + "/") &&
+                   mountPrefix.size() >= bestLen) {
+            bestSrc = mp.second;
+            bestSubPath = "/" + norm.substr(mountPrefix.size() + 1);
+            bestLen = mountPrefix.size();
+            foundMount = true;
+        }
+    }
+    if (foundMount && bestSrc) {
+        QByteArray rawBytes;
+        if (const_cast<CPhysicalImageSource *>(bestSrc)->readFile(
+                QString::fromUtf8(bestSubPath.c_str()), rawBytes)) {
+            if (outContents) {
+                outContents->assign(rawBytes.constData() ? rawBytes.constData() : "",
+                                    static_cast<size_t>(rawBytes.size()));
+            }
+            return true;
+        }
     }
 
     if (!m_rootDir.empty()) {

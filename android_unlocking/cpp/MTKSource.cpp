@@ -151,12 +151,18 @@ void CMtkSource::setPlugin(std::shared_ptr<IMtkDevicePlugin> plugin) {
 
 /* [VA: 0x1403b3110 | MOBILeditForensic.exe.c:599380 | FUN_1403b3110] */
 bool CMtkSource::initializePlugin() {
+    const IPackageRepository *repo = nullptr;
     if (m_packageDb && m_packageDb->repository()) {
-        if (!m_packageDb->repository()->hasPackage(QString("MTK"))) {
+        repo = m_packageDb->repository().get();
+        if (!repo->hasPackage(QString("MTK"))) {
             m_lastError = QString("Cannot get MTK package");
             qWarning() << "Cannot get MTK package";
             return false;
         }
+    }
+
+    if (!m_plugin) {
+        m_plugin = loadDynamicSocPlugin<IMtkDevicePlugin>(QString("MTK"), repo);
     }
 
     if (!m_plugin) {

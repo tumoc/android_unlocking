@@ -25,12 +25,12 @@ namespace {
 
 struct SharedNullBlob {
     QArrayData hdr;
-    char       zeros[8];
+    char       zeros[32];
 };
 
 SharedNullBlob g_sharedNullBlob = {
-    { -1, 0, 0U, 0U, static_cast<ptrdiff_t>(sizeof(QArrayData)) },
-    { 0, 0, 0, 0, 0, 0, 0, 0 }
+    { -1, 0, 0U, 0U, static_cast<ptrdiff_t>(sizeof(QArrayData) + 16) },
+    { 0 }
 };
 
 /* Process-lifetime arena for Qt stand-in heap objects so Ghidra shallow-memcpy,
@@ -1738,7 +1738,7 @@ QByteArray *QCryptographicHash::hash(QByteArray *out, const void *ghidraArg) noe
  * QListData / QMapDataBase / QHashData
  * ============================================================================ */
 QListData::Data QListData::shared_null = { -1, 0, 0, 0, { nullptr } };
-QMapDataBase    QMapDataBase::shared_null = { -1, 0, 0, { 0, nullptr, nullptr }, &QMapDataBase::shared_null.header };
+QMapDataBase    QMapDataBase::shared_null = { -1, 0, { 0, nullptr, nullptr }, &QMapDataBase::shared_null.header };
 QHashData       QHashData::shared_null = { nullptr, nullptr, -1, 0, 0, 0, 0, 0, 0 };
 
 int QListData::size() const noexcept {

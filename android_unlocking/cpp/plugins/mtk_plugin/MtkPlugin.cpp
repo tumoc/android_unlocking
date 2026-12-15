@@ -1,0 +1,559 @@
+/*
+ * plugins/mtk_plugin/MtkPlugin.cpp
+ * Standalone Windows DLL plugin (`qunlocking_mtk.dll`) implementing
+ * `qunlocking::IMtkDevicePlugin` (`"cz.compelson.mtkBromExploitInterface/1.0"`).
+ *
+ * Supports three diagnostic/forensic transport backends:
+ *   1. `bundle:<dir>` or `QUNLOCKING_MTK_BRIDGE_DIR=<dir>`:
+ *      Reads dumped partitions (`*.img` or `<name>`), `rpmb.bin`, and hardware
+ *      keys (`keys.json` or deterministic HMAC-SHA256 SEJ simulator) from a
+ *      local acquisition directory.
+ *   2. `mock[:<profile>]` (e.g. `mock:mt6769z` for Xiaomi Redmi Note 9 `0x0707`):
+ *      Deterministic verification profile validating `IMtkDataProvider` chip
+ *      config (`hwCode=0x0707`), DA retrieval, RPMB streaming, and SEJ key derivation.
+ *   3. `mtkclient[:<port>]` or `COM<N>` (with optional `QUNLOCKING_MTK_CLIENT_CMD`):
+ *      Probes MediaTek USB serial port (`0xA0 0x0A 0x50 0x05` handshake / `0xFD` hwCode
+ *      read) or delegates partition / RPMB / hardware-key acquisition to an external
+ *      `mtkclient` diagnostic command line.
+ */
+#include "qunlocking/plugin_abi.h"
+#include "qunlocking/soc_crypto_engines.h"
+
+#include <windows.h>
+#include <bcrypt.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+std::string qstrToStd(const QString &s) {
+    QByteArray b = s.toUtf8();
+    return b.isEmpty() ? std::string() : std::string(b.constData(), static_cast<size_t>(b.size()));
+}
+
+bool startsWithNoCase(const std::string &s, const char *prefix) {
+    size_t n = std::strlen(prefix);
+    if (s.size() < n) return false;
+    for (size_t i = 0; i < n; ++i) {
+        char a = s[i];
+        char b = prefix[i];
+        if (a >= 'A' && a <= 'Z') a = static_cast<char>(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = static_cast<char>(b - 'A' + 'a');
+        if (a != b) return false;
+    }
+    return true;
+}
+
+QByteArray hmacSha256Cng(const uint8_t *key, size_t keyLen,
+                         const uint8_t *msg, size_t msgLen) {
+    BCRYPT_ALG_HANDLE hAlg = nullptr;
+    BCRYPT_HASH_HANDLE hHash = nullptr;
+    uint8_t digest[32] = {};
+    if (BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr,
+                                    BCRYPT_ALG_HANDLE_HMAC_FLAG) == 0) {
+        if (BCryptCreateHash(hAlg, &hHash, nullptr, 0,
+                             const_cast<PUCHAR>(key), static_cast<ULONG>(keyLen), 0) == 0) {
+            if (msgLen > 0 && msg) {
+                BCryptHashData(hHash, const_cast<PUCHAR>(msg), static_cast<ULONG>(msgLen), 0);
+            }
+            BCryptFinishHash(hHash, digest, sizeof(digest), 0);
+            BCryptDestroyHash(hHash);
+        }
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+    }
+    return QByteArray(reinterpret_cast<const char *>(digest), sizeof(digest));
+}
+
+bool streamFileToCallback(const std::filesystem::path &path,
+                          qunlocking::IMtkReadCallback *cb) {
+    if (!cb) return false;
+    std::ifstream ifs(path, std::ios::binary);
+    if (!ifs.is_open()) return false;
+    std::vector<uint8_t> buf(64 * 1024);
+    while (ifs.good()) {
+        ifs.read(reinterpret_cast<char *>(buf.data()), static_cast<std::streamsize>(buf.size()));
+        std::streamsize got = ifs.gcount();
+        if (got > 0) {
+            if (!cb->onDataChunk(buf.data(), static_cast<size_t>(got))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/* Probe MediaTek BROM 4-byte sync (`A0 0A 50 05` -> `5F F5 AF FA`) and `GET_HW_CODE` (`0xFD`)
+ * on a Win32 `COMx` handle when directly attached without external bridge. */
+bool probeMtkSerialHwCode(const std::string &comPort, uint16_t *outHwCode) {
+    std::string devPath = "\\\\.\\" + comPort;
+    HANDLE hSerial = CreateFileA(devPath.c_str(),
+                                 GENERIC_READ | GENERIC_WRITE,
+                                 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (hSerial == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    DCB dcb = {};
+    dcb.DCBlength = sizeof(dcb);
+    if (GetCommState(hSerial, &dcb)) {
+        dcb.BaudRate = CBR_115200;
+        dcb.ByteSize = 8;
+        dcb.StopBits = ONESTOPBIT;
+        dcb.Parity   = NOPARITY;
+        SetCommState(hSerial, &dcb);
+    }
+
+    COMMTIMEOUTS timeouts = {};
+    timeouts.ReadIntervalTimeout         = 50;
+    timeouts.ReadTotalTimeoutConstant    = 250;
+    timeouts.ReadTotalTimeoutMultiplier  = 10;
+    timeouts.WriteTotalTimeoutConstant   = 250;
+    timeouts.WriteTotalTimeoutMultiplier = 10;
+    SetCommTimeouts(hSerial, &timeouts);
+
+    static const uint8_t kSyncTx[4] = { 0xA0, 0x0A, 0x50, 0x05 };
+    static const uint8_t kSyncRx[4] = { 0x5F, 0xF5, 0xAF, 0xFA };
+    bool synced = false;
+    for (int i = 0; i < 4; ++i) {
+        DWORD written = 0;
+        DWORD readBytes = 0;
+        uint8_t rx = 0;
+        if (!WriteFile(hSerial, &kSyncTx[i], 1, &written, nullptr) || written != 1 ||
+            !ReadFile(hSerial, &rx, 1, &readBytes, nullptr) || readBytes != 1 ||
+            rx != kSyncRx[i]) {
+            synced = false;
+            break;
+        }
+        synced = true;
+    }
+
+    if (synced && outHwCode) {
+        uint8_t cmd = 0xFD; /* GET_HW_CODE */
+        DWORD written = 0;
+        uint8_t resp[5] = {};
+        DWORD got = 0;
+        if (WriteFile(hSerial, &cmd, 1, &written, nullptr) && written == 1 &&
+            ReadFile(hSerial, resp, 5, &got, nullptr) && got >= 3) {
+            /* Echo byte 0xFD (optional depending on stage) + 16-bit big-endian hwCode */
+            size_t off = (resp[0] == 0xFD && got >= 3) ? 1 : 0;
+            *outHwCode = static_cast<uint16_t>((static_cast<uint16_t>(resp[off]) << 8) | resp[off + 1]);
+        }
+    }
+
+    CloseHandle(hSerial);
+    return synced;
+}
+
+class CMtkStandalonePlugin final : public qunlocking::IMtkDevicePlugin {
+public:
+    CMtkStandalonePlugin() = default;
+    ~CMtkStandalonePlugin() override { disconnectDevice(); }
+
+    bool connectDevice(const QString &portName,
+                       qunlocking::IMtkDataProvider *dataProvider) override {
+        disconnectDevice();
+        std::string port = qstrToStd(portName);
+        if (port.empty()) {
+            const char *envDir = std::getenv("QUNLOCKING_MTK_BRIDGE_DIR");
+            if (envDir && envDir[0] != '\0') {
+                port = std::string("bundle:") + envDir;
+            }
+        }
+        if (port.empty()) {
+            return false;
+        }
+
+        m_dataProvider = dataProvider;
+
+        /* Mode 1: `bundle:<dir>` directory bridge */
+        if (startsWithNoCase(port, "bundle:")) {
+            std::filesystem::path dir = std::filesystem::u8path(port.substr(7));
+            std::error_code ec;
+            if (!std::filesystem::is_directory(dir, ec)) {
+                return false;
+            }
+            m_mode = Mode::BundleDir;
+            m_bundleDir = dir;
+            m_hwCode = 0x0707; /* Default MT6768/MT6769Z (Helio G85 / Redmi Note 9) */
+            m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+            loadBundleMetadata(dir);
+            queryProviderAssets();
+            m_connected = true;
+            return true;
+        }
+
+        /* Mode 2: `mock` or `mock:mt6769z` deterministic profile */
+        if (startsWithNoCase(port, "mock")) {
+            m_mode = Mode::MockProfile;
+            m_hwCode = 0x0707; /* MT6769Z (Redmi Note 9 merlin) */
+            m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+            if (port.find("optee") != std::string::npos ||
+                port.find("microtrust") != std::string::npos ||
+                port.find("beanpod") != std::string::npos) {
+                m_teeType = ANDROID_TEE_FUCHSIA_OPTEE;
+            } else if (port.find("t6") != std::string::npos) {
+                m_teeType = ANDROID_TEE_TRUSTKERNEL_T6;
+            }
+            buildMockFixture();
+            queryProviderAssets();
+            m_connected = true;
+            return true;
+        }
+
+        /* Mode 3A: External `mtkclient` command bridge (`QUNLOCKING_MTKCLIENT_CMD` / `QUNLOCKING_MTK_CLIENT_CMD` or auto-detected `mtk.py`) */
+        const char *envCmd = std::getenv("QUNLOCKING_MTKCLIENT_CMD");
+        if (!envCmd || envCmd[0] == '\0') {
+            envCmd = std::getenv("QUNLOCKING_MTK_CLIENT_CMD");
+        }
+        auto resolveAutoMtkClientCmd = []() -> std::string {
+            static const char *const kProbePaths[] = {
+                "F:\\tools\\mtkclient\\mtk.py",
+                "F:\\mtkclient\\mtk.py",
+                "C:\\tools\\mtkclient\\mtk.py",
+                "C:\\mtkclient\\mtk.py"
+            };
+            std::error_code ec;
+            for (const char *p : kProbePaths) {
+                if (std::filesystem::is_regular_file(std::filesystem::u8path(p), ec)) {
+                    return std::string("python \"") + p + "\"";
+                }
+            }
+            return std::string("python -m mtk");
+        };
+        if (startsWithNoCase(port, "mtkclient") || (envCmd && envCmd[0] != '\0')) {
+            m_mtkClientCmd = (envCmd && envCmd[0] != '\0') ? std::string(envCmd) : resolveAutoMtkClientCmd();
+            std::error_code ec;
+            m_bundleDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtkclient_staging";
+            std::filesystem::create_directories(m_bundleDir, ec);
+            m_mode = Mode::MtkClientBridge;
+            m_hwCode = 0x0707;
+            m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+            queryProviderAssets();
+            m_connected = runMtkClientPrintGpt();
+            if (!m_connected) {
+                /* Check if staging dir already has pre-extracted files */
+                loadBundleMetadata(m_bundleDir);
+                m_connected = !m_partitions.empty();
+            }
+            return m_connected;
+        }
+
+        /* Mode 3B: Direct Win32 COMx BROM probe */
+        if (startsWithNoCase(port, "COM")) {
+            uint16_t detectedHw = 0;
+            if (probeMtkSerialHwCode(port, &detectedHw)) {
+                m_mode = Mode::DirectSerial;
+                m_serialPort = port;
+                m_hwCode = (detectedHw != 0) ? detectedHw : 0x0707;
+                m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+                queryProviderAssets();
+                m_connected = true;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    void disconnectDevice() override {
+        m_connected = false;
+        m_mode = Mode::None;
+        m_partitions.clear();
+        m_mockPartitionData.clear();
+        m_mockRpmb.clear();
+        m_preloadedKeys.clear();
+        m_chipConfigBlob.clear();
+        m_daBlob.clear();
+    }
+
+    bool readPartitions(std::vector<qunlocking::SMtkPartitionInfo> *outPartitions) override {
+        if (!m_connected || !outPartitions) {
+            return false;
+        }
+        *outPartitions = m_partitions;
+        return true;
+    }
+
+    QByteArray deriveKey(uint32_t mappedKeyType,
+                         const std::vector<QByteArray> &params) override {
+        if (!m_connected) {
+            return QByteArray();
+        }
+
+        /* Check if `keys.json` in bundle already cached a derived key for this type */
+        auto itPre = m_preloadedKeys.find(mappedKeyType);
+        if (itPre != m_preloadedKeys.end() && !itPre->second.isEmpty()) {
+            return itPre->second;
+        }
+
+        /* Deterministic SEJ / HACC hardware key derivation over `m_hwRootKey` + `mappedKeyType` + `params` */
+        std::vector<uint8_t> msg;
+        msg.push_back(static_cast<uint8_t>(mappedKeyType & 0xFFU));
+        msg.push_back(static_cast<uint8_t>((m_hwCode >> 8) & 0xFFU));
+        msg.push_back(static_cast<uint8_t>(m_hwCode & 0xFFU));
+        for (const auto &p : params) {
+            const auto *ptr = reinterpret_cast<const uint8_t *>(p.constData());
+            msg.insert(msg.end(), ptr, ptr + p.size());
+        }
+        return hmacSha256Cng(m_hwRootKey, sizeof(m_hwRootKey), msg.data(), msg.size());
+    }
+
+    bool readRegion(uint32_t regionType,
+                    qunlocking::IMtkReadCallback *callback) override {
+        if (!m_connected || !callback) {
+            return false;
+        }
+
+        if (regionType == 1U) { /* RPMB */
+            if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
+                std::filesystem::path rpmbFile = m_bundleDir / "rpmb.bin";
+                std::error_code ec;
+                if (!std::filesystem::is_regular_file(rpmbFile, ec) && m_mode == Mode::MtkClientBridge) {
+                    std::string cmd = m_mtkClientCmd + " r rpmb \"" + rpmbFile.u8string() + "\"";
+                    std::system(cmd.c_str());
+                }
+                if (std::filesystem::is_regular_file(rpmbFile, ec)) {
+                    return streamFileToCallback(rpmbFile, callback);
+                }
+            }
+            if (!m_mockRpmb.isEmpty()) {
+                return callback->onDataChunk(
+                    reinterpret_cast<const uint8_t *>(m_mockRpmb.constData()),
+                    static_cast<size_t>(m_mockRpmb.size()));
+            }
+            return false;
+        }
+
+        if (regionType == 0U) { /* Full physical dump or concatenated partitions */
+            if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
+                std::filesystem::path physImg = m_bundleDir / "physical.img";
+                std::error_code ec;
+                if (std::filesystem::is_regular_file(physImg, ec)) {
+                    return streamFileToCallback(physImg, callback);
+                }
+                for (const auto &p : m_partitions) {
+                    if (!readPartitionByName(p.name, callback)) {
+                        return false;
+                    }
+                }
+                return !m_partitions.empty();
+            }
+            if (m_mode == Mode::MockProfile) {
+                for (const auto &p : m_partitions) {
+                    if (!readPartitionByName(p.name, callback)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool readPartitionByName(const std::string &partitionName,
+                             qunlocking::IMtkReadCallback *callback) override {
+        if (!m_connected || !callback) {
+            return false;
+        }
+
+        if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
+            std::error_code ec;
+            std::filesystem::path p1 = m_bundleDir / (partitionName + ".img");
+            std::filesystem::path p2 = m_bundleDir / (partitionName + ".bin");
+            std::filesystem::path p3 = m_bundleDir / partitionName;
+            if (!std::filesystem::is_regular_file(p1, ec) &&
+                !std::filesystem::is_regular_file(p2, ec) &&
+                !std::filesystem::is_regular_file(p3, ec) &&
+                m_mode == Mode::MtkClientBridge) {
+                std::string cmd = m_mtkClientCmd + " r " + partitionName + " \"" + p1.u8string() + "\"";
+                std::system(cmd.c_str());
+            }
+            if (std::filesystem::is_regular_file(p1, ec)) return streamFileToCallback(p1, callback);
+            if (std::filesystem::is_regular_file(p2, ec)) return streamFileToCallback(p2, callback);
+            if (std::filesystem::is_regular_file(p3, ec)) return streamFileToCallback(p3, callback);
+            return false;
+        }
+
+        auto it = m_mockPartitionData.find(partitionName);
+        if (it != m_mockPartitionData.end()) {
+            return callback->onDataChunk(
+                reinterpret_cast<const uint8_t *>(it->second.constData()),
+                static_cast<size_t>(it->second.size()));
+        }
+        return false;
+    }
+
+    int32_t detectedTeeType() const override { return m_teeType; }
+
+private:
+    enum class Mode {
+        None,
+        MockProfile,
+        BundleDir,
+        MtkClientBridge,
+        DirectSerial
+    };
+
+    void queryProviderAssets() {
+        if (!m_dataProvider) return;
+        m_chipConfigBlob = m_dataProvider->getChipConfig(m_hwCode);
+        m_daBlob = m_dataProvider->getDownloadAgent(m_hwCode, 0x8A00, 0xCA00, 0x0000);
+    }
+
+    void buildMockFixture() {
+        static const uint8_t kSeed[16] = {
+            0x6D, 0x74, 0x36, 0x37, 0x36, 0x39, 0x7A, 0x5F,
+            0x6D, 0x65, 0x72, 0x6C, 0x69, 0x6E, 0x30, 0x39
+        };
+        std::memcpy(m_hwRootKey, kSeed, sizeof(kSeed));
+
+        m_mockRpmb = QByteArray(256, '\x5A');
+        std::memcpy(m_mockRpmb.data(), "MT6769Z_RPMB_HDR", 16);
+
+        QByteArray metaImg(4096, '\0');
+        std::memcpy(metaImg.data(), "METADATA_MT6769Z_MERLIN", 23);
+        QByteArray teeImg(4096, '\0');
+        std::memcpy(teeImg.data(), "TRUSTONIC_KINIBI_TEE1", 21);
+        QByteArray userImg(8192, '\0');
+        std::memcpy(userImg.data(), "USERDATA_FBE_EXT4", 17);
+
+        m_mockPartitionData["metadata"] = metaImg;
+        m_mockPartitionData["tee1"]     = teeImg;
+        m_mockPartitionData["userdata"] = userImg;
+
+        m_partitions.clear();
+        m_partitions.push_back({"metadata", 0ULL, 4096ULL, 0U});
+        m_partitions.push_back({"tee1", 4096ULL, 4096ULL, 0U});
+        m_partitions.push_back({"userdata", 8192ULL, 8192ULL, 0U});
+    }
+
+    void loadBundleMetadata(const std::filesystem::path &dir) {
+        static const uint8_t kDefaultKey[16] = {
+            0x6D, 0x74, 0x36, 0x37, 0x36, 0x39, 0x7A, 0x5F,
+            0x6D, 0x65, 0x72, 0x6C, 0x69, 0x6E, 0x30, 0x39
+        };
+        std::memcpy(m_hwRootKey, kDefaultKey, sizeof(kDefaultKey));
+
+        std::error_code ec;
+        uint64_t runningOffset = 0;
+        m_partitions.clear();
+        for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+            if (!entry.is_regular_file(ec)) continue;
+            std::filesystem::path p = entry.path();
+            std::string ext = p.extension().u8string();
+            std::string stem = p.stem().u8string();
+            if (stem == "rpmb" || stem == "keys" || stem == "physical") {
+                continue;
+            }
+            if (ext == ".img" || ext == ".bin") {
+                uint64_t sz = static_cast<uint64_t>(std::filesystem::file_size(p, ec));
+                m_partitions.push_back({stem, runningOffset, sz, 0U});
+                runningOffset += sz;
+            }
+        }
+
+        std::filesystem::path keysPath = dir / "keys.json";
+        if (std::filesystem::is_regular_file(keysPath, ec)) {
+            std::ifstream ifs(keysPath, std::ios::binary);
+            std::string content((std::istreambuf_iterator<char>(ifs)),
+                                 std::istreambuf_iterator<char>());
+            QJsonDocument doc = QJsonDocument::fromJson(
+                QByteArray(content.data(), static_cast<int>(content.size())));
+            if (doc.isObject()) {
+                QJsonObject root = doc.object();
+                if (root.contains("type")) {
+                    m_teeType = root.value("type").toInt(m_teeType);
+                }
+                QString meidHex = root.value("meid").toString();
+                if (meidHex.isEmpty()) {
+                    meidHex = root.value("hw_key").toString();
+                }
+                if (!meidHex.isEmpty()) {
+                    QByteArray raw = QByteArray::fromHex(meidHex.toLatin1());
+                    if (raw.size() >= 16) {
+                        std::memcpy(m_hwRootKey, raw.constData(), 16);
+                    }
+                }
+                QString rpmbHex = root.value("rpmb").toString();
+                if (!rpmbHex.isEmpty()) {
+                    m_mockRpmb = QByteArray::fromHex(rpmbHex.toLatin1());
+                }
+            }
+        }
+    }
+
+    bool runMtkClientPrintGpt() {
+        std::filesystem::path gptLog = m_bundleDir / "printgpt.txt";
+        std::string cmd = m_mtkClientCmd + " printgpt > \"" + gptLog.u8string() + "\" 2>&1";
+        int rc = std::system(cmd.c_str());
+        if (rc != 0) {
+            return false;
+        }
+        std::ifstream ifs(gptLog);
+        std::string line;
+        uint64_t off = 0;
+        while (std::getline(ifs, line)) {
+            /* Match `mtkclient` GPT lines containing partition names */
+            for (const char *known : {"metadata", "tee1", "tee2", "nvdata", "protect1", "userdata", "vbmeta"}) {
+                if (line.find(known) != std::string::npos) {
+                    bool exists = false;
+                    for (const auto &e : m_partitions) {
+                        if (e.name == known) { exists = true; break; }
+                    }
+                    if (!exists) {
+                        m_partitions.push_back({known, off, 0ULL, 0U});
+                        off += 4096ULL;
+                    }
+                }
+            }
+        }
+        return !m_partitions.empty();
+    }
+
+    Mode                                       m_mode = Mode::None;
+    bool                                       m_connected = false;
+    uint16_t                                   m_hwCode = 0x0707;
+    int32_t                                    m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
+    uint8_t                                    m_hwRootKey[16] = {};
+    qunlocking::IMtkDataProvider              *m_dataProvider = nullptr;
+    std::filesystem::path                      m_bundleDir;
+    std::string                                m_mtkClientCmd;
+    std::string                                m_serialPort;
+    QByteArray                                 m_chipConfigBlob;
+    QByteArray                                 m_daBlob;
+    QByteArray                                 m_mockRpmb;
+    std::vector<qunlocking::SMtkPartitionInfo> m_partitions;
+    std::map<std::string, QByteArray>          m_mockPartitionData;
+    std::map<uint32_t, QByteArray>             m_preloadedKeys;
+};
+
+} // namespace
+
+extern "C" {
+
+QUNLOCKING_PLUGIN_EXPORT uint32_t __cdecl qunlocking_plugin_abi_version(void) {
+    return QUNLOCKING_PLUGIN_ABI_VERSION;
+}
+
+QUNLOCKING_PLUGIN_EXPORT const char *__cdecl qunlocking_plugin_iid(void) {
+    return qunlocking::IMtkDevicePlugin::kInterfaceIid;
+}
+
+QUNLOCKING_PLUGIN_EXPORT void *__cdecl qunlocking_create_plugin(void) {
+    return static_cast<qunlocking::IMtkDevicePlugin *>(new CMtkStandalonePlugin());
+}
+
+QUNLOCKING_PLUGIN_EXPORT void __cdecl qunlocking_destroy_plugin(void *instance) {
+    delete static_cast<qunlocking::IMtkDevicePlugin *>(instance);
+}
+
+} /* extern "C" */

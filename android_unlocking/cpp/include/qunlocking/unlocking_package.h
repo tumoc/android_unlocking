@@ -60,7 +60,72 @@ public:
     virtual std::vector<QString> listPackageFiles(
         const QString &packageCode,
         const QString &version = QString()) const = 0;
+
+    /* Optional host filesystem root path for dynamic DLL plugin lookup. */
+    virtual QString hostRootPath() const { return QString(); }
 };
+
+/* ============================================================================
+ * CHostDirPackageRepository
+ * Concrete filesystem-backed `IPackageRepository` rooted at a host directory
+ * `<repoRoot>` with sub-packages `<repoRoot>/<PKG>/...` or
+ * `<repoRoot>/<PKG>/<version>/...` (`UNL`, `MTK`, `EDL`, `KIRIN`, `SPD`, `EXN`, `ADG`).
+ * ============================================================================ */
+class CHostDirPackageRepository final : public IPackageRepository {
+public:
+    explicit CHostDirPackageRepository(const QString &rootDirectory);
+    ~CHostDirPackageRepository() override = default;
+
+    QString hostRootPath() const override { return m_rootDir; }
+
+    bool hasPackage(const QString &packageCode,
+                    const QString &version = QString()) const override;
+
+    bool hasPackageFile(const QString &packageCode,
+                        const QString &version,
+                        const QString &relativePath) const override;
+
+    QByteArray readPackageFile(const QString &packageCode,
+                               const QString &version,
+                               const QString &relativePath) const override;
+
+    std::vector<QString> listPackageFiles(
+        const QString &packageCode,
+        const QString &version = QString()) const override;
+
+    /* Write or overwrite a payload file inside `<repoRoot>/<packageCode>/[version/]<relativePath>` */
+    bool writePackageFile(const QString &packageCode,
+                          const QString &version,
+                          const QString &relativePath,
+                          const QByteArray &data) const;
+
+private:
+    QString m_rootDir;
+};
+
+/* ============================================================================
+ * Dynamic SoC Plugin DLL Loader (`LoadLibraryW` + `plugin_abi.h`)
+ * Searches `<repoRoot>/<packageCode>/plugins/*.dll`, `<repoRoot>/plugins/*.dll`,
+ * `<exeDir>/plugins/*.dll`, and `<exeDir>/*.dll` for a DLL exporting `expectedIid`.
+ * ============================================================================ */
+std::shared_ptr<void> loadDynamicSocPluginByIid(
+    const char *expectedIid,
+    const QString &packageCode = QString(),
+    const IPackageRepository *repository = nullptr,
+    QString *outLoadedDllPath = nullptr);
+
+template <typename TPlugin>
+inline std::shared_ptr<TPlugin> loadDynamicSocPlugin(
+    const QString &packageCode = QString(),
+    const IPackageRepository *repository = nullptr,
+    QString *outLoadedDllPath = nullptr) {
+    std::shared_ptr<void> raw = loadDynamicSocPluginByIid(
+        TPlugin::kInterfaceIid, packageCode, repository, outLoadedDllPath);
+    if (!raw) {
+        return nullptr;
+    }
+    return std::shared_ptr<TPlugin>(raw, static_cast<TPlugin *>(raw.get()));
+}
 
 /* ============================================================================
  * Domain value structs returned by CUnlockingPackageDb queries
@@ -151,10 +216,40 @@ public:
     /* ---- Database lifecycle (`FUN_14038f4e0`, `FUN_140395100`) ---- */
     bool openDatabase();
     bool openDatabaseFromFile(const QString &sqliteFilePath);
+    bool openDatabaseReadWrite(const QString &sqliteFilePath);
     bool openDatabaseFromBytes(const QByteArray &sqliteBytes);
     void closeDatabase();
     bool isOpen() const noexcept { return m_db != nullptr; }
     sqlite3 *sqliteHandle() const noexcept { return m_db; }
+
+    /* ---- Package DB Schema & Authoring Helpers (`pack-repo`) ---- */
+    static bool initializeSchema(sqlite3 *db);
+    static bool createEmptyDatabaseFile(const QString &sqliteFilePath);
+
+    bool insertChipset(int32_t chipsetId, const QString &vendor, const QString &name);
+    bool insertPhone(int32_t phoneId, const QString &manufacturer,
+                     const QString &model, const QString &modelVariant);
+    bool insertUnlockingDataJson(int32_t unlockingDataId, const QByteArray &jsonBytes);
+    bool insertInstructionsDataJson(int32_t instructionsDataId, const QByteArray &jsonBytes);
+    bool insertUnlockingRecord(int32_t phoneId, int32_t chipsetId,
+                               const QString &unlockingMethod,
+                               const QString &criteria,
+                               int32_t unlockingsDataId,
+                               int32_t instructionsDataId = -1);
+    bool insertEdlProgrammer(const QString &path,
+                             const QString &rootSha1,
+                             const QString &rootSha256,
+                             const QString &rootSha384,
+                             uint32_t hwIdMsm,
+                             int32_t hwIdOem,
+                             int32_t hwIdModel,
+                             uint32_t swIdVersion);
+    bool insertMtkChipConfig(uint16_t hwCode, const QByteArray &configBlob);
+    bool insertMtkDownloadAgent(uint16_t daCode,
+                                uint16_t hwSubCode,
+                                uint16_t hwVer,
+                                uint16_t swVer,
+                                const QByteArray &daBlob);
 
     /* ---- Package & payload verification (`FUN_140389670`, `FUN_140389cf0`, `FUN_14038faa0`) ---- */
     static bool splitPackageSubPath(const QString &fullPath,

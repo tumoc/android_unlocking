@@ -381,11 +381,10 @@ struct QMapNodeBase {
 };
 
 struct QMapDataBase {
-    int          ref;
-    int          pad04;
-    size_t       size;
-    QMapNodeBase header;
-    QMapNodeBase *mostLeftNode;
+    int          ref;       /* +0x00 */
+    int          size;      /* +0x04 */
+    QMapNodeBase header;    /* +0x08 (p@+0x08, left/root@+0x10, right@+0x18) */
+    QMapNodeBase *mostLeftNode; /* +0x20 (sizeof == 0x28) */
 
     static QMapDataBase shared_null;
     static QMapDataBase *createData() noexcept;

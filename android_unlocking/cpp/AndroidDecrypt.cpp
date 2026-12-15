@@ -574,8 +574,8 @@ void *FUN_1403e8e20(MsvcStdVectorBytes *vec, void *at, const void *value)
     }
     else {
         newCap = (capacity >> 1) + capacity;
-        if (newSize <= newCap)
-            newCap = newSize;                      /* Ghidra: uVar13 = max */
+        if (newCap < newSize)
+            newCap = newSize;
         if (kMax < newCap) {
             FUN_1400eab20();                      /* ext: _Xlength_error */
             /* WARNING: Subroutine does not return */
