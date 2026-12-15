@@ -236,7 +236,7 @@ void printUsage() {
         "  qunlocking_cli extract-keys-json --soc <kirin|mtk|unisoc> --out <keys.json>\n"
         "  qunlocking_cli mount-image <image.img> [--fbe-key-hex <128_hex>] [--fde-key-hex <hex>] [--ls <dir>] [--cat <file>]\n"
         "  qunlocking_cli pack-repo --repo <dir> [--init] [--seed-all-supported] [--seed-manifest <json>] [--seed-redmi-note9] [--add-edl <file> --msm <hex> --pkhash <hex>] [--add-mtk-config <file> --hw-code <hex>] [--add-mtk-da <file> --da-code <hex>]\n"
-        "  qunlocking_cli acquire-device [--soc <auto|mtk|spd|exn|edl|kirin>] --repo <dir> [--port|--device <port_or_mock>] --out-dir <bundle_dir>\n"
+        "  qunlocking_cli acquire-device [--soc <auto|mtk|spd|exn|edl|kirin>] --repo <dir> [--port|--device <port_or_mock>] --out-dir <bundle_dir> [--dry-run]\n"
         "  qunlocking_cli unlock-fbe --bundle <dir> [--userdata <img_or_dir>] [--metadata <img_or_dir>] [--pin-len <4|6|4-6> | --password|--passcode <str> | --mask <pat> | --wordlist <file> | --pattern] [--threads <N>] [--out-keys <json>] [--ls <dir>] [--cat <file>] [--trace-stubs]\n");
 }
 
@@ -945,10 +945,20 @@ int cmdAcquireDevice(int argc, char **argv) {
     const std::string repoDir = getOpt(argc, argv, "--repo");
     std::string port = getOptAlias(argc, argv, "--port", "--device", "");
     const std::string outDir = getOptAlias(argc, argv, "--out-dir", "--out", "");
+    const bool dryRun = hasFlag(argc, argv, "--dry-run");
 
     if (repoDir.empty() || outDir.empty()) {
         std::fprintf(stderr, "Error: --repo <dir> and --out-dir <bundle_dir> are required.\n");
         return 1;
+    }
+
+    if (dryRun) {
+#if defined(_WIN32)
+        _putenv_s("QUNLOCKING_DRY_RUN", "1");
+#else
+        setenv("QUNLOCKING_DRY_RUN", "1", 1);
+#endif
+        std::printf("[READ-ONLY GUARD] Dry-run enabled: NO USB write or hardware command will execute.\n");
     }
 
     if (soc == "auto") {
@@ -963,6 +973,10 @@ int cmdAcquireDevice(int argc, char **argv) {
                 }
                 std::printf("Auto-detected USB device: soc=%s port=%s (%s)\n",
                             soc.c_str(), port.c_str(), usbDev.friendlyName.c_str());
+            } else if (dryRun) {
+                soc = "mtk";
+                if (port.empty() || port == "auto") port = "mtkclient";
+                std::printf("[DRY-RUN] No USB device attached; previewing default MediaTek read-only acquisition plan.\n");
             } else {
                 std::fprintf(stderr, "Error: --soc auto found no connected BROM/EDL/FDL/Odin/Kirin USB device. Connect device or specify --soc and --port.\n");
                 return 1;
@@ -1002,14 +1016,15 @@ int cmdAcquireDevice(int argc, char **argv) {
                            res.cryptoEngineJson.constData(),
                            static_cast<size_t>(res.cryptoEngineJson.size()));
         }
-        /* Copy any selectively extracted partition images (metadata.img, tee1.img, rpmb.bin, ...) from mtkclient staging */
+        /* Copy any selectively extracted partition images (metadata.img, tee1.img, rpmb.bin, readonly_audit.log, ...) from mtkclient staging */
         if (port.rfind("mtkclient", 0) == 0) {
             std::filesystem::path stageDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtkclient_staging";
             if (std::filesystem::is_directory(stageDir, ec)) {
                 for (const auto &entry : std::filesystem::directory_iterator(stageDir, ec)) {
                     if (!entry.is_regular_file(ec)) continue;
                     std::string ext = entry.path().extension().u8string();
-                    if (ext == ".img" || ext == ".bin" || entry.path().filename() == "printgpt.txt") {
+                    std::string fname = entry.path().filename().u8string();
+                    if (ext == ".img" || ext == ".bin" || fname == "printgpt.txt" || fname == "readonly_audit.log") {
                         std::filesystem::copy_file(
                             entry.path(), bundleP / entry.path().filename(),
                             std::filesystem::copy_options::overwrite_existing, ec);

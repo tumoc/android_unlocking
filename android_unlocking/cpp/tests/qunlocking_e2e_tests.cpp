@@ -1893,6 +1893,42 @@ int testSuite17MultiDeviceF2fsAndTee() {
         TEST_ASSERT(engOptee != nullptr && engOptee->getDefaultTeeType() == ANDROID_TEE_FUCHSIA_OPTEE,
                     "tee1.img with OPTE signature must auto-detect TEE=7");
         mtkBundleOptee.disconnectDevice();
+
+        /* 2b. Verify Hard Read-Only Acquisition Guard in qunlocking_mtk.dll */
+#if defined(_WIN32)
+        HMODULE hMtkDll = LoadLibraryW((buildPluginsDir / "qunlocking_mtk.dll").c_str());
+        TEST_ASSERT(hMtkDll != nullptr, "Must load qunlocking_mtk.dll for Read-Only Guard audit");
+        using VerifyRoFn = int (__cdecl *)(const char *, const char *, const char *, const char *);
+        auto verifyRo = reinterpret_cast<VerifyRoFn>(
+            GetProcAddress(hMtkDll, "qunlocking_mtk_verify_readonly_action"));
+        TEST_ASSERT(verifyRo != nullptr, "qunlocking_mtk.dll must export qunlocking_mtk_verify_readonly_action");
+
+        /* Allowed strictly read-only actions */
+        TEST_ASSERT(verifyRo("python \"F:\\tools\\mtkclient\\mtk.py\"", "printgpt", "",
+                             "C:\\temp\\printgpt.txt") == 1,
+                    "Read-Only Guard must allow 'printgpt'");
+        TEST_ASSERT(verifyRo("python \"F:\\tools\\mtkclient\\mtk.py\"", "r", "metadata",
+                             "C:\\temp\\metadata.img") == 1,
+                    "Read-Only Guard must allow 'r metadata'");
+        TEST_ASSERT(verifyRo("python \"F:\\tools\\mtkclient\\mtk.py\"", "r", "rpmb",
+                             "C:\\temp\\rpmb.bin") == 1,
+                    "Read-Only Guard must allow 'r rpmb'");
+
+        /* Blocked write / erase / format / unlock / shell-chain / raw-device actions */
+        TEST_ASSERT(verifyRo("python mtk.py", "w", "userdata", "C:\\temp\\u.img") == 0,
+                    "Read-Only Guard must block write verb 'w'");
+        TEST_ASSERT(verifyRo("python mtk.py", "e", "userdata", "C:\\temp\\u.img") == 0,
+                    "Read-Only Guard must block erase verb 'e'");
+        TEST_ASSERT(verifyRo("python mtk.py", "da", "seccfg", "C:\\temp\\u.img") == 0,
+                    "Read-Only Guard must block 'da seccfg' unlock commands");
+        TEST_ASSERT(verifyRo("python mtk.py && del /q *", "r", "metadata", "C:\\temp\\m.img") == 0,
+                    "Read-Only Guard must block shell command chaining '&&'");
+        TEST_ASSERT(verifyRo("python mtk.py", "r", "metadata;erase", "C:\\temp\\m.img") == 0,
+                    "Read-Only Guard must block metacharacters in partition name");
+        TEST_ASSERT(verifyRo("python mtk.py", "r", "metadata", "\\\\.\\PhysicalDrive0") == 0,
+                    "Read-Only Guard must block writing output to raw physical device paths");
+        FreeLibrary(hMtkDll);
+#endif
     }
 
     /* 3. Verify 7-TEE Operations Factory (`qunlocking_create_tee_ops_from_json`) lifecycle */

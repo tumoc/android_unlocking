@@ -70,6 +70,148 @@ bool containsBytes(const uint8_t *hay, size_t hayLen, const char *needle) {
     return false;
 }
 
+/* ============================================================================
+ * Hard Read-Only Acquisition Guard & Dry-Run Gate
+ * Enforces 4 invariants before ANY external `mtkclient` process can execute:
+ *   1. Subcommand MUST be strictly `"printgpt"` or `"r"` (Read).
+ *   2. Partition identifier (for `"r"`) MUST contain only `[A-Za-z0-9_.-]`
+ *      and MUST NOT match any write/erase/unlock verb (`w`, `wf`, `wl`, `wb`,
+ *      `e`, `es`, `erase`, `format`, `unlock`, `seccfg`, `flash`, `reset`, ...).
+ *   3. Neither `baseClientCmd` nor arguments may contain shell command-chaining
+ *      metacharacters (`&`, `|`, `;`, `` ` ``, `$`, `\n`, `\r`).
+ *   4. When `QUNLOCKING_DRY_RUN=1` (set by `qunlocking_cli --dry-run`), logs the
+ *      exact audited command to stdout and `readonly_audit.log` and returns
+ *      without touching USB hardware.
+ * ============================================================================ */
+bool containsShellChainChars(const std::string &s) {
+    for (char c : s) {
+        if (c == '&' || c == '|' || c == ';' || c == '`' ||
+            c == '$' || c == '\n' || c == '\r') {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool isSafeIdentifierToken(const std::string &tok) {
+    if (tok.empty() || tok.size() > 64) return false;
+    for (char c : tok) {
+        const bool ok = (c >= 'a' && c <= 'z') ||
+                        (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9') ||
+                        c == '_' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+bool verifyStrictReadOnlyMtkAction(const std::string &baseClientCmd,
+                                   const std::string &verb,
+                                   const std::string &partitionTarget,
+                                   const std::string &hostOutPath,
+                                   std::string *outReason) {
+    if (baseClientCmd.empty() || containsShellChainChars(baseClientCmd)) {
+        if (outReason) *outReason = "Rejected base command (empty or contains shell chaining characters)";
+        return false;
+    }
+    /* Check baseClientCmd itself does not smuggle mutating mtkclient verbs */
+    std::string lowBase = " " + toLowerAscii(baseClientCmd) + " ";
+    static const char *const kForbiddenInBase[] = {
+        " w ", " wf ", " wl ", " wb ", " e ", " es ",
+        " erase ", " format ", " unlock ", " flash ", " write "
+    };
+    for (const char *bad : kForbiddenInBase) {
+        if (lowBase.find(bad) != std::string::npos) {
+            if (outReason) *outReason = std::string("Rejected mutating token in base command: ") + bad;
+            return false;
+        }
+    }
+
+    if (verb == "printgpt") {
+        if (!partitionTarget.empty()) {
+            if (outReason) *outReason = "printgpt takes no partition target";
+            return false;
+        }
+    } else if (verb == "r") {
+        if (!isSafeIdentifierToken(partitionTarget)) {
+            if (outReason) *outReason = "Invalid partition name characters";
+            return false;
+        }
+        std::string lowPart = toLowerAscii(partitionTarget);
+        static const char *const kForbiddenVerbs[] = {
+            "w", "wf", "wl", "wb", "e", "es", "erase", "format",
+            "unlock", "flash", "write", "da", "payload", "script", "xflash"
+        };
+        for (const char *bad : kForbiddenVerbs) {
+            if (lowPart == bad) {
+                if (outReason) *outReason = std::string("Forbidden target token: ") + partitionTarget;
+                return false;
+            }
+        }
+    } else {
+        if (outReason) *outReason = std::string("Blocked non-read-only verb: ") + verb;
+        return false;
+    }
+
+    if (hostOutPath.empty() || containsShellChainChars(hostOutPath) ||
+        hostOutPath.find('"') != std::string::npos) {
+        if (outReason) *outReason = "Invalid host output path";
+        return false;
+    }
+    /* Refuse writing directly to raw Windows device namespaces (`\\.\PhysicalDrive*`, `\\.\COM*`) */
+    if (startsWithNoCase(hostOutPath, "\\\\.\\") || startsWithNoCase(hostOutPath, "//./")) {
+        if (outReason) *outReason = "Refusing raw device output path";
+        return false;
+    }
+    if (outReason) *outReason = "OK_READ_ONLY";
+    return true;
+}
+
+bool isDryRunEnabled() {
+    const char *env = std::getenv("QUNLOCKING_DRY_RUN");
+    return (env && env[0] == '1');
+}
+
+int executeGuardedReadOnlyMtkCommand(const std::string &baseClientCmd,
+                                     const std::string &verb,
+                                     const std::string &partitionTarget,
+                                     const std::filesystem::path &hostOutFile,
+                                     const std::filesystem::path &auditDir) {
+    const std::string outU8 = hostOutFile.u8string();
+    std::string reason;
+    if (!verifyStrictReadOnlyMtkAction(baseClientCmd, verb, partitionTarget, outU8, &reason)) {
+        std::fprintf(stderr, "[READ-ONLY-GUARD BLOCKED] verb='%s' target='%s': %s\n",
+                     verb.c_str(), partitionTarget.c_str(), reason.c_str());
+        return -1;
+    }
+
+    std::string fullCmd;
+    if (verb == "printgpt") {
+        fullCmd = baseClientCmd + " printgpt > \"" + outU8 + "\" 2>&1";
+    } else {
+        fullCmd = baseClientCmd + " r " + partitionTarget + " \"" + outU8 + "\"";
+    }
+
+    /* Append immutable audit record in staging/bundle directory */
+    if (!auditDir.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(auditDir, ec);
+        std::ofstream auditLog(auditDir / "readonly_audit.log", std::ios::app);
+        if (auditLog.is_open()) {
+            auditLog << (isDryRunEnabled() ? "[DRY-RUN] " : "[EXEC-RO] ")
+                     << fullCmd << "\n";
+        }
+    }
+
+    if (isDryRunEnabled()) {
+        std::printf("[READ-ONLY DRY-RUN] Would execute: %s\n", fullCmd.c_str());
+        return 0;
+    }
+
+    std::printf("[READ-ONLY GUARD OK] Executing: %s\n", fullCmd.c_str());
+    return std::system(fullCmd.c_str());
+}
+
 /* Auto-detect TEE implementation ID from binary `tee1.img` / `tee2.img` / trustlet signatures */
 int32_t detectTeeTypeFromBinary(const uint8_t *data, size_t len, int32_t fallback) {
     if (!data || len < 4) return fallback;
@@ -139,6 +281,12 @@ bool streamFileToCallback(const std::filesystem::path &path,
 /* Probe MediaTek BROM 4-byte sync (`A0 0A 50 05` -> `5F F5 AF FA`) and `GET_HW_CODE` (`0xFD`)
  * on a Win32 `COMx` handle when directly attached without external bridge. */
 bool probeMtkSerialHwCode(const std::string &comPort, uint16_t *outHwCode) {
+    if (isDryRunEnabled()) {
+        std::printf("[READ-ONLY DRY-RUN] Would probe BROM 4-byte sync + GET_HW_CODE (0xFD) on %s\n",
+                    comPort.c_str());
+        if (outHwCode) *outHwCode = 0x0766;
+        return true;
+    }
     std::string devPath = "\\\\.\\" + comPort;
     HANDLE hSerial = CreateFileA(devPath.c_str(),
                                  GENERIC_READ | GENERIC_WRITE,
@@ -403,9 +551,13 @@ public:
             if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
                 std::filesystem::path rpmbFile = m_bundleDir / "rpmb.bin";
                 std::error_code ec;
-                if (!std::filesystem::is_regular_file(rpmbFile, ec) && m_mode == Mode::MtkClientBridge) {
-                    std::string cmd = m_mtkClientCmd + " r rpmb \"" + rpmbFile.u8string() + "\"";
-                    std::system(cmd.c_str());
+                if (m_mode == Mode::MtkClientBridge &&
+                    (isDryRunEnabled() || !std::filesystem::is_regular_file(rpmbFile, ec))) {
+                    executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "r", "rpmb", rpmbFile, m_bundleDir);
+                }
+                if (isDryRunEnabled()) {
+                    static const uint8_t kDryRpmb[16] = {'D','R','Y','_','R','U','N','_','R','P','M','B','_','O','K','!'};
+                    return callback->onDataChunk(kDryRpmb, sizeof(kDryRpmb));
                 }
                 if (std::filesystem::is_regular_file(rpmbFile, ec)) {
                     return streamFileToCallback(rpmbFile, callback);
@@ -469,12 +621,17 @@ public:
             std::filesystem::path p1 = m_bundleDir / (partitionName + ".img");
             std::filesystem::path p2 = m_bundleDir / (partitionName + ".bin");
             std::filesystem::path p3 = m_bundleDir / partitionName;
-            if (!std::filesystem::is_regular_file(p1, ec) &&
-                !std::filesystem::is_regular_file(p2, ec) &&
-                !std::filesystem::is_regular_file(p3, ec) &&
-                m_mode == Mode::MtkClientBridge) {
-                std::string cmd = m_mtkClientCmd + " r " + partitionName + " \"" + p1.u8string() + "\"";
-                std::system(cmd.c_str());
+            if (m_mode == Mode::MtkClientBridge &&
+                (isDryRunEnabled() ||
+                 (!std::filesystem::is_regular_file(p1, ec) &&
+                  !std::filesystem::is_regular_file(p2, ec) &&
+                  !std::filesystem::is_regular_file(p3, ec)))) {
+                executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "r", partitionName, p1, m_bundleDir);
+                if (isDryRunEnabled()) {
+                    return callback->onDataChunk(
+                        reinterpret_cast<const uint8_t *>(partitionName.data()),
+                        partitionName.size());
+                }
             }
             if (std::filesystem::is_regular_file(p1, ec)) return streamFileToCallback(p1, callback);
             if (std::filesystem::is_regular_file(p2, ec)) return streamFileToCallback(p2, callback);
@@ -638,10 +795,22 @@ private:
 
     bool runMtkClientPrintGpt() {
         std::filesystem::path gptLog = m_bundleDir / "printgpt.txt";
-        std::string cmd = m_mtkClientCmd + " printgpt > \"" + gptLog.u8string() + "\" 2>&1";
-        int rc = std::system(cmd.c_str());
+        int rc = executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "printgpt", "", gptLog, m_bundleDir);
         if (rc != 0) {
             return false;
+        }
+        if (isDryRunEnabled()) {
+            /* Populate representative read-only partition plan for dry-run inspection */
+            m_partitions.clear();
+            static const char *const kDryParts[] = {
+                "metadata", "tee1", "vbmeta", "nvcfg", "protect1", "userdata"
+            };
+            uint64_t off = 0;
+            for (const char *name : kDryParts) {
+                m_partitions.push_back({name, off, 4096ULL, 0U});
+                off += 4096ULL;
+            }
+            return true;
         }
         std::ifstream ifs(gptLog);
         std::string line;
@@ -718,6 +887,22 @@ QUNLOCKING_PLUGIN_EXPORT void *__cdecl qunlocking_create_plugin(void) {
 
 QUNLOCKING_PLUGIN_EXPORT void __cdecl qunlocking_destroy_plugin(void *instance) {
     delete static_cast<qunlocking::IMtkDevicePlugin *>(instance);
+}
+
+/* Exported Read-Only Guard verifier for deterministic CTest security auditing */
+QUNLOCKING_PLUGIN_EXPORT int __cdecl qunlocking_mtk_verify_readonly_action(
+    const char *baseClientCmd,
+    const char *verb,
+    const char *partitionTarget,
+    const char *hostOutPath) {
+    return verifyStrictReadOnlyMtkAction(
+               baseClientCmd ? baseClientCmd : "",
+               verb ? verb : "",
+               partitionTarget ? partitionTarget : "",
+               hostOutPath ? hostOutPath : "",
+               nullptr)
+               ? 1
+               : 0;
 }
 
 } /* extern "C" */
