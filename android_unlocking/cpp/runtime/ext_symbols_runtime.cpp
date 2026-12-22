@@ -2192,6 +2192,11 @@ void c_FUN_140433830(MsvcStdString *out, const void *fmtViewRaw, const void *arg
             std::snprintf(hexBuf, sizeof(hexBuf), "%016llx",
                           static_cast<unsigned long long>(static_cast<uint64_t>(a1->val)));
             res = fmt.substr(0, posHex) + hexBuf + fmt.substr(posHex + 7);
+        } else if ((posHex = fmt.find("{:x}")) != std::string::npos) {
+            char hexBuf[32] = {};
+            std::snprintf(hexBuf, sizeof(hexBuf), "%llx",
+                          static_cast<unsigned long long>(static_cast<uint64_t>(a1->val)));
+            res = fmt.substr(0, posHex) + hexBuf + fmt.substr(posHex + 4);
         } else {
             size_t posDec = fmt.find("{}");
             if (posDec != std::string::npos) {
@@ -2431,5 +2436,23 @@ extern const void *const c_ext_dummy_vftable_slots[16] = {
 extern const void *const c_ext_dummy_vftable_ptr = c_ext_dummy_vftable_slots;
 
 } // extern "C"
+
+void FUN_140435b60(void *storeObj, const void *ownerPairRaw) {
+    if (!storeObj) return;
+    auto *store = static_cast<long long *>(storeObj);
+    const auto *pair = static_cast<const long long *>(ownerPairRaw);
+    store[0] = pair ? pair[0] : 0;
+    store[1] = pair ? pair[1] : 0;
+    auto *head = static_cast<long long *>(qunlocking_abi::msvcAllocBytes(0x58));
+    head[0] = reinterpret_cast<long long>(head);
+    head[1] = reinterpret_cast<long long>(head);
+    head[2] = reinterpret_cast<long long>(head);
+    *reinterpret_cast<uint16_t *>(head + 3) = 0x101;
+    store[2] = reinterpret_cast<long long>(head);
+    store[3] = 0;
+    store[4] = 0;
+    store[5] = 0;
+    store[6] = 0;
+}
 
 #include "ext_alternatenames.inc"

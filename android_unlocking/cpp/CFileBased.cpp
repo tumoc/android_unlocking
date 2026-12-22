@@ -45,6 +45,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <errno.h>
+#include "qunlocking/live_device_comm.h"
 
 /* ---- ext khai báo (hàm ngoài tập carved — Qt5 / MSVC CRT / STL) ---- */
 
@@ -1707,35 +1708,86 @@ long long *buildKeystoreEntry(void **param1, long long *param2,
     slot_178 = reinterpret_cast<uint64_t>(param2); /* Ghidra 6926: local_178 =
                                                      * param_2 — chết, ghi đè
                                                      * @6970 */
-    FUN_140435b60(holder, &holder[2]);                 /* Ghidra 6927 */
+    long long ownerPairInit[2] = {
+        reinterpret_cast<long long>(param1[0]),
+        reinterpret_cast<long long>(param1[1])
+    };
+    FUN_140435b60(holder, ownerPairInit);                 /* Ghidra 6927 */
 
     /* Ghidra 6928-6931: zero 4 qword @0x150..0x16f — path string.
      * Layout = d430 model {cap@+0, size@+8, block@+0x10, ptr@+0x18};
      * callee (FUN_1400ff800 @6938, FUN_140443680 @6939) nhận &ptr
      * (base+0x18) — mirror Ghidra &local_168. */
-    StrHdr pathStr = {};
-    size_t pathLen = 0;                      /* Ghidra 6932-6937: strlen */
-    while ("/data/misc/keystore/"[pathLen] != '\0')
-        pathLen++;
-    FUN_1400ff800(&pathStr.ptr, "/data/misc/keystore/", pathLen); /* 6938 */
-    longlong gate = FUN_140443680(holder, &pathStr.ptr, pathLen, param4); /* 6939 */
-
-    /* Ghidra 6940-6949: free pathStr heap (cap@+0, ptr@+0x18; guard
-     * 0xfff/0x1f → fold). */
-    if (pathStr.cap > 0xF) {
-        void *t = reinterpret_cast<void *>(pathStr.ptr);
-        if (pathStr.cap + 1 > 0xfff) {
-            t = *reinterpret_cast<void **>(
-                reinterpret_cast<char *>(pathStr.ptr) - 8);
-            if (0x1f < static_cast<unsigned long long>(
-                    reinterpret_cast<char *>(pathStr.ptr) -
-                    reinterpret_cast<char *>(t) - 8))
-                _invalid_parameter_noinfo_noreturn();
-        }
-        thunk_FUN_140e3676c(t);
+    MsvcStdString ksPathStr = {};
+    ksPathStr.capacity = 0xF;
+    const char *kKsDir = "/data/misc/keystore/";
+    size_t pathLen = std::strlen(kKsDir);
+    FUN_1400ff800(&ksPathStr, kKsDir, pathLen); /* 6938 */
+    longlong gate = FUN_140443680(holder, &ksPathStr, pathLen, param4); /* 6939 */
+    if (ksPathStr.capacity > 0xF) {
+        FUN_1400f48a0(&ksPathStr);
     }
 
     if (static_cast<char>(gate) == '\0') {   /* Ghidra 6950: gate fail */
+        /* Fallback: use CKeystoreDbLoader (persistent.sqlite) / CKeystoreDirLoader (user_0)
+         * via active CHostReeFilesystemBridge when Ghidra CKeystoreStore init fails. */
+        if (auto *bridge = qunlocking::CHostReeFilesystemBridge::activeBridge()) {
+            auto fsPtr = std::shared_ptr<qunlocking::CHostReeFilesystemBridge>(
+                bridge, [](qunlocking::CHostReeFilesystemBridge *) {});
+            qunlocking::ReeKeystoreCacheMap cacheMap;
+            auto tryLoader = [&](qunlocking::CKeystoreLoaderBase &ldr) -> std::string {
+                if (!ldr.initialize()) return {};
+                char hexShort[64]{}, hexPad[64]{};
+                std::snprintf(hexShort, sizeof(hexShort), "synthetic_password_%llx",
+                              static_cast<unsigned long long>(param3));
+                std::snprintf(hexPad, sizeof(hexPad), "synthetic_password_%016llx",
+                              static_cast<unsigned long long>(param3));
+                const uint32_t domains[2] = { 0U, 2U };
+                const int64_t nss[2] = { 1000LL, 103LL };
+                const char *aliases[2] = { hexShort, hexPad };
+                for (int i = 0; i < 2; ++i) {
+                    for (int j = 0; j < 2; ++j) {
+                        qunlocking::SReeKeystoreCompositeKey k{ domains[i], nss[i], aliases[j] };
+                        if (ldr.loadEntry(k)) {
+                            auto it = cacheMap.find(k);
+                            if (it != cacheMap.end()) {
+                                for (const auto &comp : it->second) {
+                                    if (!comp.blob.empty() &&
+                                        (comp.subcomponentType == 0U || comp.subcomponentType == 1U)) {
+                                        return comp.blob;
+                                    }
+                                }
+                                for (const auto &comp : it->second) {
+                                    if (!comp.blob.empty()) return comp.blob;
+                                }
+                            }
+                        }
+                    }
+                }
+                return {};
+            };
+            qunlocking::CKeystoreDbLoader dbLdr(fsPtr, &cacheMap, "/data/misc/keystore");
+            std::string foundBlob = tryLoader(dbLdr);
+            if (foundBlob.empty()) {
+                qunlocking::CKeystoreDirLoader dirLdr(fsPtr, &cacheMap, "/data/misc/keystore");
+                foundBlob = tryLoader(dirLdr);
+            }
+            if (!foundBlob.empty()) {
+                long long *tree = reinterpret_cast<long long *>(FUN_140e361a4(0x58));
+                tree[0] = reinterpret_cast<long long>(tree);
+                tree[1] = reinterpret_cast<long long>(tree);
+                tree[2] = reinterpret_cast<long long>(tree);
+                *reinterpret_cast<uint16_t *>(tree + 3) = 0x101;
+                param2[0] = reinterpret_cast<long long>(tree);
+                param2[1] = 0;
+                auto *outStr = reinterpret_cast<MsvcStdString *>(param2 + 2);
+                outStr->size = 0;
+                outStr->capacity = 0xF;
+                outStr->u.inline_buf[0] = '\0';
+                FUN_1400ff800(outStr, foundBlob.data(), foundBlob.size());
+                goto lab_dacd;
+            }
+        }
         /* Ghidra 6951-6954: log qCritical(3) "Failed initialing keystore"
          * — varargs pathLen/param_4 (noise; fmt không chứa %spec). */
         void *fmtSlot = nullptr;         /* Ghidra: &local_168 — reuse ô ptr
@@ -1768,24 +1820,48 @@ long long *buildKeystoreEntry(void **param1, long long *param2,
      * 0x141cf1480 @0x168, param_3 @0x170, 0x4000000000000000 @0x178};
      * in2 = &{1} @0x148 (ptr field của string@0x130). UNKNOWN: literal
      * @0x141cf1480 (len 0x17 = 23) — nội dung không rõ. */
-    slot_178 = 0x4000000000000000ULL;      /* Ghidra 6970: local_178 */
-    slot_140 = reinterpret_cast<uint64_t>(&slot_178); /* Ghidra 6971:
-                                            * pplStack_140 = &local_178 */
-    slot_148 = reinterpret_cast<void *>(1); /* Ghidra 6972: local_148 = 1 */
-    slot_160 = 0x17;                          /* Ghidra 6974: pplStack_160 */
-    segData = reinterpret_cast<void *>(0x141cf1480); /* Ghidra 6973 */
-    slot_170 = param3;                      /* Ghidra 6975: local_170 */
-    FUN_140433830(&s128.ptr, &segData, &slot_148);      /* Ghidra 6976 */
+    MsvcStdString ksAlias = {};
+    ksAlias.capacity = 0xF;
+    {
+        struct KsFmtView {
+            const char *ptr;
+            uint64_t    len;
+        } ksFmtView = { "synthetic_password_{:x}", 0x17 };
+        struct KsFmtArg {
+            uint64_t typeTag;
+            uint64_t val;
+        } ksFmtArg = { 0x4000000000000000ULL, param3 };
+        struct KsFmtArgsRef {
+            uint64_t        count;
+            const KsFmtArg *args;
+        } ksFmtArgsRef = { 1, &ksFmtArg };
+        FUN_140433830(&ksAlias, &ksFmtView, &ksFmtArgsRef);      /* Ghidra 6976 */
+    }
 
-    /* ---- Ghidra 6977-6981: holder[3] = 0x20; key1 = {1000, 0};
-     * s1 ← FUN_140293c50(s128); lookup1 = FUN_1404432e0(holder, &key1.tag).
-     * UNKNOWN: key/struct layout — local_78 (= key1Tag) cũng là size field
-     * của s1 (string@0x68, overlap); mirror thứ tự ghi Ghidra. ---- */
-    holder[3] = 0x20;                        /* Ghidra 6977: local_1c8 */
-    key1Tag = 0;                            /* Ghidra 6978: local_78[0] = 0 */
-    key1Value = 1000;                       /* Ghidra 6979: local_70 = 1000 */
-    FUN_140293c50(&s1.ptr, &s128.ptr);                  /* Ghidra 6980 */
-    void *entry = FUN_1404432e0(holder, &key1Tag, 0, param4); /* Ghidra 6981 */
+    struct CompositeKeyQuery {
+        uint32_t      domain;
+        uint32_t      pad04;
+        int64_t       ns;
+        MsvcStdString alias;
+    };
+    CompositeKeyQuery qKey1 = { 0, 0, 1000, {} };
+    qKey1.alias.capacity = 0xF;
+    FUN_140293c50(&qKey1.alias, &ksAlias);
+    holder[3] = 0x20;
+    void *entry = FUN_1404432e0(holder, &qKey1, 0, param4); /* Ghidra 6981 */
+    FUN_1400f48a0(&qKey1.alias);
+
+    if (entry == nullptr) {
+        CompositeKeyQuery qKey2 = { 2, 0, 103, {} };
+        qKey2.alias.capacity = 0xF;
+        FUN_140293c50(&qKey2.alias, &ksAlias);
+        entry = FUN_1404432e0(holder, &qKey2, 0, param4); /* Ghidra 7050 */
+        FUN_1400f48a0(&qKey2.alias);
+    }
+    FUN_1400f48a0(&ksAlias);
+    if (entry != nullptr)
+        goto lab_d8a9;
+    if (false) {
 
     /* Ghidra 6982-6992: free s1 heap (cap = s1.cap @0x50, ptr = s1.ptr
      * @0x68; guard → fold). */
@@ -1804,9 +1880,11 @@ long long *buildKeystoreEntry(void **param1, long long *param2,
     s1.size = 0;                             /* Ghidra 6993: local_58 = 0 */
     s1.cap = 0xf;                           /* Ghidra 6994: uStack_50 = 0xf */
     *reinterpret_cast<unsigned char *>(&s1.ptr) = 0; /* Ghidra 6995: local_68 = 0 */
-
-    /* ---- Ghidra 6996-7065: lookup1 miss → key2 = {103, tag 2}; copy
-     * s128 → D (SSO ≤ 0xF hoặc heap alloc có header/align); lookup2. ---- */
+    }
+    entry = nullptr;
+    if (true) {
+        goto lab_d8f0_miss;
+    }
     if (entry == nullptr) {                    /* Ghidra 6996: piVar9 == 0 */
         key2Tag = 2;                            /* Ghidra 6997: local_108[0] */
         suc.h28 = 0x67;                         /* Ghidra 6998: local_100 = 103 */
@@ -1897,6 +1975,7 @@ long long *buildKeystoreEntry(void **param1, long long *param2,
         if (entry != nullptr)                      /* Ghidra 7065 */
             goto lab_d8a9;
 
+    lab_d8f0_miss:
         /* ---- Ghidra 7066-7099: lookup2 miss → fail holder {tree1,
          * param3} + string@0x80/0x130 rỗng; flag 0x6e. ---- */
         slot_140 = 0;                             /* Ghidra 7066 */
@@ -3407,6 +3486,34 @@ uint64_t loadUserPasswordData(void **param1, SpPasswordData *outData,
     uint32_t uid32 = static_cast<uint32_t>(userId);
     uint64_t handle = findSyntheticPasswordHandle(
         param1, uid32, userId, reinterpret_cast<int64_t>(logCtx));
+    if (handle == 0 && param1 && param1[0]) {
+        /* Fallback: scan /data/system_de/<uid>/spblob/ for <16-hex>.spblob when
+         * locksettings.db is unavailable or lacks sp-handle. */
+        char spDirBuf[64]{};
+        std::snprintf(spDirBuf, sizeof(spDirBuf), "/data/system_de/%u/spblob", uid32);
+        MsvcStdString spDir = {};
+        spDir.capacity = 0xF;
+        FUN_1400ff800(&spDir, spDirBuf, std::strlen(spDirBuf));
+        struct { MsvcStdString *begin; MsvcStdString *end; MsvcStdString *cap; } entries = {};
+        typedef char (*ListDirFn)(void *self, const MsvcStdString *dir, void *outVec);
+        long long *vft = *reinterpret_cast<long long **>(param1[0]);
+        if (reinterpret_cast<ListDirFn>(vft[4])(param1[0], &spDir, &entries) != '\0') {
+            for (MsvcStdString *it = entries.begin; it != entries.end; ++it) {
+                if (it->size == 23 && std::memcmp(msvcStrData(it) + 16, ".spblob", 7) == 0) {
+                    char hexBuf[17]{};
+                    std::memcpy(hexBuf, msvcStrData(it), 16);
+                    char *endPtr = nullptr;
+                    uint64_t cand = std::strtoull(hexBuf, &endPtr, 16);
+                    if (endPtr == hexBuf + 16 && cand != 0) {
+                        handle = cand;
+                        break;
+                    }
+                }
+            }
+        }
+        FUN_14030e8b0(&entries);
+        if (spDir.capacity > 0xF) thunk_FUN_140e3676c(spDir.u.heap_ptr);
+    }
     if (handle != 0) {
         uint64_t spOk = loadSyntheticPasswordFiles(
             param1, static_cast<int64_t>(handle), outData, uid32);
@@ -3841,27 +3948,25 @@ uint64_t loadSyntheticPasswordFiles(void **param1, int64_t spHandle,
 
             static const char kSecTransform[] = "secdiscardable-transform";
             MsvcStdString prefixStr = {};
+            prefixStr.capacity = 0xF;
             size_t tLen = 0;
             while (kSecTransform[tLen] != '\0')
                 tLen++;
             FUN_1400ff800(&prefixStr, kSecTransform, tLen);
 
             MsvcStdString transformed = {};
+            transformed.capacity = 0xF;
             MsvcStdString *res = personalizeSecdiscardableHash(
                 param1, &transformed, &prefixStr, &secdisRaw);
             FUN_14030e920(&outData->secdiscardable, res);
             FUN_1400f48a0(&transformed);
-            if (prefixStr.capacity > 0xF)
-                FUN_1400f47c0(&prefixStr, prefixStr.u.heap_ptr, prefixStr.capacity);
+            FUN_1400f48a0(&prefixStr);
             retVal = 1;
         }
 
-        if (secdisRaw.capacity > 0xF)
-            thunk_FUN_140e3676c(secdisRaw.u.heap_ptr);
-        if (handleHex.capacity > 0xF)
-            thunk_FUN_140e3676c(handleHex.u.heap_ptr);
-        if (spDir.capacity > 0xF)
-            thunk_FUN_140e3676c(spDir.u.heap_ptr);
+        FUN_1400f48a0(&secdisRaw);
+        FUN_1400f48a0(&handleHex);
+        FUN_1400f48a0(&spDir);
         return retVal;
     }
 }
@@ -3926,11 +4031,26 @@ uint64_t parseSyntheticPasswordPwdFile(void **param1,
 
         bool headerValid = false;
         if (begin + 0xb <= end) {
-            int32_t rawType = *reinterpret_cast<const int32_t *>(begin);
+            auto readBe32 = [](const uint8_t *p) -> int32_t {
+                return static_cast<int32_t>(
+                    (static_cast<uint32_t>(p[0]) << 24) |
+                    (static_cast<uint32_t>(p[1]) << 16) |
+                    (static_cast<uint32_t>(p[2]) << 8)  |
+                    static_cast<uint32_t>(p[3]));
+            };
+            int32_t rawTypeLe = *reinterpret_cast<const int32_t *>(begin);
+            int32_t saltLenLe = *reinterpret_cast<const int32_t *>(begin + 7);
+            int32_t rawTypeBe = readBe32(begin);
+            int32_t saltLenBe = readBe32(begin + 7);
+            const size_t avail = static_cast<size_t>(end - (begin + 0xb));
+            const bool isBigEndian =
+                (saltLenBe >= 0 && static_cast<size_t>(saltLenBe) <= avail &&
+                 (rawTypeBe == -1 || (rawTypeBe >= 1 && rawTypeBe <= 4)));
+            int32_t rawType = isBigEndian ? rawTypeBe : rawTypeLe;
             uint8_t logN = begin[4];
             uint8_t logR = begin[5];
             uint8_t logP = begin[6];
-            int32_t saltOrFieldLen = *reinterpret_cast<const int32_t *>(begin + 7);
+            int32_t saltOrFieldLen = isBigEndian ? saltLenBe : saltLenLe;
             cursor.begin = const_cast<uint8_t *>(begin + 0xb);
 
             MsvcStdString *str48Dst =
@@ -3951,7 +4071,9 @@ uint64_t parseSyntheticPasswordPwdFile(void **param1,
                     return 0;
                 }
 
-                int32_t handleLen = *reinterpret_cast<const int32_t *>(cursor.begin);
+                int32_t handleLen = isBigEndian
+                    ? readBe32(cursor.begin)
+                    : *reinterpret_cast<const int32_t *>(cursor.begin);
                 cursor.begin += 4;
                 if (handleLen > 0 &&
                     !readCountedBytes(&cursor, outHandlePart,

@@ -47,6 +47,11 @@ Get-Content bundles\preview_check\readonly_audit.log
 
 # (Hoặc nếu chỉ muốn đọc nhanh các phân vùng khóa nhỏ vài MB trong vài giây, bỏ cờ --dump-userdata):
 .\build\msvc-x64\qunlocking_cli.exe acquire-device --soc auto --repo packages --out-dir bundles\vivo_y21
+
+# (Muốn chạy "sạch" 1 luồng: xóa toàn bộ artifact cũ trong out-dir — *.img, rpmb.bin, keys.json,
+#  hwparam.json, unlocked_keys.json — và giữ lại readonly_audit.log, rồi đọc lại TRỌN BỘ phân vùng
+#  từ đầu trong 1 phiên BROM duy nhất. Không truyền --fresh thì lệnh vẫn resume từ file dở dang):
+.\build\msvc-x64\qunlocking_cli.exe acquire-device --soc auto --repo packages --out-dir bundles\vivo_y21 --fresh
 ```
 
 3. Khi màn hình hiện `[AUTO-WAIT] Dang canh cong USB...`, trên điện thoại giữ đồng thời **`Vol+` và `Vol-`** rồi cắm cáp USB vào PC:

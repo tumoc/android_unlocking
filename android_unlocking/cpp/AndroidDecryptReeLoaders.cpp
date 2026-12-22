@@ -676,6 +676,32 @@ bool CKeystoreDbLoader::initialize() {
         return false;
     }
 
+    /* Forensic dumps from powered-off Android devices can have a SQLite
+     * header whose db_pages count (bytes 28..31) is slightly larger than
+     * the on-disk file size (e.g. 141 vs 140 pages after auto_vacuum or
+     * unclean shutdown). SQLite refuses to open such files with
+     * SQLITE_CORRUPT even when all B-tree pages are intact. Zero-padding
+     * the missing tail page(s) in our temporary copy allows read-only
+     * queries against the intact tables to succeed. */
+    if (sqliteBytes.size() >= 100 &&
+        std::memcmp(sqliteBytes.data(), "SQLite format 3\0", 16) == 0) {
+        const auto *hdr = reinterpret_cast<const uint8_t *>(sqliteBytes.data());
+        uint32_t pageSize = (static_cast<uint32_t>(hdr[16]) << 8) | hdr[17];
+        if (pageSize == 1U) {
+            pageSize = 65536U;
+        }
+        const uint32_t dbPages = readBeU32(hdr + 28);
+        if (pageSize >= 512U && pageSize <= 65536U &&
+            (pageSize & (pageSize - 1U)) == 0U && dbPages > 0U) {
+            const uint64_t expectedBytes =
+                static_cast<uint64_t>(dbPages) * static_cast<uint64_t>(pageSize);
+            if (expectedBytes > sqliteBytes.size() &&
+                (expectedBytes - sqliteBytes.size()) <= 16ULL * pageSize) {
+                sqliteBytes.resize(static_cast<size_t>(expectedBytes), '\0');
+            }
+        }
+    }
+
     static std::atomic<uint32_t> s_ksSeq{0};
     std::error_code ec;
     std::filesystem::path tmpDir = std::filesystem::temp_directory_path(ec);
@@ -764,15 +790,17 @@ bool CKeystoreDbLoader::loadEntry(const SReeKeystoreCompositeKey &key) {
         "ON be.keyentryid = ke.id\n\t\t\t\t\tWHERE ke.domain = " +
         std::to_string(key.domain) +
         " and ke.namespace = " + std::to_string(key.ns) +
-        " and ke.alias = \"" + key.alias + "\"";
+        " and ke.alias = ?";
 
     sqlite3_stmt *stmt = nullptr;
     if (sqlite3_prepare_v2(m_db, sql.c_str(), static_cast<int>(sql.size()), &stmt, nullptr) != SQLITE_OK) {
         return false;
     }
+    sqlite3_bind_text(stmt, 1, key.alias.c_str(), static_cast<int>(key.alias.size()), SQLITE_TRANSIENT);
 
     std::vector<SReeKeystoreBlobComponent> entries;
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    int stepRc = SQLITE_OK;
+    while ((stepRc = sqlite3_step(stmt)) == SQLITE_ROW) {
         const int64_t keyEntryId = sqlite3_column_int64(stmt, 0);
 
         SReeKeystoreBlobComponent comp;
@@ -797,6 +825,37 @@ bool CKeystoreDbLoader::loadEntry(const SReeKeystoreCompositeKey &key) {
         entries.push_back(std::move(comp));
     }
     sqlite3_finalize(stmt);
+
+    if (entries.empty()) {
+        /* Fallback: match by alias alone in case domain/namespace differs across Android 12+ builds */
+        std::string fallbackSql =
+            "SELECT ke.id, ke.key_type, ke.km_uuid, be.subcomponent_type, be.blob, "
+            "EXISTS(SELECT 1 FROM blobmetadata bm WHERE bm.blobentryid = be.id and tag != 4) AS encrypted "
+            "FROM keyentry ke LEFT JOIN blobentry be ON be.keyentryid = ke.id "
+            "WHERE ke.alias = ?";
+        if (sqlite3_prepare_v2(m_db, fallbackSql.c_str(), static_cast<int>(fallbackSql.size()), &stmt, nullptr) == SQLITE_OK) {
+            sqlite3_bind_text(stmt, 1, key.alias.c_str(), static_cast<int>(key.alias.size()), SQLITE_TRANSIENT);
+            while (sqlite3_step(stmt) == SQLITE_ROW) {
+                const int64_t keyEntryId = sqlite3_column_int64(stmt, 0);
+                SReeKeystoreBlobComponent comp;
+                const void *uuidBlob = sqlite3_column_blob(stmt, 2);
+                const int uuidLen    = sqlite3_column_bytes(stmt, 2);
+                if (uuidBlob && uuidLen > 0) {
+                    comp.kmUuid.assign(static_cast<const char *>(uuidBlob), static_cast<size_t>(uuidLen));
+                }
+                comp.subcomponentType = static_cast<uint32_t>(sqlite3_column_int(stmt, 3));
+                const void *blobPtr = sqlite3_column_blob(stmt, 4);
+                const int blobLen   = sqlite3_column_bytes(stmt, 4);
+                if (blobPtr && blobLen > 0) {
+                    comp.blob.assign(static_cast<const char *>(blobPtr), static_cast<size_t>(blobLen));
+                }
+                comp.encrypted = (sqlite3_column_int(stmt, 5) != 0);
+                loadKeyParametersForEntryId(keyEntryId, &comp.parameters);
+                entries.push_back(std::move(comp));
+            }
+            sqlite3_finalize(stmt);
+        }
+    }
 
     if (entries.empty()) {
         return false;

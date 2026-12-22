@@ -72,9 +72,9 @@ public:
     /* Port hotplug notifications (`FUN_1403b5da0`: `"Port connected: "`, `"Port disconnected: "`) */
     void onPortNotification(int notificationType, const QString &portName);
 
-    /* Connect BROM/DA device (`FUN_1403b43d0`, `FUN_1403b5110`) */
+    /* Connect diagnostic/DA transport (`FUN_1403b43d0`, `FUN_1403b5110`) */
     bool connectDevice(const QString &portName,
-                       uint32_t timeoutMs = 30000,
+                       uint32_t timeoutMs = 120000,
                        const SSocDumpProgressCallback &cb = {});
 
     void disconnectDevice();

@@ -51,6 +51,7 @@
 #    define NOMINMAX
 #  endif
 #  include <windows.h>
+#  include <winioctl.h>
 #endif
 
 extern "C" {
@@ -2008,6 +2009,246 @@ int testSuite17MultiDeviceF2fsAndTee() {
                     "CHostReeFilesystemBridge must simultaneously read from Ext4 'metadata' partition on same GPT image");
         TEST_ASSERT(readMetaBytes == metaSentinelBody,
                     "Ext4 metadata file content on GPT 'metadata' must match plaintext byte-for-byte");
+    }
+
+    /* 5. Multi-GB NTFS Sparse Ext4 `userdata.img` (> 4 GB 32-bit boundary, 32-bit Group Descriptors
+     *    matching Xiaomi Redmi Note 9 `incompat=0x10042`, `desc_sz=32`, plus external xattr block
+     *    `i_file_acl_lo` beyond 6 GB = block 1,572,880) mounted via CPhysicalImageSource::openImageFile */
+    {
+        using namespace filesystem_library;
+        using namespace filesystem_library::tsk_min;
+
+        constexpr uint64_t kBlk = 4096ULL;
+        constexpr uint64_t kBlocksPerGroup = 32768ULL; /* 128 MB per group */
+        constexpr uint64_t kInodesPerGroup = 8192ULL;
+        constexpr uint64_t kGroupCount = 64ULL;        /* 64 * 128 MB = 8 GB logical Ext4 volume */
+        constexpr uint64_t kTotalBlocks = kGroupCount * kBlocksPerGroup; /* 2,097,152 blocks = 8 GB */
+        constexpr uint64_t kLogicalSize = kTotalBlocks * kBlk;           /* 8,589,934,592 bytes (> 4 GB!) */
+
+        /* Place `/unencrypted` and encrypted child file in Block Group #48 (starts at 6.0 GB = block 1,572,864) */
+        constexpr uint32_t kHighGroup = 48U;
+        constexpr uint32_t kHighGroupBaseBlk = kHighGroup * 32768U;      /* 1,572,864 -> byte offset 0x180000000 (6 GB) */
+        constexpr uint32_t kHighInodeTableBlk = kHighGroupBaseBlk + 2U;  /* 1,572,866 */
+        constexpr uint32_t kUnencDirIno = kHighGroup * 8192U + 1U;       /* ino 393,217 (index 0 in group 48) */
+        constexpr uint32_t kEncFileIno  = kHighGroup * 8192U + 2U;       /* ino 393,218 (index 1 in group 48) */
+        constexpr uint32_t kUnencDirDataBlk = kHighGroupBaseBlk + 600U;  /* 1,573,464 (> 6 GB) */
+        constexpr uint32_t kUnencDirAclBlk  = kHighGroupBaseBlk + 601U;  /* external xattr block > 6 GB */
+        constexpr uint32_t kEncFileDataBlk  = kHighGroupBaseBlk + 602U;  /* encrypted payload block > 6 GB */
+        constexpr uint32_t kEncFileAclBlk   = kHighGroupBaseBlk + 603U;  /* external xattr block > 6 GB */
+
+        std::filesystem::path sparsePath = tmpRoot / "redmi_note9_surgical_8gb_sparse.img";
+#if defined(_WIN32)
+        HANDLE hSparse = CreateFileW(sparsePath.c_str(),
+                                     GENERIC_READ | GENERIC_WRITE,
+                                     FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                     nullptr,
+                                     CREATE_ALWAYS,
+                                     FILE_ATTRIBUTE_NORMAL,
+                                     nullptr);
+        TEST_ASSERT(hSparse != INVALID_HANDLE_VALUE, "Must create temporary 8 GB sparse Ext4 test file");
+        DWORD bytesRet = 0;
+        BOOL sparseOk = DeviceIoControl(hSparse, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &bytesRet, nullptr);
+        TEST_ASSERT(sparseOk != FALSE, "FSCTL_SET_SPARSE must succeed on NTFS volume");
+        LARGE_INTEGER liEnd{};
+        liEnd.QuadPart = static_cast<LONGLONG>(kLogicalSize);
+        TEST_ASSERT(SetFilePointerEx(hSparse, liEnd, nullptr, FILE_BEGIN) != FALSE &&
+                        SetEndOfFile(hSparse) != FALSE,
+                    "Must set 8 GB logical EOF on NTFS sparse file without allocating 8 GB");
+
+        auto writeSparseAt = [&](uint64_t byteOff, const void *buf, DWORD len) -> bool {
+            LARGE_INTEGER pos{};
+            pos.QuadPart = static_cast<LONGLONG>(byteOff);
+            if (!SetFilePointerEx(hSparse, pos, nullptr, FILE_BEGIN)) return false;
+            DWORD written = 0;
+            return WriteFile(hSparse, buf, len, &written, nullptr) != FALSE && written == len;
+        };
+
+        /* 1) Write Superblock at +1024 (32-bit GDT `desc_sz = 32`, no INCOMPAT_64BIT, matching Redmi Note 9!) */
+        Ext4SuperBlock sb{};
+        sb.s_inodes_count = static_cast<uint32_t>(kGroupCount * kInodesPerGroup);
+        sb.s_blocks_count_lo = static_cast<uint32_t>(kTotalBlocks);
+        sb.s_first_data_block = 0;
+        sb.s_log_block_size = 2; /* 4096 */
+        sb.s_blocks_per_group = static_cast<uint32_t>(kBlocksPerGroup);
+        sb.s_inodes_per_group = static_cast<uint32_t>(kInodesPerGroup);
+        sb.s_magic = EXT4_SUPER_MAGIC;
+        sb.s_rev_level = 1;
+        sb.s_first_ino = 11;
+        sb.s_inode_size = 256;
+        sb.s_desc_size = 32;
+        sb.s_feature_incompat = EXT4_FEATURE_INCOMPAT_FILETYPE |
+                                EXT4_FEATURE_INCOMPAT_EXTENTS |
+                                EXT4_FEATURE_INCOMPAT_ENCRYPT; /* 0x10042 — exact Redmi Note 9 flags */
+        TEST_ASSERT(writeSparseAt(1024ULL, &sb, sizeof(sb)), "Write Ext4 superblock");
+
+        /* 2) Write 32-byte Group Descriptors for Group 0 (root ino=2) and Group 48 (6.0 GB offset) */
+        std::vector<uint8_t> gdtBlk(kBlk, 0);
+        /* Group 0 @ offset 0: bg_inode_table_lo = 2 */
+        writeLe32(gdtBlk.data() + 0 * 32 + 8, 2U);
+        /* Group 48 @ offset 48 * 32: bg_inode_table_lo = kHighInodeTableBlk */
+        writeLe32(gdtBlk.data() + kHighGroup * 32 + 8, kHighInodeTableBlk);
+        TEST_ASSERT(writeSparseAt(1ULL * kBlk, gdtBlk.data(), static_cast<DWORD>(gdtBlk.size())),
+                    "Write 32-bit Group Descriptor Table");
+
+        /* Prepare fscrypt v2 key & external xattr blocks (`i_file_acl_lo`) */
+        uint8_t gdeMk64[64];
+        for (int i = 0; i < 64; ++i) gdeMk64[i] = static_cast<uint8_t>(0x91 + (i & 0x3F));
+        const QByteArray gdeBa(reinterpret_cast<const char *>(gdeMk64), 64);
+        const QByteArray gdeId16 = CFscryptKeyring::computeV2KeyIdentifier(gdeMk64, 64);
+
+        const uint8_t dirNonce[16]  = {0xE1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
+        const uint8_t fileNonce[16] = {0xF2,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
+        const auto dirCtx  = makeFscryptV2Xattr(gdeId16, dirNonce);
+        const auto fileCtx = makeFscryptV2Xattr(gdeId16, fileNonce);
+
+        auto buildExternalXattrBlock = [&](const FscryptContextV2Disk &fctx) {
+            std::vector<uint8_t> xblk(kBlk, 0);
+            writeLe32(xblk.data() + 0, EXT4_XATTR_MAGIC); /* h_magic = 0xEA020000 */
+            writeLe32(xblk.data() + 4, 1U);               /* h_refcount = 1 */
+            writeLe32(xblk.data() + 8, 1U);               /* h_blocks = 1 */
+            auto *xe = reinterpret_cast<Ext4XattrEntry *>(xblk.data() + 32);
+            xe->e_name_len = 1;
+            xe->e_name_index = EXT4_XATTR_INDEX_ENCRYPTION; /* 9 */
+            xe->e_value_offs = 256; /* relative to start of external xattr block! */
+            xe->e_value_size = sizeof(FscryptContextV2Disk);
+            xblk[32 + 16] = 'c';
+            std::memcpy(xblk.data() + 256, &fctx, sizeof(fctx));
+            return xblk;
+        };
+
+        const auto dirAclBytes  = buildExternalXattrBlock(dirCtx);
+        const auto fileAclBytes = buildExternalXattrBlock(fileCtx);
+        TEST_ASSERT(writeSparseAt(static_cast<uint64_t>(kUnencDirAclBlk) * kBlk, dirAclBytes.data(), kBlk),
+                    "Write external xattr block for /unencrypted beyond 6 GB");
+        TEST_ASSERT(writeSparseAt(static_cast<uint64_t>(kEncFileAclBlk) * kBlk, fileAclBytes.data(), kBlk),
+                    "Write external xattr block for encrypted key file beyond 6 GB");
+
+        auto makeExtentInode256 = [&](uint16_t mode, uint32_t sizeLo, uint32_t dataBlk,
+                                      uint32_t aclBlk, bool encrypted) {
+            std::vector<uint8_t> raw(256, 0);
+            auto *d = reinterpret_cast<Ext4InodeDisk *>(raw.data());
+            d->i_mode = mode;
+            d->i_size_lo = sizeLo;
+            d->i_links_count = 1;
+            d->i_blocks_lo = 8;
+            d->i_flags = EXT4_EXTENTS_FL | (encrypted ? EXT4_ENCRYPT_FL : 0U);
+            d->i_file_acl_lo = aclBlk;
+            d->i_extra_isize = 32;
+            auto *eh = reinterpret_cast<Ext4ExtentHeader *>(d->i_block);
+            eh->eh_magic = EXT4_EXTENT_MAGIC;
+            eh->eh_entries = 1;
+            eh->eh_max = 4;
+            eh->eh_depth = 0;
+            auto *ex = reinterpret_cast<Ext4Extent *>(reinterpret_cast<uint8_t *>(d->i_block) + 12);
+            ex->ee_block = 0;
+            ex->ee_len = 1;
+            ex->ee_start_lo = dataBlk;
+            return raw;
+        };
+
+        /* 3) Root Inode #2 in Group 0 -> Block 8 (plaintext directory containing "unencrypted" -> kUnencDirIno) */
+        const auto rootInoBytes = makeExtentInode256(0x41ED, kBlk, 8U, 0U, false);
+        TEST_ASSERT(writeSparseAt(2ULL * kBlk + (EXT4_ROOT_INO - 1ULL) * 256ULL, rootInoBytes.data(), 256),
+                    "Write Root Inode #2");
+
+        std::vector<uint8_t> rootDirBlk(kBlk, 0);
+        auto *rDot = reinterpret_cast<Ext4DirEntry2 *>(rootDirBlk.data() + 0);
+        rDot->inode = 2; rDot->rec_len = 12; rDot->name_len = 1; rDot->file_type = 2;
+        rootDirBlk[8] = '.';
+        auto *rDotDot = reinterpret_cast<Ext4DirEntry2 *>(rootDirBlk.data() + 12);
+        rDotDot->inode = 2; rDotDot->rec_len = 12; rDotDot->name_len = 2; rDotDot->file_type = 2;
+        rootDirBlk[20] = '.'; rootDirBlk[21] = '.';
+        const std::string unencName = "unencrypted";
+        auto *rUnenc = reinterpret_cast<Ext4DirEntry2 *>(rootDirBlk.data() + 24);
+        rUnenc->inode = kUnencDirIno;
+        rUnenc->rec_len = static_cast<uint16_t>(kBlk - 24);
+        rUnenc->name_len = static_cast<uint8_t>(unencName.size());
+        rUnenc->file_type = 2;
+        std::memcpy(rootDirBlk.data() + 32, unencName.data(), unencName.size());
+        TEST_ASSERT(writeSparseAt(8ULL * kBlk, rootDirBlk.data(), kBlk), "Write Root directory block");
+
+        /* 4) High-offset Group 48 (> 6.0 GB) Inodes & Encrypted File Data */
+        const std::string secretFileName = "encrypted_key_merlin_6gb.bin";
+        const std::string secretPayload  = "REDMI_NOTE9_SPARSE_6GB_OFFSET_EXTERNAL_XATTR_DECRYPT_OK!";
+
+        const auto dirCtsKey = deriveLinuxFscryptV2Subkey(gdeMk64, 2, dirNonce, 32);
+        std::vector<uint8_t> padName(((secretFileName.size() + 15u) / 16u) * 16u, 0);
+        std::memcpy(padName.data(), secretFileName.data(), secretFileName.size());
+        std::vector<uint8_t> encFileName(padName.size(), 0);
+        uint8_t zeroIv[16] = {0};
+        qunlocking_cng::aesCbcCtsCrypt(true, dirCtsKey.data(), 32, zeroIv,
+                                       padName.data(), padName.size(),
+                                       encFileName.data(), encFileName.size());
+
+        const auto fileXtsKey = deriveLinuxFscryptV2Subkey(gdeMk64, 2, fileNonce, 64);
+        std::vector<uint8_t> plainDataBlk(kBlk, 0);
+        std::memcpy(plainDataBlk.data(), secretPayload.data(), secretPayload.size());
+        std::vector<uint8_t> cipherDataBlk(kBlk, 0);
+        uint8_t tweak0[16] = {0};
+        qunlocking_cng::aesXtsCrypt(true, fileXtsKey.data(), 64, tweak0,
+                                    plainDataBlk.data(), kBlk,
+                                    cipherDataBlk.data(), kBlk);
+        TEST_ASSERT(writeSparseAt(static_cast<uint64_t>(kEncFileDataBlk) * kBlk, cipherDataBlk.data(), kBlk),
+                    "Write encrypted file block at > 6 GB physical offset");
+
+        std::vector<uint8_t> subDirBlk(kBlk, 0);
+        auto *sDot = reinterpret_cast<Ext4DirEntry2 *>(subDirBlk.data() + 0);
+        sDot->inode = kUnencDirIno; sDot->rec_len = 12; sDot->name_len = 1; sDot->file_type = 2;
+        subDirBlk[8] = '.';
+        auto *sDotDot = reinterpret_cast<Ext4DirEntry2 *>(subDirBlk.data() + 12);
+        sDotDot->inode = 2; sDotDot->rec_len = 12; sDotDot->name_len = 2; sDotDot->file_type = 2;
+        subDirBlk[20] = '.'; subDirBlk[21] = '.';
+        auto *sChild = reinterpret_cast<Ext4DirEntry2 *>(subDirBlk.data() + 24);
+        sChild->inode = kEncFileIno;
+        sChild->rec_len = static_cast<uint16_t>(kBlk - 24);
+        sChild->name_len = static_cast<uint8_t>(encFileName.size());
+        sChild->file_type = 1;
+        std::memcpy(subDirBlk.data() + 32, encFileName.data(), encFileName.size());
+        TEST_ASSERT(writeSparseAt(static_cast<uint64_t>(kUnencDirDataBlk) * kBlk, subDirBlk.data(), kBlk),
+                    "Write /unencrypted directory block at > 6 GB physical offset");
+
+        const auto unencDirInoBytes = makeExtentInode256(0x41ED, kBlk, kUnencDirDataBlk, kUnencDirAclBlk, true);
+        const auto encFileInoBytes  = makeExtentInode256(0x81A4, static_cast<uint32_t>(secretPayload.size()),
+                                                         kEncFileDataBlk, kEncFileAclBlk, true);
+        const uint64_t highItBase = static_cast<uint64_t>(kHighInodeTableBlk) * kBlk;
+        TEST_ASSERT(writeSparseAt(highItBase + 0ULL * 256ULL, unencDirInoBytes.data(), 256),
+                    "Write /unencrypted inode in Group 48 (> 6 GB)");
+        TEST_ASSERT(writeSparseAt(highItBase + 1ULL * 256ULL, encFileInoBytes.data(), 256),
+                    "Write encrypted file inode in Group 48 (> 6 GB)");
+
+        CloseHandle(hSparse);
+
+        /* Verify actual allocated disk usage is tiny (< 4 MB) despite 8 GB logical size! */
+        DWORD highComp = 0;
+        DWORD lowComp = GetCompressedFileSizeW(sparsePath.c_str(), &highComp);
+        const uint64_t allocatedBytes = (static_cast<uint64_t>(highComp) << 32) | lowComp;
+        TEST_ASSERT(allocatedBytes < 4ULL * 1024ULL * 1024ULL,
+                    "8 GB NTFS Sparse image must consume < 4 MB of actual disk blocks");
+
+        /* Mount the 8 GB NTFS Sparse image from disk via CPhysicalImageSource + CHostReeFilesystemBridge */
+        qunlocking::CPhysicalImageSource sparseSrc;
+        TEST_ASSERT(sparseSrc.openImageFile(QString::fromUtf8(sparsePath.u8string().c_str())),
+                    "CPhysicalImageSource::openImageFile must mount 8 GB NTFS Sparse Ext4 userdata.img");
+        sparseSrc.addFbeRawMasterKey(gdeBa);
+        sparseSrc.initAndroidDecrypt();
+
+        qunlocking::CHostReeFilesystemBridge sparseBridge((tmpRoot / "empty_host2").u8string());
+        sparseBridge.attachPhysicalMount("/data", &sparseSrc);
+
+        const auto subList = sparseBridge.listDirectoryEntries("/data/unencrypted");
+        bool sawHighOffsetFile = false;
+        for (const auto &n : subList) {
+            if (n == secretFileName) sawHighOffsetFile = true;
+        }
+        TEST_ASSERT(sawHighOffsetFile,
+                    "Must list & decrypt filename from Group 48 (> 6 GB offset) with external xattr block");
+
+        std::string readHighPayload;
+        TEST_ASSERT(sparseBridge.readFileBytes("/data/unencrypted/" + secretFileName, &readHighPayload),
+                    "Must read & decrypt file payload at > 6 GB physical offset from NTFS Sparse image");
+        TEST_ASSERT(readHighPayload == secretPayload,
+                    "Decrypted payload at > 6 GB physical offset must match byte-for-byte");
+#endif
     }
 
     pkgDb->closeDatabase();

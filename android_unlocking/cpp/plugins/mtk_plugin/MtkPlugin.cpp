@@ -188,6 +188,51 @@ bool isDryRunEnabled() {
     return (env && env[0] == '1');
 }
 
+int runProcessWithLiveTee(const std::string &cmdLine,
+                          const std::filesystem::path &logFile) {
+    /* Stream child stdout+stderr live in raw chunks (`std::fread`) rather than `std::fgets`
+     * because carriage-return (`\r`) progress bars emit tens of thousands of updates without `\n`! */
+    std::string pipeCmd = cmdLine + " 2>&1";
+    FILE *pipe = _popen(pipeCmd.c_str(), "rb");
+    if (!pipe) {
+        return -1;
+    }
+    std::ofstream ofs(logFile, std::ios::binary | std::ios::trunc);
+    char buf[1024];
+    while (true) {
+        size_t got = std::fread(buf, 1, sizeof(buf), pipe);
+        if (got == 0) {
+            break;
+        }
+        std::fwrite(buf, 1, got, stdout);
+        std::fflush(stdout);
+        if (ofs.is_open()) {
+            ofs.write(buf, static_cast<std::streamsize>(got));
+        }
+    }
+    if (ofs.is_open()) {
+        ofs.flush();
+    }
+    return _pclose(pipe);
+}
+
+std::string buildSerialFlagSuffix(const std::string &baseClientCmd) {
+    /* Use libusb + UsbDk backend by default so USB control transfers on `0E8D:0003`
+     * work directly without `COMx` serial driver conflicts; pass `--serialport` only
+     * when `QUNLOCKING_MTK_SERIALPORT` is explicitly requested. */
+    if (toLowerAscii(baseClientCmd).find("--serialport") != std::string::npos) {
+        return std::string();
+    }
+    const char *explicitCom = std::getenv("QUNLOCKING_MTK_SERIALPORT");
+    if (explicitCom && explicitCom[0] != '\0') {
+        std::string portTok(explicitCom);
+        if (isSafeIdentifierToken(portTok)) {
+            return " --serialport " + portTok;
+        }
+    }
+    return std::string();
+}
+
 int executeGuardedReadOnlyMtkCommand(const std::string &baseClientCmd,
                                      const std::string &verb,
                                      const std::string &partitionTarget,
@@ -201,11 +246,15 @@ int executeGuardedReadOnlyMtkCommand(const std::string &baseClientCmd,
         return -1;
     }
 
+    const std::string serialFlag = buildSerialFlagSuffix(baseClientCmd);
+    /* Place `--serialport` AFTER the subcommand (`mtk.py r ... --serialport [PORT]`)
+     * because in `mtk.py` `--serialport` takes an optional `nargs='?'` value and placing
+     * bare `--serialport` before `r` causes Python `argparse` to consume `r` as the port name! */
     std::string fullCmd;
     if (verb == "printgpt") {
-        fullCmd = baseClientCmd + " printgpt > \"" + outU8 + "\" 2>&1";
+        fullCmd = baseClientCmd + " printgpt" + serialFlag;
     } else {
-        fullCmd = baseClientCmd + " r " + partitionTarget + " \"" + outU8 + "\"";
+        fullCmd = baseClientCmd + " r " + partitionTarget + " \"" + outU8 + "\"" + serialFlag;
     }
 
     /* Append immutable audit record in staging/bundle directory */
@@ -224,8 +273,15 @@ int executeGuardedReadOnlyMtkCommand(const std::string &baseClientCmd,
         return 0;
     }
 
-    std::printf("[READ-ONLY GUARD OK] Executing: %s\n", fullCmd.c_str());
-    return std::system(fullCmd.c_str());
+    std::printf("[READ-ONLY GUARD OK] Pre-warmed USB/VCOM listener ready: %s\n", fullCmd.c_str());
+    std::fflush(stdout);
+    if (verb == "printgpt") {
+        return runProcessWithLiveTee(fullCmd, hostOutFile);
+    }
+    std::filesystem::path stepLog = auditDir.empty()
+        ? (hostOutFile.parent_path() / "mtk_read_last.log")
+        : (auditDir / "mtk_read_last.log");
+    return runProcessWithLiveTee(fullCmd, stepLog);
 }
 
 int executeGuardedReadOnlyMtkBatchRead(const std::string &baseClientCmd,
@@ -251,7 +307,8 @@ int executeGuardedReadOnlyMtkBatchRead(const std::string &baseClientCmd,
         joinedFiles += "\"" + outU8 + "\"";
     }
 
-    std::string fullCmd = baseClientCmd + " r " + joinedParts + " " + joinedFiles;
+    const std::string serialFlag = buildSerialFlagSuffix(baseClientCmd);
+    std::string fullCmd = baseClientCmd + " r " + joinedParts + " " + joinedFiles + " --generatekeys" + serialFlag;
     if (!auditDir.empty()) {
         std::error_code ec;
         std::filesystem::create_directories(auditDir, ec);
@@ -265,8 +322,12 @@ int executeGuardedReadOnlyMtkBatchRead(const std::string &baseClientCmd,
         std::printf("[READ-ONLY DRY-RUN] Would execute single-session batch read:\n  %s\n", fullCmd.c_str());
         return 0;
     }
-    std::printf("[READ-ONLY GUARD OK] Executing single-session batch read:\n  %s\n", fullCmd.c_str());
-    return std::system(fullCmd.c_str());
+    std::printf("[READ-ONLY GUARD OK] Pre-warmed single-session batch listener ready:\n  %s\n", fullCmd.c_str());
+    std::fflush(stdout);
+    std::filesystem::path batchLog = auditDir.empty()
+        ? (outFiles[0].parent_path() / "mtk_batch_read.log")
+        : (auditDir / "mtk_batch_read.log");
+    return runProcessWithLiveTee(fullCmd, batchLog);
 }
 /* Auto-detect TEE implementation ID from binary `tee1.img` / `tee2.img` / trustlet signatures */
 int32_t detectTeeTypeFromBinary(const uint8_t *data, size_t len, int32_t fallback) {
@@ -521,18 +582,49 @@ public:
         };
         if (startsWithNoCase(port, "mtkclient") || (envCmd && envCmd[0] != '\0')) {
             m_mtkClientCmd = (envCmd && envCmd[0] != '\0') ? std::string(envCmd) : resolveAutoMtkClientCmd();
+            /* Optional `mtkclient:COM4` suffix passes explicit VCOM port */
+            if (startsWithNoCase(port, "mtkclient:") && port.size() > 10) {
+                std::string subPort = port.substr(10);
+                if (isSafeIdentifierToken(subPort)) {
+                    _putenv_s("QUNLOCKING_MTK_SERIALPORT", subPort.c_str());
+                }
+            }
             std::error_code ec;
-            m_bundleDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtkclient_staging";
+            /* Write directly to `QUNLOCKING_MTK_OUT_DIR` (e.g. `F:\...\bundles\redmi_note9`) when set
+             * so large `userdata.img` (~110 GB) never fills `C:\Temp` and never needs copying twice! */
+            const char *directOutEnv = std::getenv("QUNLOCKING_MTK_OUT_DIR");
+            if (directOutEnv && directOutEnv[0] != '\0') {
+                m_bundleDir = std::filesystem::u8path(directOutEnv);
+            } else {
+                m_bundleDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtkclient_staging";
+            }
             std::filesystem::create_directories(m_bundleDir, ec);
+            /* Stale-artifact cleanup policy:
+             *  - default temp staging dir: always clean (unless QUNLOCKING_KEEP_STAGING=1);
+             *  - direct output dir (`QUNLOCKING_MTK_OUT_DIR`): clean only when the caller
+             *    explicitly asks for a fresh single-pass run (`--fresh` / `QUNLOCKING_MTK_FRESH=1`),
+             *    so EVERY partition is re-read from offset 0 in ONE BROM session instead of
+             *    resuming partial files across runs. `readonly_audit.log` (append-only audit
+             *    trail) always survives the wipe. */
+            const char *keepStaged = std::getenv("QUNLOCKING_KEEP_STAGING");
+            const char *freshEnv = std::getenv("QUNLOCKING_MTK_FRESH");
+            const bool freshRequested = (freshEnv && freshEnv[0] == '1');
+            const bool directOut = (directOutEnv && directOutEnv[0] != '\0');
+            const bool wipeStale = directOut ? freshRequested : (!keepStaged || keepStaged[0] != '1');
+            if (!isDryRunEnabled() && wipeStale) {
+                for (const auto &entry : std::filesystem::directory_iterator(m_bundleDir, ec)) {
+                    if (entry.is_regular_file(ec) && entry.path().filename() != "readonly_audit.log") {
+                        std::filesystem::remove(entry.path(), ec);
+                    }
+                }
+            }
             m_mode = Mode::MtkClientBridge;
             m_hwCode = 0x0707;
             m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
-            m_connected = runMtkClientPrintGpt();
-            if (!m_connected) {
-                /* Check if staging dir already has pre-extracted files */
-                loadBundleMetadata(m_bundleDir);
-                m_connected = !m_partitions.empty();
-            }
+            /* Run single-session batch read directly during `connectDevice` so Python is already
+             * pre-warmed BEFORE cable plug and extracts all keymaster/metadata partitions in ONE
+             * single handshake without dropping back to battery charging between processes! */
+            m_connected = runMtkClientSingleSessionAcquire();
             queryProviderAssets();
             return m_connected;
         }
@@ -607,11 +699,8 @@ public:
             if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
                 std::filesystem::path rpmbFile = m_bundleDir / "rpmb.bin";
                 std::error_code ec;
-                if (m_mode == Mode::MtkClientBridge &&
-                    (isDryRunEnabled() || !std::filesystem::is_regular_file(rpmbFile, ec))) {
-                    executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "r", "rpmb", rpmbFile, m_bundleDir);
-                }
                 if (isDryRunEnabled()) {
+                    executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "r", "rpmb", rpmbFile, m_bundleDir);
                     static const uint8_t kDryRpmb[16] = {'D','R','Y','_','R','U','N','_','R','P','M','B','_','O','K','!'};
                     return callback->onDataChunk(kDryRpmb, sizeof(kDryRpmb));
                 }
@@ -629,41 +718,33 @@ public:
 
         if (regionType == 0U) { /* Full physical dump or selective metadata partitions */
             if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
+                const char *dumpUserEnv = std::getenv("QUNLOCKING_MTK_DUMP_USERDATA");
+                const bool dumpFullUserdata = (dumpUserEnv && dumpUserEnv[0] == '1');
+
+                if (m_mode == Mode::MtkClientBridge) {
+                    if (isDryRunEnabled()) {
+                        for (const auto &p : m_partitions) {
+                            if (!dumpFullUserdata && p.name == "userdata") continue;
+                            callback->onDataChunk(reinterpret_cast<const uint8_t *>(p.name.data()), p.name.size());
+                        }
+                        return true;
+                    }
+                    /* When individual `.img` partition files were already written directly into `m_bundleDir`
+                     * on disk, do NOT duplicate 110+ GB into a concatenated `physical.img` file! Instead,
+                     * stream only `gpt.img` (or a small header marker) into `physical.img` so `unlock-fbe`
+                     * mounts `metadata.img` / `md_udc.img` and `userdata.img` directly with zero disk waste. */
+                    inspectExtractedTeeImages(m_bundleDir);
+                    std::error_code ec;
+                    std::filesystem::path gptFile = m_bundleDir / "gpt.img";
+                    if (std::filesystem::is_regular_file(gptFile, ec)) {
+                        return streamFileToCallback(gptFile, callback);
+                    }
+                }
+
                 std::filesystem::path physImg = m_bundleDir / "physical.img";
                 std::error_code ec;
                 if (std::filesystem::is_regular_file(physImg, ec)) {
                     return streamFileToCallback(physImg, callback);
-                }
-                const char *dumpUserEnv = std::getenv("QUNLOCKING_MTK_DUMP_USERDATA");
-                const bool dumpFullUserdata = (dumpUserEnv && dumpUserEnv[0] == '1');
-
-                /* In live MtkClientBridge mode, batch all missing partitions into ONE single `mtk r p1,p2 f1,f2`
-                 * invocation so the device only needs ONE BROM handshake without re-pressing buttons! */
-                if (m_mode == Mode::MtkClientBridge) {
-                    std::vector<std::string> batchNames;
-                    std::vector<std::filesystem::path> batchOutFiles;
-                    for (const auto &p : m_partitions) {
-                        if (!dumpFullUserdata && p.name == "userdata") continue;
-                        std::filesystem::path fImg = m_bundleDir / (p.name + ".img");
-                        std::filesystem::path fBin = m_bundleDir / (p.name + ".bin");
-                        std::filesystem::path fRaw = m_bundleDir / p.name;
-                        if (isDryRunEnabled() ||
-                            (!std::filesystem::is_regular_file(fImg, ec) &&
-                             !std::filesystem::is_regular_file(fBin, ec) &&
-                             !std::filesystem::is_regular_file(fRaw, ec))) {
-                            batchNames.push_back(p.name);
-                            batchOutFiles.push_back(fImg);
-                        }
-                    }
-                    if (!batchNames.empty()) {
-                        executeGuardedReadOnlyMtkBatchRead(m_mtkClientCmd, batchNames, batchOutFiles, m_bundleDir);
-                    }
-                    if (isDryRunEnabled()) {
-                        for (const auto &n : batchNames) {
-                            callback->onDataChunk(reinterpret_cast<const uint8_t *>(n.data()), n.size());
-                        }
-                        return true;
-                    }
                 }
 
                 size_t dumpedCount = 0;
@@ -704,17 +785,10 @@ public:
             std::filesystem::path p1 = m_bundleDir / (partitionName + ".img");
             std::filesystem::path p2 = m_bundleDir / (partitionName + ".bin");
             std::filesystem::path p3 = m_bundleDir / partitionName;
-            if (m_mode == Mode::MtkClientBridge &&
-                (isDryRunEnabled() ||
-                 (!std::filesystem::is_regular_file(p1, ec) &&
-                  !std::filesystem::is_regular_file(p2, ec) &&
-                  !std::filesystem::is_regular_file(p3, ec)))) {
-                executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "r", partitionName, p1, m_bundleDir);
-                if (isDryRunEnabled()) {
-                    return callback->onDataChunk(
-                        reinterpret_cast<const uint8_t *>(partitionName.data()),
-                        partitionName.size());
-                }
+            if (m_mode == Mode::MtkClientBridge && isDryRunEnabled()) {
+                return callback->onDataChunk(
+                    reinterpret_cast<const uint8_t *>(partitionName.data()),
+                    partitionName.size());
             }
             if (std::filesystem::is_regular_file(p1, ec)) return streamFileToCallback(p1, callback);
             if (std::filesystem::is_regular_file(p2, ec)) return streamFileToCallback(p2, callback);
@@ -829,7 +903,54 @@ private:
             m_partitions.push_back({"physical", 0ULL, sz, 0U});
         }
 
-        /* Auto-detect TEE implementation from tee1.img / tee2.img binary header before keys.json override */
+        /* Import `hwparam.json` generated by `--generatekeys` (contains `meid`, `rpmbkey`, `fdekey`, `kmkey`, `mtee`, ...) */
+        std::filesystem::path hwParamPath = dir / "hwparam.json";
+        if (!std::filesystem::is_regular_file(hwParamPath, ec)) {
+            std::filesystem::path cwdHwParam = std::filesystem::current_path(ec) / "hwparam.json";
+            if (std::filesystem::is_regular_file(cwdHwParam, ec)) {
+                std::filesystem::copy_file(cwdHwParam, hwParamPath,
+                                           std::filesystem::copy_options::overwrite_existing, ec);
+            }
+        }
+        if (std::filesystem::is_regular_file(hwParamPath, ec)) {
+            std::ifstream ifs(hwParamPath, std::ios::binary);
+            std::string content((std::istreambuf_iterator<char>(ifs)),
+                                 std::istreambuf_iterator<char>());
+            QJsonDocument doc = QJsonDocument::fromJson(
+                QByteArray(content.data(), static_cast<int>(content.size())));
+            if (doc.isObject()) {
+                QJsonObject root = doc.object();
+                QString hwStr = root.value("hwcode").toString();
+                if (!hwStr.isEmpty()) {
+                    unsigned long parsed = std::strtoul(qstrToStd(hwStr).c_str(), nullptr, 0);
+                    if (parsed > 0 && parsed <= 0xFFFFUL) {
+                        m_hwCode = static_cast<uint16_t>(parsed);
+                    }
+                }
+                QString meidHex = root.value("meid").toString();
+                if (!meidHex.isEmpty()) {
+                    QByteArray raw = QByteArray::fromHex(meidHex.toLatin1());
+                    if (raw.size() >= 16) {
+                        std::memcpy(m_hwRootKey, raw.constData(), 16);
+                    }
+                }
+                auto cacheHexKey = [&](uint32_t mappedType, const char *fieldName) {
+                    QString hexVal = root.value(fieldName).toString();
+                    if (!hexVal.isEmpty()) {
+                        QByteArray kb = QByteArray::fromHex(hexVal.toLatin1());
+                        if (!kb.isEmpty()) {
+                            m_preloadedKeys[mappedType] = kb;
+                        }
+                    }
+                };
+                cacheHexKey(1U, "fdekey");
+                cacheHexKey(2U, "kmkey");
+                cacheHexKey(2U, "mtee");
+                cacheHexKey(3U, "rpmbkey");
+                cacheHexKey(4U, "mirpmbkey");
+                cacheHexKey(5U, "mtee3");
+            }
+        }
         inspectExtractedTeeImages(dir);
 
         std::filesystem::path keysPath = dir / "keys.json";
@@ -876,31 +997,13 @@ private:
         }
     }
 
-    bool runMtkClientPrintGpt() {
-        std::filesystem::path gptLog = m_bundleDir / "printgpt.txt";
-        int rc = executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "printgpt", "", gptLog, m_bundleDir);
-        if (rc != 0) {
-            return false;
-        }
-        if (isDryRunEnabled()) {
-            /* Populate representative read-only partition plan for dry-run inspection */
-            m_partitions.clear();
-            static const char *const kDryParts[] = {
-                "metadata", "tee1", "vbmeta", "nvcfg", "protect1", "userdata"
-            };
-            uint64_t off = 0;
-            for (const char *name : kDryParts) {
-                m_partitions.push_back({name, off, 4096ULL, 0U});
-                off += 4096ULL;
-            }
-            return true;
-        }
-        std::ifstream ifs(gptLog);
+    bool parseHwCodeAndPartitionsFromLog(const std::filesystem::path &logPath) {
+        std::ifstream ifs(logPath);
+        if (!ifs.is_open()) return false;
         std::string line;
         uint64_t off = 0;
         while (std::getline(ifs, line)) {
             std::string low = toLowerAscii(line);
-            /* Auto-parse dynamic MediaTek HW code (e.g. `HW code: 0x766` or `hwcode: 0x0707`) */
             size_t hwPos = low.find("hw code");
             if (hwPos == std::string::npos) hwPos = low.find("hwcode");
             if (hwPos != std::string::npos) {
@@ -912,8 +1015,6 @@ private:
                     }
                 }
             }
-
-            /* Match `mtkclient` GPT lines containing forensic/keymaster partition names */
             static const char *const kKnownParts[] = {
                 "metadata", "md_udc", "tee1", "tee2", "teecfg",
                 "nvcfg", "nvdata", "protect1", "protect2",
@@ -932,6 +1033,136 @@ private:
                 }
             }
         }
+        return !m_partitions.empty();
+    }
+
+    bool runMtkClientSingleSessionAcquire() {
+        const char *dumpUserEnv = std::getenv("QUNLOCKING_MTK_DUMP_USERDATA");
+        const bool dumpFullUserdata = (dumpUserEnv && dumpUserEnv[0] == '1');
+        const char *surgicalEnv = std::getenv("QUNLOCKING_MTK_SURGICAL_KEYS");
+        const bool surgicalUserdata = (!dumpFullUserdata && surgicalEnv && surgicalEnv[0] == '1');
+
+#if defined(_WIN32)
+        if (surgicalUserdata) {
+            _putenv_s("QUNLOCKING_SURGICAL_USERDATA", "1");
+        } else {
+            _putenv_s("QUNLOCKING_SURGICAL_USERDATA", "0");
+        }
+#endif
+
+        std::vector<std::string> candidateParts = {
+            "gpt", "md_udc", "metadata", "tee1", "tee2", "vbmeta", "nvcfg", "nvdata", "protect1", "seccfg"
+        };
+        if (dumpFullUserdata || surgicalUserdata) {
+            candidateParts.push_back("userdata");
+        }
+
+        /* Snapshot on-disk size of all candidate images so a zero-progress attempt (deterministic
+         * cable/link problem) can stop the auto-retry loop instead of spinning forever. */
+        const auto sumCandidateImgBytes = [&]() -> uint64_t {
+            std::error_code sec;
+            uint64_t total = 0;
+            for (const auto &p : candidateParts) {
+                const std::filesystem::path fImg = m_bundleDir / (p + ".img");
+                if (std::filesystem::is_regular_file(fImg, sec)) {
+                    total += std::filesystem::file_size(fImg, sec);
+                }
+            }
+            return total;
+        };
+
+        /* Bounded auto-retry: a mid-packet USB stall can still abort a batch run even with the
+         * per-partition recovery inside mtkclient (`status()` short-read guard + clear_halt).
+         * Each re-run re-handshakes BROM and mtkclient's `readflash()` resumes partial partitions
+         * from their 64 KB-aligned on-disk size, so transient link errors self-heal within ONE
+         * `acquire-device` invocation. Stops early when an attempt produced no on-disk progress. */
+        const int kMaxAcquireAttempts = 3;
+        int rc = -1;
+        for (int attempt = 0; attempt < kMaxAcquireAttempts; ++attempt) {
+            /* Skip re-reading partitions already extracted completely on disk (> 0 bytes)
+             * so resumed runs proceed straight to remaining partitions (e.g. `userdata`)! */
+            std::error_code ec;
+            std::vector<std::string> targetParts;
+            std::vector<std::filesystem::path> outFiles;
+            for (const auto &p : candidateParts) {
+                std::filesystem::path fImg = m_bundleDir / (p + ".img");
+                if (!isDryRunEnabled() &&
+                    std::filesystem::is_regular_file(fImg, ec) &&
+                    std::filesystem::file_size(fImg, ec) >= 65536ULL &&
+                    p != "tee2" && p != "userdata") {
+                    continue;
+                }
+                /* Also skip `tee2` if its size already matches `tee1` (5 MB) */
+                if (!isDryRunEnabled() && p == "tee2" &&
+                    std::filesystem::is_regular_file(fImg, ec) &&
+                    std::filesystem::file_size(fImg, ec) >= 5242880ULL) {
+                    continue;
+                }
+                /* When switching from an aborted partial sequential userdata dump (< 1 GB non-sparse)
+                 * to `--surgical-keys`, remove the small prefix file; if an NTFS Sparse `userdata.img`
+                 * of full partition size already exists, keep it so `surgical_userdata.py` resumes
+                 * instantly from `FSCTL_QUERY_ALLOCATED_RANGES` without re-reading completed USB blocks! */
+                if (!isDryRunEnabled() && p == "userdata" && surgicalUserdata &&
+                    std::filesystem::is_regular_file(fImg, ec)) {
+                    bool isSparseAttr = false;
+#if defined(_WIN32)
+                    DWORD attrs = GetFileAttributesW(fImg.c_str());
+                    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_SPARSE_FILE) != 0) {
+                        isSparseAttr = true;
+                    }
+#endif
+                    if (!isSparseAttr) {
+                        std::filesystem::remove(fImg, ec);
+                    }
+                }
+                targetParts.push_back(p);
+                outFiles.push_back(fImg);
+            }
+            if (targetParts.empty()) {
+                loadBundleMetadata(m_bundleDir);
+                return !m_partitions.empty();
+            }
+
+            const uint64_t bytesBefore = sumCandidateImgBytes();
+            if (attempt > 0) {
+                std::printf("[MTK-BRIDGE] Retry %d/%d after non-zero exit: resuming partial partitions from on-disk state\n",
+                            attempt + 1, kMaxAcquireAttempts - 1);
+                std::fflush(stdout);
+            }
+            rc = executeGuardedReadOnlyMtkBatchRead(m_mtkClientCmd, targetParts, outFiles, m_bundleDir);
+
+            if (isDryRunEnabled()) {
+                m_partitions.clear();
+                uint64_t off = 0;
+                for (const auto &name : targetParts) {
+                    m_partitions.push_back({name, off, 4096ULL, 0U});
+                    off += 4096ULL;
+                }
+                return (rc == 0);
+            }
+            if (rc == 0) {
+                break;
+            }
+
+            const uint64_t bytesAfter = sumCandidateImgBytes();
+            if (bytesAfter <= bytesBefore) {
+                std::fprintf(stderr, "[MTK-BRIDGE] Attempt %d wrote no new bytes (%llu total on disk); "
+                                     "stopping auto-retry — check USB cable/port and re-run to resume.\n",
+                             attempt + 1, static_cast<unsigned long long>(bytesAfter));
+                break;
+            }
+            std::fprintf(stderr, "[MTK-BRIDGE] Batch read exited with code %d after +%.1f MB; re-handshaking BROM to resume...\n",
+                         rc, static_cast<double>(bytesAfter - bytesBefore) / (1024.0 * 1024.0));
+        }
+
+        if (rc != 0) {
+            std::fprintf(stderr, "[MTK-BRIDGE] Batch read exited with non-zero code (%d). Re-run to resume remaining blocks.\n", rc);
+            return false;
+        }
+
+        /* Parse hwCode (`0x0766`, `0x0707`, ...) from live batch log and load extracted `.img` files */
+        parseHwCodeAndPartitionsFromLog(m_bundleDir / "mtk_batch_read.log");
+        loadBundleMetadata(m_bundleDir);
         return !m_partitions.empty();
     }
 

@@ -5543,68 +5543,46 @@ part2_detail::CryptoExpectedString *FUN_140487420(part2_detail::CryptoExpectedSt
                                                   const MsvcStdString *context,
                                                   const MsvcStdString *hmacKey)
 {
-    MsvcStdString kdfMsg{};
-    part2_detail::initEmptyStr(&kdfMsg);
-
-    auto appendBytes = [&](const void *ptr, uint64_t len) {
-        if (kdfMsg.capacity - kdfMsg.size < len) {
-            FUN_140305a70(&kdfMsg, len, 0, ptr, len);
-        } else {
-            char *dst = part2_detail::strData(&kdfMsg) + kdfMsg.size;
-            kdfMsg.size += len;
-            memmove(dst, ptr, static_cast<size_t>(len));
-            dst[len] = '\0';
-        }
+    auto writeBe32 = [](uint8_t *dst, uint32_t v) {
+        dst[0] = static_cast<uint8_t>((v >> 24) & 0xFFU);
+        dst[1] = static_cast<uint8_t>((v >> 16) & 0xFFU);
+        dst[2] = static_cast<uint8_t>((v >> 8) & 0xFFU);
+        dst[3] = static_cast<uint8_t>(v & 0xFFU);
     };
 
-    auto appendStrObj = [&](const MsvcStdString *s) {
-        appendBytes(part2_detail::strData(s), s->size);
-    };
-
-    /* 1. Counter i = 1 (big-endian 32-bit via std::reverse FUN_140e33af0) */
-    uint32_t counterBe = 1;
-    FUN_140e33af0(&counterBe, reinterpret_cast<uint8_t *>(&counterBe) + 4);
-    MsvcStdString tmpChunk{};
-    FUN_140481480(&tmpChunk, &counterBe, 4);
-    appendStrObj(&tmpChunk);
-    part2_detail::freeStrHeap(&tmpChunk);
-
+    const size_t totalLen = 4 + static_cast<size_t>(label->size) + 1 + static_cast<size_t>(context->size) + 4 + 4;
+    uint8_t *msgBuf = static_cast<uint8_t *>(malloc(totalLen));
+    size_t pos = 0;
+    /* 1. Counter i = 1 (big-endian 32-bit) */
+    writeBe32(msgBuf + pos, 1U);
+    pos += 4;
     /* 2. Label */
-    appendStrObj(label);
-
+    if (label->size > 0) {
+        memcpy(msgBuf + pos, part2_detail::strData(label), static_cast<size_t>(label->size));
+        pos += static_cast<size_t>(label->size);
+    }
     /* 3. Separator 0x00 */
-    uint8_t zeroByte = 0;
-    FUN_140481480(&tmpChunk, &zeroByte, 1);
-    appendStrObj(&tmpChunk);
-    part2_detail::freeStrHeap(&tmpChunk);
-
+    msgBuf[pos++] = 0x00U;
     /* 4. Context */
-    appendStrObj(context);
-
+    if (context->size > 0) {
+        memcpy(msgBuf + pos, part2_detail::strData(context), static_cast<size_t>(context->size));
+        pos += static_cast<size_t>(context->size);
+    }
     /* 5. Context bit-length = (context.size() << 3) in big-endian 32-bit */
-    uint32_t ctxBitsBe = static_cast<uint32_t>(context->size) << 3;
-    FUN_140e33af0(&ctxBitsBe, reinterpret_cast<uint8_t *>(&ctxBitsBe) + 4);
-    FUN_140481480(&tmpChunk, &ctxBitsBe, 4);
-    appendStrObj(&tmpChunk);
-    part2_detail::freeStrHeap(&tmpChunk);
-
+    writeBe32(msgBuf + pos, static_cast<uint32_t>(context->size) << 3);
+    pos += 4;
     /* 6. Output bit-length L = 256 (0x100) in big-endian 32-bit */
-    uint32_t outBitsBe = 0x100;
-    FUN_140e33af0(&outBitsBe, reinterpret_cast<uint8_t *>(&outBitsBe) + 4);
-    FUN_140481480(&tmpChunk, &outBitsBe, 4);
-    appendStrObj(&tmpChunk);
-    part2_detail::freeStrHeap(&tmpChunk);
-
-    part2_detail::RawByteVec msgBytes{nullptr, nullptr, nullptr};
-    FUN_140481650(&msgBytes, &kdfMsg);
+    writeBe32(msgBuf + pos, 0x100U);
+    pos += 4;
 
     unsigned char md[64];
     unsigned int mdLen = 0;
     unsigned char *hmacRes = HMAC(
         EVP_sha256(),
         part2_detail::strData(hmacKey), static_cast<int>(hmacKey->size),
-        msgBytes.begin, static_cast<size_t>(msgBytes.end - msgBytes.begin),
+        msgBuf, pos,
         md, &mdLen);
+    free(msgBuf);
 
     if (hmacRes == nullptr) {
         /* SSO literal: "HMAC failed" (11 bytes: 0x43414d48, 0x69616620, 0x0064656c) */
@@ -5619,8 +5597,6 @@ part2_detail::CryptoExpectedString *FUN_140487420(part2_detail::CryptoExpectedSt
         FUN_140486970(outRes, &digestStr);
     }
 
-    part2_detail::freeRawByteVec(&msgBytes);
-    part2_detail::freeStrHeap(&kdfMsg);
     return outRes;
 }
 

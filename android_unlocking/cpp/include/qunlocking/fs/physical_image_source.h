@@ -97,6 +97,8 @@ public:
     QByteArray addRawFbeMasterKey(const QByteArray &rawKey64,
                                   const QByteArray &optionalV1Descriptor8 = QByteArray());
 
+    void setPartitionStartLba(uint64_t lba);
+
     std::shared_ptr<CFscryptKeyring> sharedKeyring() const { return m_keyring; }
 
     /* FUN_140400590 / FUN_140401180 — Parse Android fstab & init.rc texts */
@@ -181,6 +183,8 @@ public:
     /* Add FBE v1/v2 raw 64-byte master key (auto-computes v2 16-byte HKDF identifier) */
     QByteArray addFbeRawMasterKey(const QByteArray &rawMasterKey64,
                                   const QByteArray &optionalDescriptor8 = QByteArray());
+
+    void setPartitionStartLba(uint64_t lba);
 
     /* FUN_1403a5c80 — Initialize / validate Android decryption state across loaded volumes */
     bool initAndroidDecrypt();

@@ -262,6 +262,18 @@ QByteArray CPhysicalImageSource::addFbeRawMasterKey(const QByteArray &rawMasterK
     return v2Id;
 }
 
+void CPhysicalImageSource::setPartitionStartLba(uint64_t lba)
+{
+    if (!m_d) {
+        return;
+    }
+    for (auto &img : m_d->images) {
+        if (img) {
+            img->setPartitionStartLba(lba);
+        }
+    }
+}
+
 /* [VA: 0x1403a5c80 | MOBILeditForensic.exe.c:586453 | FUN_1403a5c80] */
 bool CPhysicalImageSource::initAndroidDecrypt()
 {

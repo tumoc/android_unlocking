@@ -534,6 +534,18 @@ QByteArray CTskPhysicalImage::addRawFbeMasterKey(const QByteArray &rawKey64,
     return v2Id;
 }
 
+void CTskPhysicalImage::setPartitionStartLba(uint64_t lba)
+{
+    if (m_keyring) {
+        m_keyring->setPartitionStartLba(lba);
+    }
+    for (auto &p : m_partitions) {
+        if (p.filesystem) {
+            p.filesystem->reload();
+        }
+    }
+}
+
 /* [VA: 0x140400590 | MOBILeditForensic.exe.c:653390 | FUN_140400590] */
 std::vector<SFstabMountRecord> CTskPhysicalImage::parseFstabContent(const QByteArray &fstabBytes)
 {

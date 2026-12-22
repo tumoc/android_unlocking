@@ -12,6 +12,8 @@
  *   extract-keys-json --soc <kirin|mtk|unisoc> --out <keys.json>
  *   mount-image       <image.img> [--fbe-key-hex <128_hex>] [--fde-key-hex <32_or_64_hex>] [--ls <path>] [--cat <path>]
  */
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -66,6 +68,9 @@ QMapNodeBase *FUN_1403edc40(QMapDataBase *data, uint32_t *keyPtr,
                             uint32_t *valueSrc, QMapNodeBase *parent, bool hint);
 void          FUN_1403ea9f0(long long *elem);
 void          FUN_1403eac00(void *spData);
+MsvcStdString *FUN_1404873b0(void *outHash, const void *inData);
+void          FUN_1404858f0(void *outHolder, int mode, const void *keyStr,
+                            const void *ivStr, const void *ctAndTagStr);
 
 namespace qunlocking {
 undefined4 *buildVerifyParamsFbeSyntheticNoGk(undefined4 *outParams,
@@ -237,7 +242,7 @@ void printUsage() {
         "  qunlocking_cli extract-keys-json --soc <kirin|mtk|unisoc> --out <keys.json>\n"
         "  qunlocking_cli mount-image <image.img> [--fbe-key-hex <128_hex>] [--fde-key-hex <hex>] [--ls <dir>] [--cat <file>]\n"
         "  qunlocking_cli pack-repo --repo <dir> [--init] [--seed-all-supported] [--seed-manifest <json>] [--seed-redmi-note9] [--add-edl <file> --msm <hex> --pkhash <hex>] [--add-mtk-config <file> --hw-code <hex>] [--add-mtk-da <file> --da-code <hex>]\n"
-        "  qunlocking_cli acquire-device [--soc <auto|mtk|spd|exn|edl|kirin>] --repo <dir> [--port|--device <port_or_mock>] --out-dir <bundle_dir> [--wait-sec <120> | --no-wait] [--dump-userdata] [--no-beep] [--dry-run]\n"
+        "  qunlocking_cli acquire-device [--soc <auto|mtk|spd|exn|edl|kirin>] --repo <dir> [--port|--device <port_or_mock>] --out-dir <bundle_dir> [--wait-sec <120> | --no-wait] [--surgical-keys | --dump-userdata] [--fresh] [--no-beep] [--dry-run]\n"
         "  qunlocking_cli unlock-fbe --bundle <dir> [--userdata <img_or_dir>] [--metadata <img_or_dir>] [--pin-len <4|6|4-6> | --password|--passcode <str> | --mask <pat> | --wordlist <file> | --pattern] [--threads <N>] [--out-keys <json>] [--ls <dir>] [--cat <file>] [--trace-stubs]\n");
 }
 
@@ -628,6 +633,37 @@ int cmdMountImage(int argc, char **argv) {
     return 0;
 }
 
+/* Sync the plugin DLLs built for this executable into the package repository.
+ * The dynamic loader prefers `<repoRoot>/<packageCode>/plugins/*.dll`, so a stale copy in
+ * the repo would silently shadow a freshly built `build/<preset>/plugins/*.dll`. Both
+ * `pack-repo` and `acquire-device` call this so every run uses the current DLLs. */
+void syncBuiltPluginDllsToRepo(const std::filesystem::path &repoRoot) {
+#if defined(_WIN32)
+    std::error_code ec;
+    wchar_t exeBuf[MAX_PATH * 4] = {};
+    if (GetModuleFileNameW(nullptr, exeBuf, static_cast<DWORD>(sizeof(exeBuf) / sizeof(exeBuf[0]))) == 0) {
+        return;
+    }
+    const std::filesystem::path exePlugins = std::filesystem::path(exeBuf).parent_path() / "plugins";
+    const std::pair<const char *, const char *> pluginMap[] = {
+        {"qunlocking_mtk.dll", "MTK"},
+        {"qunlocking_spd.dll", "SPD"},
+        {"qunlocking_exn.dll", "EXN"}
+    };
+    for (const auto &kv : pluginMap) {
+        const std::filesystem::path srcDll = exePlugins / kv.first;
+        if (std::filesystem::is_regular_file(srcDll, ec)) {
+            std::filesystem::create_directories(repoRoot / kv.second / "plugins", ec);
+            std::filesystem::copy_file(
+                srcDll, repoRoot / kv.second / "plugins" / kv.first,
+                std::filesystem::copy_options::overwrite_existing, ec);
+        }
+    }
+#else
+    (void)repoRoot;
+#endif
+}
+
 /* 8. pack-repo: initialize package directory & SQLite metadata */
 int cmdPackRepo(int argc, char **argv) {
     const std::string repoDir = getOpt(argc, argv, "--repo");
@@ -638,30 +674,14 @@ int cmdPackRepo(int argc, char **argv) {
 
     std::error_code ec;
     std::filesystem::path root = std::filesystem::u8path(repoDir);
-    if (hasFlag(argc, argv, "--init") || !std::filesystem::exists(root / "UNL" / "unlocking.db", ec)) {
+    const bool repoInit = hasFlag(argc, argv, "--init") ||
+                          !std::filesystem::exists(root / "UNL" / "unlocking.db", ec);
+    if (repoInit) {
         for (const char *pkg : {"UNL", "MTK", "EDL", "KIRIN", "SPD", "EXN", "ADG"}) {
             std::filesystem::create_directories(root / pkg / "plugins", ec);
         }
-#if defined(_WIN32)
-        wchar_t exeBuf[MAX_PATH * 4] = {};
-        if (GetModuleFileNameW(nullptr, exeBuf, static_cast<DWORD>(sizeof(exeBuf) / sizeof(exeBuf[0]))) > 0) {
-            std::filesystem::path exePlugins = std::filesystem::path(exeBuf).parent_path() / "plugins";
-            const std::pair<const char *, const char *> pluginMap[] = {
-                {"qunlocking_mtk.dll", "MTK"},
-                {"qunlocking_spd.dll", "SPD"},
-                {"qunlocking_exn.dll", "EXN"}
-            };
-            for (const auto &kv : pluginMap) {
-                std::filesystem::path srcDll = exePlugins / kv.first;
-                if (std::filesystem::is_regular_file(srcDll, ec)) {
-                    std::filesystem::copy_file(
-                        srcDll, root / kv.second / "plugins" / kv.first,
-                        std::filesystem::copy_options::overwrite_existing, ec);
-                }
-            }
-        }
-#endif
     }
+    syncBuiltPluginDllsToRepo(root);
 
     std::filesystem::path dbFile = root / "UNL" / "unlocking.db";
     std::string dbPathU8 = dbFile.u8string();
@@ -950,6 +970,8 @@ int cmdAcquireDevice(int argc, char **argv) {
     const bool noWait = hasFlag(argc, argv, "--no-wait");
     const bool noBeep = hasFlag(argc, argv, "--no-beep");
     const bool dumpUserdata = hasFlag(argc, argv, "--dump-userdata");
+    const bool surgicalKeys = hasFlag(argc, argv, "--surgical-keys");
+    const bool freshClear = hasFlag(argc, argv, "--fresh") || hasFlag(argc, argv, "--clear");
     const bool dryRun = hasFlag(argc, argv, "--dry-run");
 
     if (repoDir.empty() || outDir.empty()) {
@@ -957,12 +979,38 @@ int cmdAcquireDevice(int argc, char **argv) {
         return 1;
     }
 
+    /* Loader prefers `<repo>/<pkg>/plugins/*.dll` over the build output; re-sync from the
+     * current build so a stale repo copy can never shadow freshly compiled plugin DLLs. */
+    syncBuiltPluginDllsToRepo(std::filesystem::u8path(repoDir));
+
     if (dumpUserdata) {
 #if defined(_WIN32)
         _putenv_s("QUNLOCKING_MTK_DUMP_USERDATA", "1");
+        _putenv_s("QUNLOCKING_MTK_SURGICAL_KEYS", "0");
 #else
         setenv("QUNLOCKING_MTK_DUMP_USERDATA", "1", 1);
+        setenv("QUNLOCKING_MTK_SURGICAL_KEYS", "0", 1);
 #endif
+    } else if (surgicalKeys) {
+#if defined(_WIN32)
+        _putenv_s("QUNLOCKING_MTK_DUMP_USERDATA", "0");
+        _putenv_s("QUNLOCKING_MTK_SURGICAL_KEYS", "1");
+#else
+        setenv("QUNLOCKING_MTK_DUMP_USERDATA", "0", 1);
+        setenv("QUNLOCKING_MTK_SURGICAL_KEYS", "1", 1);
+#endif
+        std::printf("[SURGICAL-KEYS] Sparse forensic key-tree extraction enabled (~15s instead of full userdata dump).\n");
+    }
+
+    if (freshClear) {
+#if defined(_WIN32)
+        _putenv_s("QUNLOCKING_MTK_FRESH", "1");
+#else
+        setenv("QUNLOCKING_MTK_FRESH", "1", 1);
+#endif
+        std::printf("[FRESH] Sẽ xóa toàn bộ artifact cũ trong \"%s\" (giữ lại readonly_audit.log) "
+                    "và đọc lại TRỌN BỘ phân vùng từ đầu trong 1 phiên BROM duy nhất.\n",
+                    outDir.c_str());
     }
 
     if (dryRun) {
@@ -1042,62 +1090,67 @@ int cmdAcquireDevice(int argc, char **argv) {
     const bool isSyntheticPort = !port.empty() &&
         (port.rfind("mock", 0) == 0 || port.rfind("bundle:", 0) == 0);
 
+    int maxWaitSec = std::atoi(waitSecOpt.c_str());
+    if (maxWaitSec <= 0) maxWaitSec = 120;
+    const uint32_t connectTimeoutMs = static_cast<uint32_t>(maxWaitSec) * 1000U;
+
+    /* Check if a target USB device is ALREADY attached right now before waiting */
+    SDetectedUsbDevice initialDev;
+    const bool alreadyAttached = (!isSyntheticPort && detectConnectedUsbSocAndPort(initialDev));
+
+    bool useParallelMtkPreWarm = false;
     if (soc == "auto") {
         if (isSyntheticPort || port.rfind("mtkclient", 0) == 0) {
             soc = "mtk";
         } else if (dryRun) {
-            SDetectedUsbDevice usbDev;
-            if (detectConnectedUsbSocAndPort(usbDev)) {
-                soc = usbDev.soc;
+            if (alreadyAttached) {
+                soc = initialDev.soc;
                 if (port.empty() || port == "auto") {
-                    port = (soc == "mtk") ? "mtkclient" : usbDev.port;
+                    port = (soc == "mtk") ? "mtkclient" : initialDev.port;
                 }
             } else {
                 soc = "mtk";
                 if (port.empty() || port == "auto") port = "mtkclient";
                 std::printf("[DRY-RUN] No USB device attached; previewing default MediaTek read-only acquisition plan.\n");
             }
+        } else if (alreadyAttached) {
+            /* Persistent port (e.g. Qualcomm 9008, Exynos Odin, Unisoc FDL, or already-held BROM) */
+            soc = initialDev.soc;
+            if (port.empty() || port == "auto") {
+                port = (soc == "mtk") ? "mtkclient" : initialDev.port;
+            }
+            notifyDeviceGrabbed(initialDev);
+        } else if (!noWait) {
+            /* CRITICAL PRELOADER TIMING FIX:
+             * MediaTek PreLoader USB VCOM (COMx) stays open for only ~1.2s before entering
+             * battery-charging mode. If we wait for PnP first and spawn Python AFTER `COMx`
+             * appears, Python startup (~1.0s) misses the handshake window!
+             * Therefore, when no persistent port is plugged in yet, we pre-warm the MediaTek
+             * listener immediately while running a parallel 60ms PnP watcher thread! */
+            soc = "mtk";
+            if (port.empty() || port == "auto") {
+                port = "mtkclient";
+            }
+            useParallelMtkPreWarm = true;
         } else {
-            SDetectedUsbDevice usbDev;
-            if (!detectConnectedUsbSocAndPort(usbDev) && !noWait) {
-                int maxWaitSec = std::atoi(waitSecOpt.c_str());
-                if (maxWaitSec <= 0) maxWaitSec = 120;
-                std::printf("[AUTO-WAIT] Dang canh cong USB (%d giay) — Tat nguon may, giu Vol+ & Vol- (hoac dua vao EDL/FDL/Odin) roi cam cap...\n",
-                            maxWaitSec);
-                std::fflush(stdout);
-                const int totalPolls = (maxWaitSec * 1000) / 120;
-                for (int poll = 0; poll < totalPolls; ++poll) {
-                    if (detectConnectedUsbSocAndPort(usbDev)) {
-                        break;
-                    }
-#if defined(_WIN32)
-                    Sleep(120);
-#endif
-                    if (poll > 0 && (poll % 42) == 0) { /* ~every 5s */
-                        std::printf("  ... van dang cho thiet bi (%d/%ds)\n", (poll * 120) / 1000, maxWaitSec);
-                        std::fflush(stdout);
-                    }
-                }
-            }
-
-            if (!usbDev.soc.empty()) {
-                soc = usbDev.soc;
-                if (port.empty() || port == "auto") {
-                    port = (soc == "mtk") ? "mtkclient" : usbDev.port;
-                }
-                notifyDeviceGrabbed(usbDev);
-            } else {
-                std::fprintf(stderr, "Error: No connected BROM/EDL/FDL/Odin/Kirin USB device detected within timeout.\n");
-                return 1;
-            }
+            std::fprintf(stderr, "Error: No connected BROM/EDL/FDL/Odin/Kirin USB device detected.\n");
+            return 1;
         }
-    } else if (!dryRun && !noWait && !isSyntheticPort && (port.empty() || port == "auto" || port == "mtkclient")) {
-        /* Even when user explicitly passed `--soc mtk` (or `edl`/`spd`/`exn`), auto-poll until USB appears
-         * so we emit the instant Beep + "THA PHIM NGAY" signal! */
-        SDetectedUsbDevice usbDev;
-        if (!detectConnectedUsbSocAndPort(usbDev)) {
-            int maxWaitSec = std::atoi(waitSecOpt.c_str());
-            if (maxWaitSec <= 0) maxWaitSec = 120;
+    } else if (soc == "mtk" && !dryRun && !noWait && !isSyntheticPort &&
+               (port.empty() || port == "auto" || port.rfind("mtkclient", 0) == 0)) {
+        if (alreadyAttached && initialDev.soc == "mtk") {
+            notifyDeviceGrabbed(initialDev);
+        } else {
+            useParallelMtkPreWarm = true;
+        }
+        if (port.empty() || port == "auto") {
+            port = "mtkclient";
+        }
+    } else if (!dryRun && !noWait && !isSyntheticPort && (port.empty() || port == "auto")) {
+        /* Non-MTK explicit `--soc edl|spd|exn|kirin`: ports stay open persistently once entered */
+        SDetectedUsbDevice usbDev = initialDev;
+        if (usbDev.soc != soc) {
+            usbDev = SDetectedUsbDevice{};
             std::printf("[AUTO-WAIT] Dang canh cong USB cho --soc %s (%d giay) — Cam cap thiet bi ngay bay gio...\n",
                         soc.c_str(), maxWaitSec);
             std::fflush(stdout);
@@ -1113,7 +1166,7 @@ int cmdAcquireDevice(int argc, char **argv) {
         }
         if (!usbDev.soc.empty()) {
             if (port.empty() || port == "auto") {
-                port = (soc == "mtk") ? "mtkclient" : usbDev.port;
+                port = usbDev.port;
             }
             notifyDeviceGrabbed(usbDev);
         }
@@ -1128,12 +1181,49 @@ int cmdAcquireDevice(int argc, char **argv) {
     pkgDb->openDatabase();
 
     std::error_code ec;
-    std::filesystem::path bundleP = std::filesystem::u8path(outDir);
+    std::filesystem::path bundleP = std::filesystem::absolute(std::filesystem::u8path(outDir), ec);
+    if (bundleP.empty()) {
+        bundleP = std::filesystem::u8path(outDir);
+    }
     std::filesystem::create_directories(bundleP, ec);
 
     if (soc == "mtk") {
+        /* Point `MtkPlugin` directly at `bundleP` (e.g. on `F:\`) so `--dump-userdata` (~110 GB)
+         * writes straight to `bundleP\userdata.img` instead of `C:\Users\...\Temp`! */
+#if defined(_WIN32)
+        _putenv_s("QUNLOCKING_MTK_OUT_DIR", bundleP.u8string().c_str());
+#else
+        setenv("QUNLOCKING_MTK_OUT_DIR", bundleP.u8string().c_str(), 1);
+#endif
         qunlocking::CMtkSource mtk(pkgDb, nullptr);
-        if (!mtk.connectDevice(QString::fromUtf8(port.c_str()))) {
+        std::atomic<bool> stopUsbWatcher{false};
+        std::thread usbWatcherThread;
+        if (useParallelMtkPreWarm) {
+            std::printf("[PRE-WARM] Dang khoi dong san listener USB/VCOM truoc khi cam cap (%d giay)...\n",
+                        maxWaitSec);
+            std::printf("  -> Cho dong '[READ-ONLY GUARD OK] Pre-warmed...' hien ra, sau do TAT NGUON va CAM CAP!\n");
+            std::fflush(stdout);
+            usbWatcherThread = std::thread([&]() {
+                SDetectedUsbDevice seenDev;
+                while (!stopUsbWatcher.load()) {
+                    if (detectConnectedUsbSocAndPort(seenDev)) {
+                        notifyDeviceGrabbed(seenDev);
+                        break;
+                    }
+#if defined(_WIN32)
+                    Sleep(60);
+#endif
+                }
+            });
+        }
+
+        const bool connectedOk = mtk.connectDevice(QString::fromUtf8(port.c_str()), connectTimeoutMs);
+        stopUsbWatcher.store(true);
+        if (usbWatcherThread.joinable()) {
+            usbWatcherThread.join();
+        }
+
+        if (!connectedOk) {
             std::fprintf(stderr, "Error: MTK connect failed (%s)\n",
                          qstrToStd(mtk.lastError()).c_str());
             return 1;
@@ -1147,19 +1237,48 @@ int cmdAcquireDevice(int argc, char **argv) {
             return 1;
         }
         if (!res.cryptoEngineJson.isEmpty()) {
+            /* Enrich `keys.json` with pre-derived hardware keys from `hwparam.json` (`kmkey`, `fdekey`, `rpmbkey`, ...)
+             * so offline `unlock-fbe` has immediate access to SEJ/DXCC hardware keys! */
+            QByteArray finalJson = res.cryptoEngineJson;
+            std::filesystem::path hwP = bundleP / "hwparam.json";
+            if (!std::filesystem::is_regular_file(hwP, ec)) {
+                std::filesystem::path cwdHwP = std::filesystem::current_path(ec) / "hwparam.json";
+                if (std::filesystem::is_regular_file(cwdHwP, ec)) {
+                    std::filesystem::copy_file(cwdHwP, hwP, std::filesystem::copy_options::overwrite_existing, ec);
+                }
+            }
+            std::vector<uint8_t> hwBytes;
+            if (std::filesystem::is_regular_file(hwP, ec) && readFileBytes(hwP.u8string(), hwBytes)) {
+                QJsonDocument kDoc = QJsonDocument::fromJson(finalJson);
+                QJsonDocument hDoc = QJsonDocument::fromJson(
+                    QByteArray(reinterpret_cast<const char *>(hwBytes.data()), static_cast<int>(hwBytes.size())));
+                if (kDoc.isObject() && hDoc.isObject()) {
+                    QJsonObject kObj = kDoc.object();
+                    QJsonObject hObj = hDoc.object();
+                    for (const char *fld : {"meid", "socid", "hwcode", "cid", "rpmbkey", "mirpmbkey", "fdekey", "kmkey", "provkey", "hrid", "mtee", "mtee3"}) {
+                        QString v = hObj.value(fld).toString();
+                        if (!v.isEmpty()) {
+                            kObj.insert(QString::fromUtf8(fld), QJsonValue(v));
+                        }
+                    }
+                    finalJson = QJsonDocument(kObj).toJson();
+                }
+            }
             writeFileBytes((bundleP / "keys.json").u8string(),
-                           res.cryptoEngineJson.constData(),
-                           static_cast<size_t>(res.cryptoEngineJson.size()));
+                           finalJson.constData(),
+                           static_cast<size_t>(finalJson.size()));
         }
-        /* Copy any selectively extracted partition images (metadata.img, tee1.img, rpmb.bin, readonly_audit.log, ...) from mtkclient staging */
+        /* Copy selectively extracted partition images & logs from default staging only when `bundleP != stageDir` */
         if (port.rfind("mtkclient", 0) == 0) {
             std::filesystem::path stageDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtkclient_staging";
-            if (std::filesystem::is_directory(stageDir, ec)) {
+            if (std::filesystem::is_directory(stageDir, ec) &&
+                !std::filesystem::equivalent(stageDir, bundleP, ec)) {
                 for (const auto &entry : std::filesystem::directory_iterator(stageDir, ec)) {
                     if (!entry.is_regular_file(ec)) continue;
                     std::string ext = entry.path().extension().u8string();
                     std::string fname = entry.path().filename().u8string();
-                    if (ext == ".img" || ext == ".bin" || fname == "printgpt.txt" || fname == "readonly_audit.log") {
+                    if ((ext == ".img" || ext == ".bin" || ext == ".log" || fname == "printgpt.txt") &&
+                        !std::filesystem::is_regular_file(bundleP / entry.path().filename(), ec)) {
                         std::filesystem::copy_file(
                             entry.path(), bundleP / entry.path().filename(),
                             std::filesystem::copy_options::overwrite_existing, ec);
@@ -1193,9 +1312,36 @@ int cmdAcquireDevice(int argc, char **argv) {
             return 1;
         }
         if (!res.cryptoEngineJson.isEmpty()) {
+            /* Enrich `keys.json` with pre-derived hardware keys from `hwparam.json` (`kmkey`, `fdekey`, `rpmbkey`, ...)
+             * so offline `unlock-fbe` has immediate access to SEJ/DXCC hardware keys! */
+            QByteArray finalJson = res.cryptoEngineJson;
+            std::filesystem::path hwP = bundleP / "hwparam.json";
+            if (!std::filesystem::is_regular_file(hwP, ec)) {
+                std::filesystem::path cwdHwP = std::filesystem::current_path(ec) / "hwparam.json";
+                if (std::filesystem::is_regular_file(cwdHwP, ec)) {
+                    std::filesystem::copy_file(cwdHwP, hwP, std::filesystem::copy_options::overwrite_existing, ec);
+                }
+            }
+            std::vector<uint8_t> hwBytes;
+            if (std::filesystem::is_regular_file(hwP, ec) && readFileBytes(hwP.u8string(), hwBytes)) {
+                QJsonDocument kDoc = QJsonDocument::fromJson(finalJson);
+                QJsonDocument hDoc = QJsonDocument::fromJson(
+                    QByteArray(reinterpret_cast<const char *>(hwBytes.data()), static_cast<int>(hwBytes.size())));
+                if (kDoc.isObject() && hDoc.isObject()) {
+                    QJsonObject kObj = kDoc.object();
+                    QJsonObject hObj = hDoc.object();
+                    for (const char *fld : {"meid", "socid", "hwcode", "cid", "rpmbkey", "mirpmbkey", "fdekey", "kmkey", "provkey", "hrid", "mtee", "mtee3"}) {
+                        QString v = hObj.value(fld).toString();
+                        if (!v.isEmpty()) {
+                            kObj.insert(QString::fromUtf8(fld), QJsonValue(v));
+                        }
+                    }
+                    finalJson = QJsonDocument(kObj).toJson();
+                }
+            }
             writeFileBytes((bundleP / "keys.json").u8string(),
-                           res.cryptoEngineJson.constData(),
-                           static_cast<size_t>(res.cryptoEngineJson.size()));
+                           finalJson.constData(),
+                           static_cast<size_t>(finalJson.size()));
         }
         std::printf("SPD bundle acquired (%llu bytes) -> %s\n",
                     static_cast<unsigned long long>(res.totalBytes), outDir.c_str());
@@ -1283,12 +1429,31 @@ int cmdUnlockFbe(int argc, char **argv) {
     }
 
     auto metaImg = std::make_unique<qunlocking::CPhysicalImageSource>();
+    auto isValidFsHeader = [](const std::filesystem::path &p) -> bool {
+        std::ifstream ifs(p, std::ios::binary);
+        if (!ifs.is_open()) return false;
+        std::vector<uint8_t> hdr(4096, 0);
+        ifs.read(reinterpret_cast<char *>(hdr.data()), static_cast<std::streamsize>(hdr.size()));
+        if (ifs.gcount() < 0x440) return false;
+        uint16_t ext4Magic = 0;
+        uint32_t f2fsMagic = 0;
+        std::memcpy(&ext4Magic, hdr.data() + 0x438, 2);
+        std::memcpy(&f2fsMagic, hdr.data() + 0x400, 4);
+        if (ext4Magic == 0xEF53U || f2fsMagic == 0xF2F52010U) return true;
+        for (uint8_t b : hdr) {
+            if (b != 0) return true;
+        }
+        return false;
+    };
     std::filesystem::path metaImgPath = !metadataOpt.empty()
         ? std::filesystem::u8path(metadataOpt)
         : (bRoot / "metadata.img");
-    if (!std::filesystem::is_regular_file(metaImgPath, ec) && metadataOpt.empty()) {
+    /* On MediaTek MIUI devices (e.g. Redmi Note 9), `metadata.img` is an all-zero placeholder
+     * while `md_udc.img` holds the real Ext4 `/metadata` filesystem (`/vold`, `/password_slots`)! */
+    if (metadataOpt.empty() &&
+        (!std::filesystem::is_regular_file(metaImgPath, ec) || !isValidFsHeader(metaImgPath))) {
         std::filesystem::path mdUdc = bRoot / "md_udc.img";
-        if (std::filesystem::is_regular_file(mdUdc, ec)) {
+        if (std::filesystem::is_regular_file(mdUdc, ec) && isValidFsHeader(mdUdc)) {
             metaImgPath = mdUdc;
         }
     }
@@ -1315,6 +1480,11 @@ int cmdUnlockFbe(int argc, char **argv) {
         hasUserImg = userImg->openImageFile(QString::fromUtf8(userImgPath.u8string().c_str()));
         if (hasUserImg) {
             activeUserFs = userImg.get();
+            if (hasGptImg) {
+                if (auto *udPart = gptImg->findPartition(QString("userdata"))) {
+                    activeUserFs->setPartitionStartLba(udPart->byteOffset / 512ULL);
+                }
+            }
             bridge.attachPhysicalMount("/data", activeUserFs);
         }
     } else if (hasGptImg && gptImg->findPartition(QString("userdata")) != nullptr) {
@@ -1348,6 +1518,7 @@ int cmdUnlockFbe(int argc, char **argv) {
                        static_cast<int>(keysJsonBytes.size())));
         if (kDoc.isObject()) {
             QJsonObject kObj = kDoc.object();
+            bool modifiedJson = false;
             std::vector<uint8_t> rpmbRaw;
             if (!kObj.contains("rpmb") &&
                 std::filesystem::is_regular_file(bRoot / "rpmb.bin", ec) &&
@@ -1355,6 +1526,27 @@ int cmdUnlockFbe(int argc, char **argv) {
                 QByteArray rpmbBa(reinterpret_cast<const char *>(rpmbRaw.data()),
                                   static_cast<int>(rpmbRaw.size()));
                 kObj.insert(QString("rpmb"), QJsonValue(QString::fromUtf8(rpmbBa.toHex())));
+                modifiedJson = true;
+            }
+            /* Map flat hardware keys (`meid`, `fdekey`, `kmkey`, `rpmbkey`) into `crypto_engine`
+             * cache entries (`01000000` = algoId 1 MEID/HUID, `02000000` = algoId 2 FDE/KM,
+             * `03000000` = algoId 3 RPMB) expected by `CPhysicalCryptoEngine::deriveHardwareKey`! */
+            QJsonObject ceMap = kObj.value("crypto_engine").toObject();
+            auto ensureCeKey = [&](const char *cacheHexKey, const char *flatField) {
+                QString val = kObj.value(flatField).toString();
+                if (!val.isEmpty() && !ceMap.contains(cacheHexKey)) {
+                    ceMap.insert(QString::fromUtf8(cacheHexKey), QJsonValue(val));
+                    modifiedJson = true;
+                }
+            };
+            ensureCeKey("01000000", "meid");
+            ensureCeKey("02000000", "fdekey");
+            ensureCeKey("03000000", "rpmbkey");
+            if (modifiedJson) {
+                kObj.insert(QString("crypto_engine"), QJsonValue(ceMap));
+                if (!kObj.contains("version")) {
+                    kObj.insert(QString("version"), QJsonValue(1));
+                }
                 QByteArray updated = QJsonDocument(kObj).toJson();
                 keysJsonBytes.assign(reinterpret_cast<const uint8_t *>(updated.constData()),
                                      reinterpret_cast<const uint8_t *>(updated.constData()) + updated.size());
@@ -1419,10 +1611,26 @@ int cmdUnlockFbe(int argc, char **argv) {
             opsPair, &globalDeRawKey,
             reinterpret_cast<const androidDecrypt::support::VoldEncryptedKeyEntry *>(&globalDeEntry),
             &emptySecret, &emptySecret);
+        std::printf("[FBE-TIER2] Global DE key unwrap: %s (%llu bytes, teeType=%d, teeHwInit=%s)\n",
+                    (globalDeRawKey.size == 64) ? "OK" : "FAILED",
+                    static_cast<unsigned long long>(globalDeRawKey.size),
+                    static_cast<int>(detectedTeeType),
+                    realTeeInitOk ? "true" : "false");
+        std::fflush(stdout);
         if (hasUserImg && activeUserFs && globalDeRawKey.size == 64) {
+            /* Install Global DE key with BOTH v2 identifier and v1 8-byte descriptor from `/data/unencrypted/ref`! */
+            std::string refBytes;
+            QByteArray v1Desc;
+            if (bridge.readFileBytes("/data/unencrypted/ref", &refBytes) && refBytes.size() == 8) {
+                v1Desc = QByteArray(refBytes.data(), 8);
+            }
             activeUserFs->addFbeRawMasterKey(
-                QByteArray(qunlocking_abi::msvcStrData(&globalDeRawKey), 64));
+                QByteArray(qunlocking_abi::msvcStrData(&globalDeRawKey), 64),
+                v1Desc);
+            activeUserFs->initAndroidDecrypt();
         }
+    } else {
+        std::printf("[FBE-TIER2] initializeGlobalDeKey('/data/unencrypted/key') failed.\n");
     }
     FUN_1403ea9f0(reinterpret_cast<long long *>(&globalDeEntry));
     qunlocking_abi::msvcStrTidy(&globalDeDir);
@@ -1441,11 +1649,17 @@ int cmdUnlockFbe(int argc, char **argv) {
             opsPair, &user0DeRawKey,
             reinterpret_cast<const androidDecrypt::support::VoldEncryptedKeyEntry *>(deVec.begin),
             &emptySecret, &emptySecret);
+        std::printf("[FBE-TIER3] User 0 DE key unwrap: %s (%llu bytes)\n",
+                    (user0DeRawKey.size == 64) ? "OK" : "FAILED",
+                    static_cast<unsigned long long>(user0DeRawKey.size));
+        std::fflush(stdout);
         if (hasUserImg && activeUserFs && user0DeRawKey.size == 64) {
             activeUserFs->addFbeRawMasterKey(
                 QByteArray(qunlocking_abi::msvcStrData(&user0DeRawKey), 64));
             activeUserFs->initAndroidDecrypt();
         }
+    } else {
+        std::printf("[FBE-TIER3] initUser0DeKeys('/data/misc/vold/user_keys') found 0 entries.\n");
     }
     if (deVec.begin) {
         for (auto *p = deVec.begin; p != deVec.end; ++p) {
@@ -1471,6 +1685,12 @@ int cmdUnlockFbe(int argc, char **argv) {
         opsPair,
         reinterpret_cast<androidDecrypt::support::SpPasswordData *>(&spData),
         0ULL, nullptr);
+    std::printf("[FBE-TIER4] spblob: hasSynthetic=%u, spHandle=%016llx, version=%u, handle=%llu bytes\n",
+                static_cast<unsigned>(spData.hasSynthetic),
+                static_cast<unsigned long long>(spData.spHandle),
+                static_cast<unsigned>(spData.version),
+                static_cast<unsigned long long>(spData.handle.size));
+    std::fflush(stdout);
 
     std::string resolvedSecret = passcodeOpt;
     const bool hasScheduleOpt = !pinLenOpt.empty() || !maskOpt.empty() || !wordlistOpt.empty() || usePattern;
@@ -1480,10 +1700,23 @@ int cmdUnlockFbe(int argc, char **argv) {
         qunlocking_abi::msvcStrInitEmpty(&innerCt);
         qunlocking_abi::msvcStrInitEmpty(&innerTag);
 
-        if (androidDecrypt::support::unwrapSpblobOuterLayer(
+        const uint64_t outerOk = androidDecrypt::support::unwrapSpblobOuterLayer(
                 opsPair,
                 reinterpret_cast<const androidDecrypt::support::SpPasswordData *>(&spData),
-                &uid0, &innerIv, &innerCt, &innerTag) != 0) {
+                &uid0, &innerIv, &innerCt, &innerTag);
+        std::printf("[FBE-TIER4] spblob outer unwrap: %s\n", outerOk != 0 ? "OK" : "FAILED");
+        if (outerOk == 0) {
+            auto ksFiles = bridge.listDirectoryEntries("/data/misc/keystore");
+            std::printf("[FBE-TIER4] /data/misc/keystore (%zu entries):", ksFiles.size());
+            for (const auto &f : ksFiles) std::printf(" %s", f.c_str());
+            std::printf("\n");
+            auto spFiles = bridge.listDirectoryEntries("/data/system_de/0/spblob");
+            std::printf("[FBE-TIER4] /data/system_de/0/spblob (%zu entries):", spFiles.size());
+            for (const auto &f : spFiles) std::printf(" %s", f.c_str());
+            std::printf("\n");
+        }
+        std::fflush(stdout);
+        if (outerOk != 0) {
             qunlocking::CPasswordScheduler sched;
             sched.setTargetName(QString("User 0 FBE"));
             if (!threadsOpt.empty()) {
@@ -1524,28 +1757,106 @@ int cmdUnlockFbe(int argc, char **argv) {
             }
 
             const auto *scIn = reinterpret_cast<const androidDecrypt::support::ScryptInput *>(&spData.scryptN);
+            const std::string innerIvStr(qunlocking_abi::msvcStrData(&innerIv), innerIv.size);
+            const std::string innerCtStr(qunlocking_abi::msvcStrData(&innerCt), innerCt.size);
+            const std::string innerTagStr(qunlocking_abi::msvcStrData(&innerTag), innerTag.size);
+            const std::string secdisStr(qunlocking_abi::msvcStrData(&spData.secdiscardable), spData.secdiscardable.size);
+            const std::string saltStr(qunlocking_abi::msvcStrData(&spData.str48), spData.str48.size);
+            std::printf("[FBE-TIER4] spblob params: N=%lld r=%lld p=%lld salt=%zuB secdis=%zuB innerIv=%zuB innerCt=%zuB innerTag=%zuB\n",
+                        static_cast<long long>(spData.scryptN),
+                        static_cast<long long>(spData.scryptR),
+                        static_cast<long long>(spData.scryptP),
+                        saltStr.size(), secdisStr.size(),
+                        innerIvStr.size(), innerCtStr.size(), innerTagStr.size());
+            std::fflush(stdout);
 
+            const std::string innerCtAndTag = innerCtStr + innerTagStr;
+            struct GcmExpected {
+                uint8_t       ok;
+                uint8_t       pad[7];
+                MsvcStdString plain;
+                MsvcStdString err;
+            };
+            auto tryInnerGcm = [&](const uint8_t *tokData, size_t tokLen) -> bool {
+                std::string combined(128 + tokLen + secdisStr.size(), '\0');
+                std::memcpy(&combined[0], "application-id", 14);
+                std::memcpy(&combined[128], tokData, tokLen);
+                std::memcpy(&combined[128 + tokLen], secdisStr.data(), secdisStr.size());
+
+                MsvcStdString combStr, hashStr, keyStr, ivMsvc, ctTagMsvc;
+                qunlocking_abi::msvcStrConstruct(&combStr, combined.data(), combined.size());
+                qunlocking_abi::msvcStrInitEmpty(&hashStr);
+                FUN_1404873b0(&hashStr, &combStr);
+
+                qunlocking_abi::msvcStrConstruct(&keyStr, qunlocking_abi::msvcStrData(&hashStr),
+                                                 hashStr.size < 32 ? hashStr.size : 32);
+                qunlocking_abi::msvcStrConstruct(&ivMsvc, innerIvStr.data(), innerIvStr.size());
+                qunlocking_abi::msvcStrConstruct(&ctTagMsvc, innerCtAndTag.data(), innerCtAndTag.size());
+
+                GcmExpected gcm{};
+                qunlocking_abi::msvcStrInitEmpty(&gcm.plain);
+                qunlocking_abi::msvcStrInitEmpty(&gcm.err);
+                FUN_1404858f0(&gcm, 0, &keyStr, &ivMsvc, &ctTagMsvc);
+                const bool ok = (gcm.ok != 0);
+
+                qunlocking_abi::msvcStrTidy(&gcm.plain);
+                qunlocking_abi::msvcStrTidy(&gcm.err);
+                qunlocking_abi::msvcStrTidy(&ctTagMsvc);
+                qunlocking_abi::msvcStrTidy(&ivMsvc);
+                qunlocking_abi::msvcStrTidy(&keyStr);
+                qunlocking_abi::msvcStrTidy(&hashStr);
+                qunlocking_abi::msvcStrTidy(&combStr);
+                return ok;
+            };
+
+            std::atomic<bool> matchedHexToken{false};
+            std::atomic<uint64_t> testedCount{0};
+            const auto tStart = std::chrono::steady_clock::now();
             const auto runRes = sched.run([&](const QString &cand) -> bool {
                 QByteArray utf8 = cand.toUtf8();
-                MsvcStdString candStr, tok, fbeKeyTry;
+                const uint64_t n = testedCount.fetch_add(1, std::memory_order_relaxed) + 1;
+                if ((n % 5000ULL) == 0ULL) {
+                    const double elapsed = std::chrono::duration<double>(
+                        std::chrono::steady_clock::now() - tStart).count();
+                    const double rate = elapsed > 0.001 ? (static_cast<double>(n) / elapsed) : 0.0;
+                    std::printf("[FBE-TIER4] progress: tested=%llu (%.0f/s, current=%.*s)\n",
+                                static_cast<unsigned long long>(n), rate,
+                                static_cast<int>(utf8.size()), utf8.constData());
+                    std::fflush(stdout);
+                }
+                MsvcStdString candStr, tok;
                 qunlocking_abi::msvcStrConstruct(&candStr, utf8.constData(), static_cast<size_t>(utf8.size()));
                 qunlocking_abi::msvcStrInitEmpty(&tok);
-                qunlocking_abi::msvcStrInitEmpty(&fbeKeyTry);
                 androidDecrypt::support::deriveScryptOrDefaultKey(
                     opsPair, &tok, &candStr,
                     reinterpret_cast<const androidDecrypt::support::ScryptInput *>(scIn));
-                androidDecrypt::support::unwrapSpblobToFbeKey(
-                    opsPair, &fbeKeyTry, &tok,
-                    reinterpret_cast<const androidDecrypt::support::SpPasswordData *>(&spData),
-                    &uid0);
-                const bool ok = (fbeKeyTry.size > 0);
-                qunlocking_abi::msvcStrTidy(&fbeKeyTry);
+                bool ok = false;
+                if (tok.size > 0) {
+                    const auto *tokPtr = reinterpret_cast<const uint8_t *>(qunlocking_abi::msvcStrData(&tok));
+                    if (tryInnerGcm(tokPtr, tok.size)) {
+                        ok = true;
+                    } else {
+                        static const char kHex[] = "0123456789abcdef";
+                        std::string hexTok(tok.size * 2, '\0');
+                        for (size_t i = 0; i < tok.size; ++i) {
+                            hexTok[i * 2]     = kHex[(tokPtr[i] >> 4) & 0xFU];
+                            hexTok[i * 2 + 1] = kHex[tokPtr[i] & 0xFU];
+                        }
+                        if (tryInnerGcm(reinterpret_cast<const uint8_t *>(hexTok.data()), hexTok.size())) {
+                            matchedHexToken.store(true);
+                            ok = true;
+                        }
+                    }
+                }
                 qunlocking_abi::msvcStrTidy(&tok);
                 qunlocking_abi::msvcStrTidy(&candStr);
                 return ok;
             });
             if (runRes.status == qunlocking::SchedulerStatus::PasswordFound) {
                 resolvedSecret = qstrToStd(runRes.foundPassword);
+                std::printf("[FBE-TIER4] PIN FOUND: %s (hexToken=%d)\n",
+                            resolvedSecret.c_str(), matchedHexToken.load() ? 1 : 0);
+                std::fflush(stdout);
             }
         }
         qunlocking_abi::msvcStrTidy(&innerTag);
@@ -1573,16 +1884,46 @@ int cmdUnlockFbe(int argc, char **argv) {
 
         androidDecrypt::support::VoldKey6 ceEntry{};
         initVold6(ceEntry);
-        if (fbeSecret.size > 0 &&
-            androidDecrypt::support::readUserCeKey(
+        uint64_t ceReadOk = 0;
+        if (fbeSecret.size > 0) {
+            ceReadOk = androidDecrypt::support::readUserCeKey(
                 opsPair,
                 reinterpret_cast<androidDecrypt::support::VoldEncryptedKeyEntry *>(&ceEntry),
-                0U, &userKeysDir) != 0) {
+                0U, &userKeysDir);
+        }
+        if (ceReadOk != 0) {
             androidDecrypt::support::decryptVoldUserKey(
                 opsPair, &ceRawKey,
                 reinterpret_cast<const androidDecrypt::support::VoldEncryptedKeyEntry *>(&ceEntry),
                 &fbeSecret, &emptySecret);
         }
+        if (ceReadOk == 0) {
+            auto ceDirs = bridge.listDirectoryEntries("/data/misc/vold/user_keys/ce/0");
+            std::printf("[FBE-TIER4] /data/misc/vold/user_keys/ce/0 (%zu entries):", ceDirs.size());
+            for (const auto &d : ceDirs) {
+                std::printf(" %s", d.c_str());
+            }
+            std::printf("\n");
+            for (const auto &d : ceDirs) {
+                auto sub = bridge.listDirectoryEntries("/data/misc/vold/user_keys/ce/0/" + d);
+                std::printf("[FBE-TIER4]   ce/0/%s (%zu):", d.c_str(), sub.size());
+                for (const auto &f : sub) std::printf(" %s", f.c_str());
+                std::printf("\n");
+            }
+            std::fflush(stdout);
+        }
+        std::printf("[FBE-TIER4] fbeSecret=%lluB ceReadOk=%llu ceRawKey=%lluB "
+                    "(ver='%.*s' stretch='%.*s' salt=%lluB secdis=%lluB enc=%lluB km=%lluB)\n",
+                    static_cast<unsigned long long>(fbeSecret.size),
+                    static_cast<unsigned long long>(ceReadOk),
+                    static_cast<unsigned long long>(ceRawKey.size),
+                    static_cast<int>(ceEntry.version.size), qunlocking_abi::msvcStrData(&ceEntry.version),
+                    static_cast<int>(ceEntry.stretching.size), qunlocking_abi::msvcStrData(&ceEntry.stretching),
+                    static_cast<unsigned long long>(ceEntry.salt.size),
+                    static_cast<unsigned long long>(ceEntry.secdiscardable.size),
+                    static_cast<unsigned long long>(ceEntry.encryptedKey.size),
+                    static_cast<unsigned long long>(ceEntry.keymasterKeyBlob.size));
+        std::fflush(stdout);
         FUN_1403ea9f0(reinterpret_cast<long long *>(&ceEntry));
         qunlocking_abi::msvcStrTidy(&fbeSecret);
         qunlocking_abi::msvcStrTidy(&pwdTok);

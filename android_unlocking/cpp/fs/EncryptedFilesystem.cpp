@@ -249,7 +249,8 @@ bool CFscryptInodeCipher::decryptContentBlock(const void *cipherIn,
                                               size_t byteLen,
                                               uint64_t fileByteOffset,
                                               uint64_t logicalBlockIndex,
-                                              void *plainOut) const
+                                              void *plainOut,
+                                              uint64_t physicalBlockIndex) const
 {
     if (cipherIn == nullptr || plainOut == nullptr || byteLen == 0) {
         return false;
@@ -268,6 +269,33 @@ bool CFscryptInodeCipher::decryptContentBlock(const void *cipherIn,
 
     if (m_derivedKey.size() < 64U || byteLen < 16U) {
         return false;
+    }
+
+    /* MediaTek inline-crypto fscrypt v1 (flags & 0x10):
+     * Uses raw 64-byte master key directly with 512-byte sector DUN =
+     * partitionStartLba + physicalBlockIndex * (byteLen / 512) + sectorIdx. */
+    if (m_version == 1U && (m_flags & 0x10U) != 0 && (byteLen % 512U) == 0) {
+        const size_t sectorCount = byteLen / 512U;
+        const auto *src = static_cast<const uint8_t *>(cipherIn);
+        auto *dst = static_cast<uint8_t *>(plainOut);
+        for (size_t s = 0; s < sectorCount; ++s) {
+            const uint64_t dun = m_partitionStartLba + physicalBlockIndex * sectorCount + s;
+            uint8_t tweak[16]{};
+            std::memcpy(tweak, &dun, sizeof(dun));
+            const size_t written = qunlocking_cng::aesXtsCrypt(
+                false,
+                m_derivedKey.data(),
+                64U,
+                tweak,
+                src + s * 512U,
+                512U,
+                dst + s * 512U,
+                512U);
+            if (written != 512U) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /* Standard Linux fscrypt AES-256-XTS 4KB block decryption:
@@ -463,6 +491,19 @@ QByteArray CFscryptKeyring::addRawMasterKey(const QByteArray &rawKey64,
                                                    static_cast<size_t>(rawKey64.size()));
     if (!optionalV1Descriptor8.isEmpty()) {
         addMasterKey(optionalV1Descriptor8, rawKey64);
+    } else if (rawKey64.size() >= 32) {
+        uint8_t d1[64]{}, d2[64]{};
+        if (qunlocking_cng::computeHash(qunlocking_cng::kHashSha512,
+                                        rawKey64.constData(),
+                                        static_cast<size_t>(rawKey64.size()),
+                                        d1, sizeof(d1)) &&
+            qunlocking_cng::computeHash(qunlocking_cng::kHashSha512,
+                                        d1, sizeof(d1),
+                                        d2, sizeof(d2))) {
+            addMasterKey(QByteArray(reinterpret_cast<const char *>(d2), 8), rawKey64);
+        } else {
+            addMasterKey(v2Id, rawKey64);
+        }
     } else {
         addMasterKey(v2Id, rawKey64);
     }
@@ -539,21 +580,33 @@ std::shared_ptr<CFscryptInodeCipher> CFscryptKeyring::createCipherFromXattr(
 
         if (matched != nullptr) {
             std::vector<uint8_t> derived64;
-            if (fscryptDeriveKeyV1(reinterpret_cast<const uint8_t *>(matched->rawKey.constData()),
-                                   static_cast<size_t>(matched->rawKey.size()),
-                                   ctx1.nonce,
-                                   derived64)) {
+            bool keyOk = false;
+            if ((ctx1.flags & 0x10U) != 0 && matched->rawKey.size() >= 64) {
+                derived64.assign(
+                    reinterpret_cast<const uint8_t *>(matched->rawKey.constData()),
+                    reinterpret_cast<const uint8_t *>(matched->rawKey.constData()) + 64U);
+                keyOk = true;
+            } else {
+                keyOk = fscryptDeriveKeyV1(
+                    reinterpret_cast<const uint8_t *>(matched->rawKey.constData()),
+                    static_cast<size_t>(matched->rawKey.size()),
+                    ctx1.nonce,
+                    derived64);
+            }
+            if (keyOk) {
                 if (m_totalModes == 0) {
                     m_totalModes = 10; /* 5 v1 modes * 2 sector sizes in FUN_140492900 */
                 }
                 uint8_t zeroIv[16]{};
-                return std::make_shared<CFscryptInodeCipher>(
+                auto cipher = std::make_shared<CFscryptInodeCipher>(
                     1U,
                     ctx1.contents_encryption_mode,
                     ctx1.filenames_encryption_mode,
                     ctx1.flags,
                     derived64,
                     zeroIv);
+                cipher->setPartitionStartLba(m_partitionStartLba);
+                return cipher;
             }
         }
     }

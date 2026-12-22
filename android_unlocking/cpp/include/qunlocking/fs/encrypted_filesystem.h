@@ -168,7 +168,10 @@ public:
                              size_t byteLen,
                              uint64_t fileByteOffset,
                              uint64_t logicalBlockIndex,
-                             void *plainOut) const;
+                             void *plainOut,
+                             uint64_t physicalBlockIndex = 0) const;
+
+    void setPartitionStartLba(uint64_t lba) { m_partitionStartLba = lba; }
 
     /* Decrypt an encrypted directory entry filename or symlink target via AES-256-CBC-CTS
      * (delegates to qunlocking::decryptFilenameCts FUN_140493770 when m_legacyCtx != nullptr,
@@ -187,6 +190,7 @@ private:
     uint8_t                               m_flags = 2;
     std::vector<uint8_t>                  m_derivedKey;
     uint8_t                               m_ivSeed[16]{};
+    uint64_t                              m_partitionStartLba = 0;
 };
 
 /* ============================================================================
@@ -226,6 +230,9 @@ public:
     void setBlockParam(void *blockParam) { m_blockParam = blockParam; }
     void *blockParam() const { return m_blockParam; }
 
+    void setPartitionStartLba(uint64_t lba) { m_partitionStartLba = lba; }
+    uint64_t partitionStartLba() const { return m_partitionStartLba; }
+
     /* FUN_14046b280 / FUN_14046b2a0 — Raw decrypted block capture for variant probing */
     void setCaptureOutputEnabled(bool enabled) { m_captureOutput = enabled; }
     bool captureOutputEnabled() const { return m_captureOutput; }
@@ -257,6 +264,7 @@ private:
     QByteArray                      m_volumeUuid;
     QByteArray                      m_capturedBuffer;
     void                           *m_blockParam = nullptr;
+    uint64_t                        m_partitionStartLba = 0;
     int32_t                         m_totalModes = 0;
     int32_t                         m_currentModeIdx = 0;
     bool                            m_captureOutput = false;

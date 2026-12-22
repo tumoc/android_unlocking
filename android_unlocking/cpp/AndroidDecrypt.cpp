@@ -938,6 +938,8 @@ undefined4 *FUN_1403e95b0(undefined4 *param_1, undefined4 param_2,
  *   +0x30 (w0/w1/size = 0, cap@+0x48 = 0xF, byte@+0x30 = 0) → release ×2
  *   (no-op).
  * ============================================================================ */
+extern "C" const CAndroidDecryptTeeVtbl g_soterTeeRealVftable;
+
 undefined8 *FUN_1403e9660(undefined8 *param_1, undefined8 *param_2, undefined8 *param_3)
 {
     /* Ghidra prologue — move-consume 2 cặp (pairB→local_38/30, pairA→
@@ -951,9 +953,8 @@ undefined8 *FUN_1403e9660(undefined8 *param_1, undefined8 *param_2, undefined8 *
 
     FUN_1403e9870(param_1, movedA, movedB);   /* base ctor */
 
-    /* Ghidra: *param_1 = qunlocking::CAndroidDecryptSoterTee::vftable */
-    *reinterpret_cast<const CAndroidDecryptTeeVtbl **>(param_1) =
-        &qunlocking::CAndroidDecryptSoterTee::vftable;
+    /* Wire live Soter TEE vftable (slots [0..6] from AndroidDecryptSoterTee.cpp) */
+    *reinterpret_cast<const CAndroidDecryptTeeVtbl **>(param_1) = &g_soterTeeRealVftable;
 
     param_1[5] = 0xffffffffffffffff;  /* +0x28: i64 sentinel = -1 */
     param_1[6] = 0;                   /* +0x30: string w0 */

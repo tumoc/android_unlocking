@@ -213,7 +213,8 @@ size_t CTskFileInputStream::readAt(uint64_t offset, void *buf, size_t len)
                                                    blkSize,
                                                    lblk * blkSize,
                                                    lblk,
-                                                   plainBlk.data())) {
+                                                   plainBlk.data(),
+                                                   physBlk)) {
                     qWarning() << "Failed decrypting block: " << static_cast<uint64_t>(lblk);
                     return totalCopied;
                 }
