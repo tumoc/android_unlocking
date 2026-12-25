@@ -1,0 +1,446 @@
+{
+  "source": "F:\\tools\\mtkclient\\mtkclient\\Library\\Auth\\sla_keys.py",
+  "brom": [
+    {
+      "index": 0,
+      "vendor": "Generic",
+      "name": "IMG_AUTH_KEY.ini",
+      "da_codes": [],
+      "bits": 1023,
+      "pem_file": "brom/00_Generic_IMG_AUTH_KEY.ini.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 1,
+      "vendor": "Generic",
+      "name": "ROWAN / 0_2048_key.pem / CHIP_TEST_KEY.ini / lk/files/pbp/keys/toolauth/sla_prvk.pem",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/01_Generic_ROWAN_0_2048_key.pem_CHIP_TEST_KEY.ini_lk_files_pbp_keys_toolaut.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 2,
+      "vendor": "Generic",
+      "name": "SetRsaKey in libsla_challenge.so, secure_chip_tools/keys/toolauth/sla_prvk.pem V5",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/02_Generic_SetRsaKey_in_libsla_challenge.so_secure_chip_tools_keys_toolauth.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 3,
+      "vendor": "Generic",
+      "name": "bootloader/preloader/platform/mt6781/flash/custom/oemkey.h V6",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/03_Generic_bootloader_preloader_platform_mt6781_flash_custom_oemkey.h_V6.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 4,
+      "vendor": "Alcatel",
+      "name": "MTK_U91",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/04_Alcatel_MTK_U91.pem",
+      "e": "0x10001",
+      "aliases": [
+        {
+          "vendor": "Alcatel",
+          "name": "MPK_U91",
+          "da_codes": []
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "vendor": "Alcatel",
+      "name": "MTK_OTMINI",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/05_Alcatel_MTK_OTMINI.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 6,
+      "vendor": "Alcatel",
+      "name": "ST513",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/06_Alcatel_ST513.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 7,
+      "vendor": "Alcatel",
+      "name": "MPK_U7",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/07_Alcatel_MPK_U7.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 8,
+      "vendor": "Alcatel",
+      "name": "MTK_U8",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/08_Alcatel_MTK_U8.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 9,
+      "vendor": "Alcatel",
+      "name": "MTK_6577_HUIZHOU",
+      "da_codes": [
+        "0x6577"
+      ],
+      "bits": 2048,
+      "pem_file": "brom/09_Alcatel_MTK_6577_HUIZHOU.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 10,
+      "vendor": "Alcatel",
+      "name": "MTK_S_2019",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/10_Alcatel_MTK_S_2019.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 11,
+      "vendor": "Alcatel",
+      "name": "MTK_6577_SHENZHEN",
+      "da_codes": [
+        "0x6577"
+      ],
+      "bits": 2048,
+      "pem_file": "brom/11_Alcatel_MTK_6577_SHENZHEN.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 12,
+      "vendor": "Alcatel",
+      "name": "MTK_S_2022",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/12_Alcatel_MTK_S_2022.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 13,
+      "vendor": "Alcatel",
+      "name": "MTK_B3G",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/13_Alcatel_MTK_B3G.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 14,
+      "vendor": "Alcatel",
+      "name": "MTK_E8",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/14_Alcatel_MTK_E8.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 15,
+      "vendor": "Alcatel",
+      "name": "MTK_C3G",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/15_Alcatel_MTK_C3G.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 16,
+      "vendor": "Alcatel",
+      "name": "MTK_K6",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/16_Alcatel_MTK_K6.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 17,
+      "vendor": "Alcatel",
+      "name": "OPK_VLE5",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/17_Alcatel_OPK_VLE5.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 18,
+      "vendor": "Alcatel",
+      "name": "OPK_U7_1",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/18_Alcatel_OPK_U7_1.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 19,
+      "vendor": "Alcatel",
+      "name": "MPK_U7_1",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/19_Alcatel_MPK_U7_1.pem",
+      "e": "0x10001",
+      "aliases": [
+        {
+          "vendor": "Alcatel",
+          "name": "MTK_B82",
+          "da_codes": []
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "vendor": "Alcatel",
+      "name": "MTK_S_AT_META",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/20_Alcatel_MTK_S_AT_META.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 21,
+      "vendor": "Alcatel",
+      "name": "MTK_B7",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/21_Alcatel_MTK_B7.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 22,
+      "vendor": "Alcatel",
+      "name": "MTK_BACHATA",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/22_Alcatel_MTK_BACHATA.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 23,
+      "vendor": "Alcatel",
+      "name": "MPK_VLE5",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/23_Alcatel_MPK_VLE5.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 24,
+      "vendor": "Alcatel",
+      "name": "MTK_C7",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/24_Alcatel_MTK_C7.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 25,
+      "vendor": "Alcatel",
+      "name": "MTK_MARTELL",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/25_Alcatel_MTK_MARTELL.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 26,
+      "vendor": "Alcatel",
+      "name": "OPK_U7",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/26_Alcatel_OPK_U7.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 27,
+      "vendor": "Alcatel",
+      "name": "MTK_S_2020",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/27_Alcatel_MTK_S_2020.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 28,
+      "vendor": "Alcatel",
+      "name": "MTK_U82",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/28_Alcatel_MTK_U82.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 29,
+      "vendor": "Alcatel",
+      "name": "MTK_JADE",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/29_Alcatel_MTK_JADE.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 30,
+      "vendor": "Alcatel",
+      "name": "MTK_S_2021",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/30_Alcatel_MTK_S_2021.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 31,
+      "vendor": "Alcatel",
+      "name": "MTK_MINIQ2",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/31_Alcatel_MTK_MINIQ2.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 32,
+      "vendor": "Alcatel",
+      "name": "MTK_HIGHWAY",
+      "da_codes": [],
+      "bits": 1024,
+      "pem_file": "brom/32_Alcatel_MTK_HIGHWAY.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 33,
+      "vendor": "Motorola",
+      "name": "G13",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "brom/33_Motorola_G13.pem",
+      "e": "0x10001",
+      "aliases": []
+    }
+  ],
+  "da": [
+    {
+      "index": 0,
+      "vendor": "Tecno/Infinix",
+      "name": "",
+      "da_codes": [
+        "0x1208",
+        "0x907"
+      ],
+      "bits": 2048,
+      "pem_file": "da/00_Tecno_Infinix_unnamed.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 1,
+      "vendor": "KaiOS",
+      "name": "",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "da/01_KaiOS_unnamed.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 2,
+      "vendor": "Rowan",
+      "name": "",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "da/02_Rowan_unnamed.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 3,
+      "vendor": "IOT",
+      "name": "",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "da/03_IOT_unnamed.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 4,
+      "vendor": "Generic",
+      "name": "CodeSigKey",
+      "da_codes": [],
+      "bits": 2041,
+      "pem_file": "da/04_Generic_CodeSigKey.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 5,
+      "vendor": "Generic",
+      "name": "SecureROSigKey",
+      "da_codes": [],
+      "bits": 2043,
+      "pem_file": "da/05_Generic_SecureROSigKey.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 6,
+      "vendor": "Motorola",
+      "name": "Moto G24",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "da/06_Motorola_Moto_G24.pem",
+      "e": "0x10001",
+      "aliases": []
+    },
+    {
+      "index": 7,
+      "vendor": "Xiaomi",
+      "name": "AuthKey",
+      "da_codes": [],
+      "bits": 2048,
+      "pem_file": "da/07_Xiaomi_AuthKey.pem",
+      "e": "0x10001",
+      "aliases": []
+    }
+  ]
+}

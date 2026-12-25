@@ -35,6 +35,13 @@ MOBILeditForensic.exe.c
 # Scratch / archive / IDE temporary files & generated package DB
 android_unlocking/_archive/
 android_unlocking/cpp/packages/
+out_*/
+# Large third-party MTK DA/Preloader/Payload binary blobs (50+ MB; sync from local mtkclient)
+android_unlocking/cpp/loaders/**/*.bin
+android_unlocking/cpp/loaders/*.bin
+android_unlocking/cpp/loaders/Preloader/
+android_unlocking/cpp/loaders/Payloads/
+android_unlocking/cpp/loaders/auth/**/*.pem
 .vs/
 .vscode/
 .idea/

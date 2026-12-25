@@ -1,6 +1,6 @@
 # Android Unlocking & Forensic Decryption Engine (`qunlocking` C++ Reconstruction)
 
-Tái tạo mã nguồn C++17 hoàn chỉnh cùng hệ thống build **CMake + MSVC v143 x64** và bộ kiểm thử **CTest** cho toàn bộ 11 phân hệ mở khóa / giải mã Android (`qunlocking`), đi kèm bộ tệp C giải dịch đã làm sạch và sổ cái bằng chứng **REA + Ghidra**.
+Tái tạo mã nguồn C++17 hoàn chỉnh cùng hệ thống build **CMake + MSVC v143 x64** và bộ kiểm thử **27 CTest suites** cho toàn bộ **17 phân hệ** mở khóa / giải mã Android (`qunlocking`) và nhánh **port C++17 `mtkclient`** (`qunlocking::mtk`), đi kèm bộ tệp C giải dịch đã làm sạch và sổ cái bằng chứng **REA + Ghidra**.
 
 ---
 
@@ -16,14 +16,16 @@ Tái tạo mã nguồn C++17 hoàn chỉnh cùng hệ thống build **CMake + MS
     ├── include/
     │   └── android_unlocking_structs.h          # Struct, enum EAndroidTeeType, CDeviceCryptoEngineLayout, crypt_mnt_ftr, fscrypt, HIKM & 46 aliases
     ├── src/                                     # 17 tệp nguồn C giải dịch từ Ghidra khép kín trọn luồng đầu-cuối (3.874 hàm)
-    └── cpp/                                     # Mã nguồn C++17 tái tạo (29 TU), CMake build, runtime tự chứa & CTest suites
-        ├── CMakeLists.txt                       # Cấu hình CMake (qunlocking_objs, qunlocking.lib, qunlocking_tests, qunlocking_device_tests)
+    └── cpp/                                     # Mã nguồn C++17 tái tạo, nhánh port mtkclient (mtk/), CMake build, runtime tự chứa & 27 CTest suites
+        ├── CMakeLists.txt                       # Cấu hình CMake (qunlocking_objs, qunlocking.lib, plugins, qunlocking_cli, tests)
         ├── CMakePresets.json                    # Preset windows-msvc-x64 (Ninja + cl.exe x64)
         ├── vcpkg.json                           # Manifest tùy chọn khi tắt QUNLOCKING_USE_BUNDLED_RUNTIME
-        ├── include/qunlocking/                  # 12 header khai báo class hierarchy & Qt5 x64 ABI stand-in
-        ├── runtime/                             # Runtime tự chứa trên Windows CNG (bcrypt.lib) + winsqlite3.lib + Qt5 minimal ABI
-        ├── tools/gen_device_manifest.ps1        # Script sinh tests/device_manifest.json từ file Excel
-        └── tests/                               # Kiểm tra tĩnh ABI layout + 8 CTest suites mật mã + device dispatch harness
+        ├── include/qunlocking/                  # Header class hierarchy, Qt5 x64 ABI stand-in & mtk/ headers
+        ├── mtk/                                 # Port C++17 mtkclient (BROM, Preloader, XFlash/XML/Legacy DA, SLA, ExpTools, SurgicalUserdata)
+        ├── plugins/                             # Plugin DLL rời cho SoC (qunlocking_mtk, qunlocking_spd, qunlocking_exn)
+        ├── runtime/                             # Runtime tự chứa trên Windows CNG (bcrypt.lib, crypt32.lib) + winsqlite3.lib + Qt5 minimal ABI
+        ├── tools/                               # CLI qunlocking_cli (read-only guard mặc định), gen_device_manifest.ps1, gen_mtk_*.py
+        └── tests/                               # Kiểm tra tĩnh ABI layout + 27 CTest suites mật mã, E2E FBE/F2FS/Ext4 & MTK loopback
 ```
 
 Chi tiết ánh xạ từng đơn vị `.c` sang `.cpp` và kiến trúc runtime xem tại [`android_unlocking/cpp/README.md`](android_unlocking/cpp/README.md).

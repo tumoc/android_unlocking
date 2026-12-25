@@ -102,3 +102,15 @@ F:\mobile_edit\
 1. **Tính nguyên bản & Độ phủ Đầu-Cuối:** Toàn bộ `4.242` hàm thực chất (`368` hàm iOS + `3.874` hàm Android qua `17` mô-đun) giữ nguyên tham chiếu dòng gốc `MOBILeditForensic.exe.c:<line>` để đối chiếu chéo với dự án Ghidra `mobile_edit.gpr`.
 2. **Ranh giới Tệp Thực thi & Gói Tải Ngoài:** Mọi thành phần có trong nhị phân `MOBILeditForensic.exe` đã được tách đủ 100%. Các DLL plugin tải theo yêu cầu (`MTK`, `SPD`, `EXN`), programmer Firehose `.elf`/`.mbn`, binary `usbloader` Kirin và `android_decrypt_main.so` nằm ngoài `.exe` được ghi nhận chính thức tại `unk_4dd4644126694d1f9fdb840f7e2d238bb596e0b42e55eadba62d3beed4d9fb2d`.
 3. **Kiểm toán bằng chứng REA:** Tệp `rea_unlocking_modules_ledger.json` lưu mã băm `SHA-256` của toàn bộ `26` tệp kèm hồ sơ `ReconstructionObligationLedger` (`rol_59529ca235227b2e6b391c74b4a1961bdd2137234d2b57fe1874852dd4fb1c67`, `44/44` nghĩa vụ) và đánh giá độ phủ `evaluate_reconstruction_coverage` đạt **`ready`** (`required_surfaces: 26`, `reasons: 0`).
+
+---
+
+## 5. Nhánh Mở rộng C++17: Port `mtkclient` (`android_unlocking/cpp/mtk/`)
+
+Bản địa hóa C++17 cho luồng MediaTek (thay thế `/usr/bin/python3 -m mtkclient`, namespace `qunlocking::mtk`, chi tiết tại `PLAN_MTKCLIENT_CPP.md`):
+
+- **Config & Bảng dữ liệu sinh tự động**: `MtkBromConfig.cpp` (`mtk_brom_config_data.inc` sinh bởi `tools/gen_mtk_brom_config.py`), `MtkConfig.cpp`, `MtkSla.cpp` (`mtk_sla_keys_data.inc` sinh bởi `tools/gen_mtk_sla_keys.py`).
+- **Transport & Giao thức BROM / DA**: `MtkTransport.cpp` (WinUSB + loopback test), `MtkPreloader.cpp`, `MtkDaConfig.cpp`, `MtkStorage.cpp`, `MtkXflashProtocol.cpp`, `MtkXmlFlashProtocol.cpp`, `MtkLegacyDaProtocol.cpp`, `MtkDaLoader.cpp`.
+- **Điều phối & Công cụ**: `MtkClient.cpp`, `MtkDaHandler.cpp`, `MtkExpTools.cpp`, `MtkHwCrypto.cpp`, `MtkExploitHandler.cpp`, `MtkPlTools.cpp`, `SurgicalUserdata.cpp`.
+- **CLI & Bảo vệ Pháp y**: `qunlocking_cli mtk <subcmd>` tích hợp sẵn chốt chặn read-only mặc định (chặn `writeflash`/`erase`/`poke`/`rpmb w|e` nếu không truyền `--allow-write`).
+- **Kiểm thử tự động**: 10 CTest suites dành riêng cho nhánh MTK (`mtk_native_and_surgical` → `mtk_pltools_hwcrypto`) trong tổng số **27/27 CTest**.

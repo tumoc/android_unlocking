@@ -85,6 +85,25 @@ if(QUNLOCKING_ENABLE_ACQUISITION)
         UnlockingPackage.cpp
         MtkCryptoEngine.cpp
         MTKSource.cpp
+        mtk/MtkTransport.cpp
+        mtk/MtkBromConfig.cpp
+        mtk/MtkConfig.cpp
+        mtk/MtkStorage.cpp
+        mtk/MtkDaConfig.cpp
+        mtk/MtkSla.cpp
+        mtk/MtkPreloader.cpp
+        mtk/MtkXflashProtocol.cpp
+        mtk/MtkXmlFlashProtocol.cpp
+        mtk/MtkLegacyDaProtocol.cpp
+        mtk/MtkDaLoader.cpp
+        mtk/MtkClient.cpp
+        mtk/MtkDaHandler.cpp
+        mtk/MtkExpTools.cpp
+        mtk/MtkHwCrypto.cpp
+        mtk/MtkExploitHandler.cpp
+        mtk/MtkExploits.cpp
+        mtk/MtkPlTools.cpp
+        mtk/SurgicalUserdata.cpp
         SpreadtrumCryptoEngine.cpp
         SpreadtrumSource.cpp
         SpreadtrumImporterParser.cpp
@@ -231,7 +250,9 @@ if(MSVC)
     if(QUNLOCKING_USE_BUNDLED_RUNTIME)
         target_link_libraries(qunlocking PUBLIC
             bcrypt
+            crypt32
             winsqlite3
+            setupapi
         )
     endif()
 endif()
@@ -250,8 +271,19 @@ if(QUNLOCKING_BUILD_PLUGINS AND QUNLOCKING_USE_BUNDLED_RUNTIME AND QUNLOCKING_EN
     )
         list(GET PLUGIN_PAIR 0 PLUGIN_TARGET)
         list(GET PLUGIN_PAIR 1 PLUGIN_SRC)
+        set(PLUGIN_EXTRA_SRCS)
+        if(PLUGIN_TARGET STREQUAL "qunlocking_mtk")
+            list(APPEND PLUGIN_EXTRA_SRCS
+                mtk/MtkTransport.cpp
+                mtk/MtkXflashProtocol.cpp
+                mtk/MtkXmlFlashProtocol.cpp
+                mtk/MtkLegacyDaProtocol.cpp
+                mtk/SurgicalUserdata.cpp
+            )
+        endif()
         add_library(${PLUGIN_TARGET} SHARED
             ${PLUGIN_SRC}
+            ${PLUGIN_EXTRA_SRCS}
             runtime/qt_minimal_runtime.cpp
             runtime/openssl_cng_compat.cpp
         )
@@ -282,7 +314,7 @@ if(QUNLOCKING_BUILD_PLUGINS AND QUNLOCKING_USE_BUNDLED_RUNTIME AND QUNLOCKING_EN
                 WIN32_LEAN_AND_MEAN
                 QUNLOCKING_STANDALONE_PLUGIN_DLL
             )
-            target_link_libraries(${PLUGIN_TARGET} PRIVATE bcrypt)
+            target_link_libraries(${PLUGIN_TARGET} PRIVATE bcrypt crypt32 setupapi)
         endif()
     endforeach()
 endif()
@@ -300,6 +332,19 @@ if(QUNLOCKING_BUILD_CLI AND QUNLOCKING_USE_BUNDLED_RUNTIME
         tools/qunlocking_cli.cpp
     )
     target_link_libraries(qunlocking_cli PRIVATE qunlocking setupapi)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/loaders")
+        if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.26")
+            set(_QUNLOCKING_COPY_DIR_CMD copy_directory_if_different)
+        else()
+            set(_QUNLOCKING_COPY_DIR_CMD copy_directory)
+        endif()
+        add_custom_command(TARGET qunlocking_cli POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E ${_QUNLOCKING_COPY_DIR_CMD}
+                "${CMAKE_CURRENT_SOURCE_DIR}/loaders"
+                "$<TARGET_FILE_DIR:qunlocking_cli>/loaders"
+            COMMENT "Syncing bundled MTK DA/Preloader files to $<TARGET_FILE_DIR:qunlocking_cli>/loaders"
+        )
+    endif()
     if(MSVC)
         target_compile_options(qunlocking_cli PRIVATE
             /utf-8
@@ -423,6 +468,17 @@ if(QUNLOCKING_BUILD_TESTS AND QUNLOCKING_USE_BUNDLED_RUNTIME)
             e2e_fbe_4tier_unlock
             plugin_loader_and_repo
             multi_device_f2fs_and_tee
+            mtk_native_and_surgical
+            mtk_config
+            mtk_storage
+            mtk_daconfig
+            mtk_preloader
+            mtk_daloader
+            mtk_exptools
+            mtk_exploit_offline
+            mtk_client
+            mtk_da_handler
+            mtk_pltools_hwcrypto
         )
             add_test(
                 NAME "qunlocking.${E2E_SUITE}"

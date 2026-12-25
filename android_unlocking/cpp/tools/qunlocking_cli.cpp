@@ -50,6 +50,8 @@
 #include "qunlocking/password_scheduler.h"
 #include "qunlocking/soc_crypto_engines.h"
 #include "qunlocking/soc_sources.h"
+#include "qunlocking/mtk/surgical_userdata.h"
+#include "qunlocking/mtk/mtk_da_handler.h"
 #include "qunlocking/unlocking_package.h"
 #include "runtime/msvc_string_abi.h"
 
@@ -1097,39 +1099,34 @@ int cmdAcquireDevice(int argc, char **argv) {
     /* Check if a target USB device is ALREADY attached right now before waiting */
     SDetectedUsbDevice initialDev;
     const bool alreadyAttached = (!isSyntheticPort && detectConnectedUsbSocAndPort(initialDev));
+    const std::string defaultMtkPort = "native";
 
     bool useParallelMtkPreWarm = false;
     if (soc == "auto") {
-        if (isSyntheticPort || port.rfind("mtkclient", 0) == 0) {
+        if (isSyntheticPort || port.rfind("native", 0) == 0) {
             soc = "mtk";
         } else if (dryRun) {
             if (alreadyAttached) {
                 soc = initialDev.soc;
                 if (port.empty() || port == "auto") {
-                    port = (soc == "mtk") ? "mtkclient" : initialDev.port;
+                    port = (soc == "mtk") ? defaultMtkPort : initialDev.port;
                 }
             } else {
                 soc = "mtk";
-                if (port.empty() || port == "auto") port = "mtkclient";
+                if (port.empty() || port == "auto") port = defaultMtkPort;
                 std::printf("[DRY-RUN] No USB device attached; previewing default MediaTek read-only acquisition plan.\n");
             }
         } else if (alreadyAttached) {
             /* Persistent port (e.g. Qualcomm 9008, Exynos Odin, Unisoc FDL, or already-held BROM) */
             soc = initialDev.soc;
             if (port.empty() || port == "auto") {
-                port = (soc == "mtk") ? "mtkclient" : initialDev.port;
+                port = (soc == "mtk") ? defaultMtkPort : initialDev.port;
             }
             notifyDeviceGrabbed(initialDev);
         } else if (!noWait) {
-            /* CRITICAL PRELOADER TIMING FIX:
-             * MediaTek PreLoader USB VCOM (COMx) stays open for only ~1.2s before entering
-             * battery-charging mode. If we wait for PnP first and spawn Python AFTER `COMx`
-             * appears, Python startup (~1.0s) misses the handshake window!
-             * Therefore, when no persistent port is plugged in yet, we pre-warm the MediaTek
-             * listener immediately while running a parallel 60ms PnP watcher thread! */
             soc = "mtk";
             if (port.empty() || port == "auto") {
-                port = "mtkclient";
+                port = defaultMtkPort;
             }
             useParallelMtkPreWarm = true;
         } else {
@@ -1137,14 +1134,14 @@ int cmdAcquireDevice(int argc, char **argv) {
             return 1;
         }
     } else if (soc == "mtk" && !dryRun && !noWait && !isSyntheticPort &&
-               (port.empty() || port == "auto" || port.rfind("mtkclient", 0) == 0)) {
+               (port.empty() || port == "auto" || port.rfind("native", 0) == 0)) {
         if (alreadyAttached && initialDev.soc == "mtk") {
             notifyDeviceGrabbed(initialDev);
         } else {
             useParallelMtkPreWarm = true;
         }
         if (port.empty() || port == "auto") {
-            port = "mtkclient";
+            port = defaultMtkPort;
         }
     } else if (!dryRun && !noWait && !isSyntheticPort && (port.empty() || port == "auto")) {
         /* Non-MTK explicit `--soc edl|spd|exn|kirin`: ports stay open persistently once entered */
@@ -1172,8 +1169,27 @@ int cmdAcquireDevice(int argc, char **argv) {
         }
     }
     if (port.empty() || port == "auto") {
-        port = (soc == "mtk") ? "mtkclient" : "0";
+        port = (soc == "mtk") ? defaultMtkPort : "0";
     }
+
+    const std::string daFileOpt = getOpt(argc, argv, "--da");
+    const std::string preloaderOpt = getOpt(argc, argv, "--preloader");
+    const std::string authFileOpt = getOpt(argc, argv, "--auth");
+    const std::string certFileOpt = getOpt(argc, argv, "--cert");
+    const std::string slaKeyOpt = getOpt(argc, argv, "--sla-key");
+#if defined(_WIN32)
+    if (!daFileOpt.empty()) _putenv_s("QUNLOCKING_MTK_DA_FILE", daFileOpt.c_str());
+    if (!preloaderOpt.empty()) _putenv_s("QUNLOCKING_MTK_PRELOADER_FILE", preloaderOpt.c_str());
+    if (!authFileOpt.empty()) _putenv_s("QUNLOCKING_MTK_AUTH_FILE", authFileOpt.c_str());
+    if (!certFileOpt.empty()) _putenv_s("QUNLOCKING_MTK_CERT_FILE", certFileOpt.c_str());
+    if (!slaKeyOpt.empty()) _putenv_s("QUNLOCKING_MTK_SLA_KEY", slaKeyOpt.c_str());
+#else
+    if (!daFileOpt.empty()) setenv("QUNLOCKING_MTK_DA_FILE", daFileOpt.c_str(), 1);
+    if (!preloaderOpt.empty()) setenv("QUNLOCKING_MTK_PRELOADER_FILE", preloaderOpt.c_str(), 1);
+    if (!authFileOpt.empty()) setenv("QUNLOCKING_MTK_AUTH_FILE", authFileOpt.c_str(), 1);
+    if (!certFileOpt.empty()) setenv("QUNLOCKING_MTK_CERT_FILE", certFileOpt.c_str(), 1);
+    if (!slaKeyOpt.empty()) setenv("QUNLOCKING_MTK_SLA_KEY", slaKeyOpt.c_str(), 1);
+#endif
 
     auto repo = std::make_shared<qunlocking::CHostDirPackageRepository>(
         QString::fromUtf8(repoDir.c_str()));
@@ -1267,24 +1283,6 @@ int cmdAcquireDevice(int argc, char **argv) {
             writeFileBytes((bundleP / "keys.json").u8string(),
                            finalJson.constData(),
                            static_cast<size_t>(finalJson.size()));
-        }
-        /* Copy selectively extracted partition images & logs from default staging only when `bundleP != stageDir` */
-        if (port.rfind("mtkclient", 0) == 0) {
-            std::filesystem::path stageDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtkclient_staging";
-            if (std::filesystem::is_directory(stageDir, ec) &&
-                !std::filesystem::equivalent(stageDir, bundleP, ec)) {
-                for (const auto &entry : std::filesystem::directory_iterator(stageDir, ec)) {
-                    if (!entry.is_regular_file(ec)) continue;
-                    std::string ext = entry.path().extension().u8string();
-                    std::string fname = entry.path().filename().u8string();
-                    if ((ext == ".img" || ext == ".bin" || ext == ".log" || fname == "printgpt.txt") &&
-                        !std::filesystem::is_regular_file(bundleP / entry.path().filename(), ec)) {
-                        std::filesystem::copy_file(
-                            entry.path(), bundleP / entry.path().filename(),
-                            std::filesystem::copy_options::overwrite_existing, ec);
-                    }
-                }
-            }
         }
         std::printf("MTK bundle acquired (%llu bytes) -> %s\n",
                     static_cast<unsigned long long>(res.totalBytes), outDir.c_str());
@@ -2009,6 +2007,105 @@ int cmdUnlockFbe(int argc, char **argv) {
     return exitCode;
 }
 
+int cmdSurgicalUserdata(int argc, char **argv) {
+    const std::string inPath = getOpt(argc, argv, "--in");
+    const std::string outPath = getOpt(argc, argv, "--out");
+    if (inPath.empty() || outPath.empty()) {
+        std::fprintf(stderr, "Usage: qunlocking_cli surgical-userdata --in <userdata.img> --out <sparse_userdata.img>\n");
+        return 2;
+    }
+    qunlocking::mtk::SSurgicalExtractStats stats;
+    const bool ok = qunlocking::mtk::dumpSurgicalUserdataFromFile(inPath, outPath, &stats);
+    if (!ok) {
+        std::fprintf(stderr, "surgical-userdata failed: %s\n", stats.errorMessage.c_str());
+        return 1;
+    }
+    std::printf("surgical-userdata OK: fs=%s sparse=%d dirs=%u files=%u read=%llu bytes resumed=%llu\n",
+                stats.filesystemType.c_str(),
+                stats.ntfsSparse ? 1 : 0,
+                stats.capturedDirs,
+                stats.capturedFiles,
+                static_cast<unsigned long long>(stats.totalReadBytes),
+                static_cast<unsigned long long>(stats.resumedWindows));
+    return 0;
+}
+
+int cmdMtk(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr,
+                     "Usage: qunlocking_cli mtk <devices|info|gpt|printgpt|readflash|reset|meta|peek> [options]\n");
+        return 2;
+    }
+    const std::string sub = argv[2];
+    const bool isMutatingSubcmd =
+        (sub == "w" || sub == "writeflash" || sub == "e" || sub == "erase" || sub == "poke" ||
+         (sub == "rpmb" && argc >= 4 && (std::strcmp(argv[3], "w") == 0 || std::strcmp(argv[3], "e") == 0)));
+    if (isMutatingSubcmd && !hasFlag(argc, argv, "--allow-write")) {
+        std::fprintf(stderr,
+                     "[SAFETY GUARD] Refusing mutating MTK command '%s' in default read-only forensic mode.\n"
+                     "               Pass --allow-write explicitly if you intend to modify device storage/memory.\n",
+                     sub.c_str());
+        return 2;
+    }
+    if (sub == "devices") {
+        const auto devs = qunlocking::mtk::enumerateMtkWinUsbDevices();
+        std::printf("Found %zu MTK USB device(s):\n", devs.size());
+        for (const auto &d : devs) {
+            std::printf("  VID=%04X PID=%04X %s (%s)\n",
+                        d.vid, d.pid, d.friendlyName.c_str(), d.devicePath.c_str());
+        }
+        return 0;
+    }
+
+    qunlocking::mtk::CMtkWinUsbTransport transport;
+    qunlocking::mtk::SMtkClientConfig cfg;
+    const std::string daFile = getOpt(argc, argv, "--da");
+    const std::string plFile = getOpt(argc, argv, "--preloader");
+    const std::string authFile = getOpt(argc, argv, "--auth");
+    const std::string certFile = getOpt(argc, argv, "--cert");
+    if (!daFile.empty()) cfg.loader = daFile;
+    if (!plFile.empty()) cfg.preloaderFilename = plFile;
+    if (!authFile.empty()) cfg.auth = authFile;
+    if (!certFile.empty()) cfg.cert = certFile;
+
+    qunlocking::mtk::CMtkClient client(transport, cfg);
+    qunlocking::mtk::CDaHandler handler(client);
+    handler.setLogFn([](const std::string &m) { std::printf("[MTK] %s\n", m.c_str()); });
+
+    if (!handler.connect()) {
+        std::fprintf(stderr, "mtk connect failed: %s\n", handler.lastError().c_str());
+        return 1;
+    }
+    std::optional<std::vector<uint8_t>> plBytes;
+    if (cfg.preloaderFilename.has_value()) {
+        std::ifstream pf(*cfg.preloaderFilename, std::ios::binary);
+        if (pf) {
+            plBytes = std::vector<uint8_t>(
+                (std::istreambuf_iterator<char>(pf)),
+                std::istreambuf_iterator<char>());
+        }
+    }
+    if (!handler.configureDa(plBytes)) {
+        std::fprintf(stderr, "mtk configureDa failed: %s\n", handler.lastError().c_str());
+        return 1;
+    }
+
+    qunlocking::mtk::SMtkDaCmdArgs args;
+    args.subcmd = sub;
+    args.partitionName = getOpt(argc, argv, "--part");
+    args.filename = getOpt(argc, argv, "--out");
+    args.partType = getOpt(argc, argv, "--parttype");
+    args.metaMode = getOpt(argc, argv, "--mode");
+    const std::string offStr = getOpt(argc, argv, "--offset");
+    const std::string lenStr = getOpt(argc, argv, "--length");
+    const std::string addrStr = getOpt(argc, argv, "--addr");
+    if (!offStr.empty()) args.offset = std::strtoull(offStr.c_str(), nullptr, 0);
+    if (!lenStr.empty()) args.length = std::strtoull(lenStr.c_str(), nullptr, 0);
+    if (!addrStr.empty()) args.addr = static_cast<uint32_t>(std::strtoul(addrStr.c_str(), nullptr, 0));
+
+    return handler.handleDaCmd(args) ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -2029,6 +2126,8 @@ int main(int argc, char **argv) {
     if (cmd == "pack-repo")         return cmdPackRepo(argc, argv);
     if (cmd == "acquire-device")    return cmdAcquireDevice(argc, argv);
     if (cmd == "unlock-fbe")        return cmdUnlockFbe(argc, argv);
+    if (cmd == "surgical-userdata") return cmdSurgicalUserdata(argc, argv);
+    if (cmd == "mtk")               return cmdMtk(argc, argv);
 
     std::fprintf(stderr, "Unknown subcommand '%s'\n", cmd.c_str());
     printUsage();

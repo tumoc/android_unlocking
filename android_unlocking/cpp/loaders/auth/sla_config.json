@@ -1,0 +1,639 @@
+{
+  "version": 1,
+  "description": "Per-device / per-chip MTK SLA, AUTH and CERT configuration",
+  "default_brom_key": "brom/02_Generic_SetRsaKey_in_libsla_challenge.so_secure_chip_tools_keys_toolauth.pem",
+  "default_da_key": "",
+  "rules": [
+    {
+      "id": "brom_00_generic_IMG_AUTH_KEY.ini",
+      "vendor": "",
+      "models": [
+        "IMG_AUTH_KEY.ini"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/00_Generic_IMG_AUTH_KEY.ini.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_01_generic_ROWAN_0_2048_key.pem_CHIP_TE",
+      "vendor": "",
+      "models": [
+        "ROWAN / 0_2048_key.pem / CHIP_TEST_KEY.ini / lk/files/pbp/keys/toolauth/sla_prvk.pem"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/01_Generic_ROWAN_0_2048_key.pem_CHIP_TEST_KEY.ini_lk_files_pbp_keys_toolaut.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_02_generic_SetRsaKey_in_libsla_challeng",
+      "vendor": "",
+      "models": [
+        "SetRsaKey in libsla_challenge.so, secure_chip_tools/keys/toolauth/sla_prvk.pem V5"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/02_Generic_SetRsaKey_in_libsla_challenge.so_secure_chip_tools_keys_toolauth.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_03_generic_bootloader_preloader_platfor",
+      "vendor": "",
+      "models": [
+        "bootloader/preloader/platform/mt6781/flash/custom/oemkey.h V6"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/03_Generic_bootloader_preloader_platform_mt6781_flash_custom_oemkey.h_V6.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_04_alcatel_MTK_U91",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_U91",
+        "MPK_U91"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/04_Alcatel_MTK_U91.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_05_alcatel_MTK_OTMINI",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_OTMINI"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/05_Alcatel_MTK_OTMINI.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_06_alcatel_ST513",
+      "vendor": "alcatel",
+      "models": [
+        "ST513"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/06_Alcatel_ST513.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_07_alcatel_MPK_U7",
+      "vendor": "alcatel",
+      "models": [
+        "MPK_U7"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/07_Alcatel_MPK_U7.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_08_alcatel_MTK_U8",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_U8"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/08_Alcatel_MTK_U8.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_09_alcatel_MTK_6577_HUIZHOU",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_6577_HUIZHOU"
+      ],
+      "hw_codes": [
+        "0x6577"
+      ],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/09_Alcatel_MTK_6577_HUIZHOU.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_10_alcatel_MTK_S_2019",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_S_2019"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/10_Alcatel_MTK_S_2019.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_11_alcatel_MTK_6577_SHENZHEN",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_6577_SHENZHEN"
+      ],
+      "hw_codes": [
+        "0x6577"
+      ],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/11_Alcatel_MTK_6577_SHENZHEN.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_12_alcatel_MTK_S_2022",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_S_2022"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/12_Alcatel_MTK_S_2022.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_13_alcatel_MTK_B3G",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_B3G"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/13_Alcatel_MTK_B3G.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_14_alcatel_MTK_E8",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_E8"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/14_Alcatel_MTK_E8.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_15_alcatel_MTK_C3G",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_C3G"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/15_Alcatel_MTK_C3G.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_16_alcatel_MTK_K6",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_K6"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/16_Alcatel_MTK_K6.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_17_alcatel_OPK_VLE5",
+      "vendor": "alcatel",
+      "models": [
+        "OPK_VLE5"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/17_Alcatel_OPK_VLE5.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_18_alcatel_OPK_U7_1",
+      "vendor": "alcatel",
+      "models": [
+        "OPK_U7_1"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/18_Alcatel_OPK_U7_1.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_19_alcatel_MPK_U7_1",
+      "vendor": "alcatel",
+      "models": [
+        "MPK_U7_1",
+        "MTK_B82"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/19_Alcatel_MPK_U7_1.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_20_alcatel_MTK_S_AT_META",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_S_AT_META"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/20_Alcatel_MTK_S_AT_META.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_21_alcatel_MTK_B7",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_B7"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/21_Alcatel_MTK_B7.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_22_alcatel_MTK_BACHATA",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_BACHATA"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/22_Alcatel_MTK_BACHATA.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_23_alcatel_MPK_VLE5",
+      "vendor": "alcatel",
+      "models": [
+        "MPK_VLE5"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/23_Alcatel_MPK_VLE5.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_24_alcatel_MTK_C7",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_C7"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/24_Alcatel_MTK_C7.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_25_alcatel_MTK_MARTELL",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_MARTELL"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/25_Alcatel_MTK_MARTELL.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_26_alcatel_OPK_U7",
+      "vendor": "alcatel",
+      "models": [
+        "OPK_U7"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/26_Alcatel_OPK_U7.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_27_alcatel_MTK_S_2020",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_S_2020"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/27_Alcatel_MTK_S_2020.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_28_alcatel_MTK_U82",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_U82"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/28_Alcatel_MTK_U82.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_29_alcatel_MTK_JADE",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_JADE"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/29_Alcatel_MTK_JADE.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_30_alcatel_MTK_S_2021",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_S_2021"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/30_Alcatel_MTK_S_2021.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_31_alcatel_MTK_MINIQ2",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_MINIQ2"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/31_Alcatel_MTK_MINIQ2.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_32_alcatel_MTK_HIGHWAY",
+      "vendor": "alcatel",
+      "models": [
+        "MTK_HIGHWAY"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/32_Alcatel_MTK_HIGHWAY.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "brom_33_motorola_G13",
+      "vendor": "motorola",
+      "models": [
+        "G13"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "brom/33_Motorola_G13.pem",
+      "da_key": "",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_00_tecno_infinix",
+      "vendor": "tecno/infinix",
+      "models": [],
+      "hw_codes": [
+        "0x1208",
+        "0x907"
+      ],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/00_Tecno_Infinix_unnamed.pem",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_01_kaios",
+      "vendor": "kaios",
+      "models": [],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/01_KaiOS_unnamed.pem",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_02_rowan",
+      "vendor": "rowan",
+      "models": [],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/02_Rowan_unnamed.pem",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_03_iot",
+      "vendor": "iot",
+      "models": [],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/03_IOT_unnamed.pem",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_04_generic_CodeSigKey",
+      "vendor": "",
+      "models": [
+        "CodeSigKey"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/04_Generic_CodeSigKey.pem",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_05_generic_SecureROSigKey",
+      "vendor": "",
+      "models": [
+        "SecureROSigKey"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/05_Generic_SecureROSigKey.pem",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_06_motorola_Moto_G24",
+      "vendor": "motorola",
+      "models": [
+        "Moto G24"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/06_Motorola_Moto_G24.pem",
+      "auth_file": "",
+      "cert_file": ""
+    },
+    {
+      "id": "da_07_xiaomi_AuthKey",
+      "vendor": "xiaomi",
+      "models": [
+        "AuthKey"
+      ],
+      "hw_codes": [],
+      "hw_sub_codes": [],
+      "hw_versions": [],
+      "sw_versions": [],
+      "brom_key": "",
+      "da_key": "da/07_Xiaomi_AuthKey.pem",
+      "auth_file": "",
+      "cert_file": ""
+    }
+  ]
+}

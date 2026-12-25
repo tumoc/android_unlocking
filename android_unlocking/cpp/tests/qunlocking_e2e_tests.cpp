@@ -18,6 +18,10 @@
 #include <vector>
 
 #include <winsqlite/winsqlite3.h>
+#if defined(_WIN32)
+#  include <windows.h>
+#  include <bcrypt.h>
+#endif
 
 #include "qunlocking/qt_ghidra_compat.h"
 #include "qunlocking/android_backup_cracker.h"
@@ -39,7 +43,25 @@
 #include "qunlocking/password_generators.h"
 #include "qunlocking/password_scheduler.h"
 #include "qunlocking/soc_crypto_engines.h"
+#include "qunlocking/mtk/mtk_exptools.h"
+#include "qunlocking/mtk/mtk_exploits.h"
+#include "qunlocking/mtk/mtk_client.h"
+#include "qunlocking/mtk/mtk_da_handler.h"
+#include "qunlocking/mtk/mtk_hwcrypto.h"
+#include "qunlocking/mtk/mtk_exploit_handler.h"
+#include "qunlocking/mtk/mtk_pltools.h"
 #include "qunlocking/soc_sources.h"
+#include "qunlocking/mtk/mtk_transport.h"
+#include "qunlocking/mtk/mtk_brom_config.h"
+#include "qunlocking/mtk/mtk_config.h"
+#include "qunlocking/mtk/mtk_storage.h"
+#include "qunlocking/mtk/mtk_daconfig.h"
+#include "qunlocking/mtk/mtk_preloader.h"
+#include "qunlocking/mtk/mtk_xflash.h"
+#include "qunlocking/mtk/mtk_xmlflash.h"
+#include "qunlocking/mtk/mtk_legacy_da.h"
+#include "qunlocking/mtk/mtk_daloader.h"
+#include "qunlocking/mtk/surgical_userdata.h"
 #include "qunlocking/unlocking_package.h"
 #include "runtime/cng_primitives.h"
 #include "runtime/minimal_xml_dom.h"
@@ -2257,6 +2279,4061 @@ int testSuite17MultiDeviceF2fsAndTee() {
     return 0;
 }
 
+/* ============================================================================
+ * Suite #18: Native C++17 MTK Read-Only Transport, BROM/XFlash, GPT & Surgical Userdata
+ * ============================================================================ */
+class CLoopbackMtkTransport final : public qunlocking::mtk::IMtkUsbTransport {
+public:
+    bool open(const std::string &) override { m_open = true; return true; }
+    void close() override { m_open = false; }
+    bool isConnected() const override { return m_open; }
+
+    void queueRx(const std::vector<uint8_t> &bytes) {
+        m_rx.insert(m_rx.end(), bytes.begin(), bytes.end());
+    }
+    void queueRxU32Le(uint32_t v) {
+        m_rx.push_back(static_cast<uint8_t>(v & 0xFFU));
+        m_rx.push_back(static_cast<uint8_t>((v >> 8) & 0xFFU));
+        m_rx.push_back(static_cast<uint8_t>((v >> 16) & 0xFFU));
+        m_rx.push_back(static_cast<uint8_t>((v >> 24) & 0xFFU));
+    }
+    void queueXflashPacket(const std::vector<uint8_t> &payload) {
+        queueRxU32Le(qunlocking::mtk::CMtkXflashSession::kMagic);
+        queueRxU32Le(qunlocking::mtk::CMtkXflashSession::kDataTypeFlow);
+        queueRxU32Le(static_cast<uint32_t>(payload.size()));
+        queueRx(payload);
+    }
+    void queueXflashStatusOk() {
+        queueXflashPacket({ 0, 0, 0, 0 });
+    }
+
+    bool write(const uint8_t *data, size_t length) override {
+        if (!m_open) return false;
+        if (data && length > 0) {
+            m_tx.insert(m_tx.end(), data, data + length);
+        }
+        return true;
+    }
+
+    size_t read(uint8_t *outBuf, size_t length, uint32_t) override {
+        if (!m_open || !outBuf || length == 0 || m_rxPos >= m_rx.size()) return 0;
+        const size_t avail = m_rx.size() - m_rxPos;
+        const size_t take = (std::min)(avail, length);
+        std::memcpy(outBuf, m_rx.data() + m_rxPos, take);
+        m_rxPos += take;
+        return take;
+    }
+
+    void clearInHalt() override { ++m_clearHaltCount; }
+    uint32_t maxReadPacketSize() const override { return 512; }
+    uint32_t maxWritePacketSize() const override { return 512; }
+
+    int clearHaltCount() const { return m_clearHaltCount; }
+    const std::vector<uint8_t> &txLog() const { return m_tx; }
+
+private:
+    bool                 m_open = true;
+    std::vector<uint8_t> m_rx;
+    size_t               m_rxPos = 0;
+    std::vector<uint8_t> m_tx;
+    int                  m_clearHaltCount = 0;
+};
+
+int testSuite18MtkNativeAndSurgical() {
+    /* 1. Loopback BROM handshake & device info identification */
+    {
+        CLoopbackMtkTransport tr;
+        /* Sync RX: 5F F5 AF FA */
+        tr.queueRx({ 0x5FU, 0xF5U, 0xAFU, 0xFAU });
+        /* GET_HW_CODE (0xFD): echo 0xFD + BE32(0x07078A00) */
+        tr.queueRx({ 0xFDU, 0x07U, 0x07U, 0x8AU, 0x00U });
+        /* GET_TARGET_CONFIG (0xD8): echo 0xD8 + BE32(0x00000007) + BE16(0x0000) */
+        tr.queueRx({ 0xD8U, 0x00U, 0x00U, 0x00U, 0x07U, 0x00U, 0x00U });
+        /* GET_HW_SW_VER (0xFC): echo 0xFC + sub(0x8A00) + hwv(0xCA00) + swv(0x0000) + status(0) */
+        tr.queueRx({ 0xFCU, 0x8AU, 0x00U, 0xCAU, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U });
+        /* GET_ME_ID: GET_BL_VER(0xFE)->0xFE, echo 0xE1 + BE32(16) + 16B MEID + LE16(0) */
+        tr.queueRx({ 0xFEU, 0xE1U, 0x00U, 0x00U, 0x00U, 0x10U });
+        tr.queueRx({ 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
+                     0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0, 0x01 });
+        tr.queueRx({ 0x00U, 0x00U });
+
+        qunlocking::mtk::CMtkBromSession brom(tr);
+        TEST_ASSERT(brom.handshake(1), "Loopback BROM 4-byte sync must succeed");
+        qunlocking::mtk::SMtkBromDeviceInfo info;
+        TEST_ASSERT(brom.probeDeviceInfo(info), "Loopback BROM probeDeviceInfo must succeed");
+        TEST_ASSERT(info.hwCode == 0x0707U, "BROM hwCode must be 0x0707");
+        TEST_ASSERT(info.hwSubCode == 0x8A00U && info.hwVersion == 0xCA00U, "BROM hwSubCode/hwVersion match");
+        TEST_ASSERT(info.targetConfig.sbc && info.targetConfig.sla && info.targetConfig.daa, "BROM targetConfig flags parsed");
+        TEST_ASSERT(info.isBrom && info.meid.size() == 16 && info.meid[0] == 0x10 && info.meid[15] == 0x01,
+                    "BROM MEID 16 bytes parsed");
+    }
+
+    /* 2. MTK_AllInOne_DA container parser */
+    {
+        std::vector<uint8_t> daFile(0x400, 0);
+        const char *hdr = "MTK_DOWNLOAD_AGENT";
+        std::memcpy(daFile.data(), hdr, std::strlen(hdr));
+        daFile[0x68] = 1; /* count_da = 1 */
+        uint8_t *e = daFile.data() + 0x6C;
+        e[0] = 0xDA; e[1] = 0xDA; /* magic */
+        e[2] = 0x07; e[3] = 0x07; /* hwCode = 0x0707 */
+        e[4] = 0x00; e[5] = 0x8A; /* hwSubCode */
+        e[6] = 0x00; e[7] = 0xCA; /* hwVersion */
+        e[8] = 0x00; e[9] = 0x00; /* swVersion */
+        e[12] = 0x00; e[13] = 0x02; /* pageSize = 512 */
+        e[16] = 1; /* entry_region_index */
+        e[18] = 3; /* entry_region_count = 3 */
+        /* Region 1 at +20 + 20 = +40: offset=0x200, len=0x40, loadAddr=0x00200000 */
+        auto wr32 = [](uint8_t *p, uint32_t v) {
+            p[0] = static_cast<uint8_t>(v & 0xFFU);
+            p[1] = static_cast<uint8_t>((v >> 8) & 0xFFU);
+            p[2] = static_cast<uint8_t>((v >> 16) & 0xFFU);
+            p[3] = static_cast<uint8_t>((v >> 24) & 0xFFU);
+        };
+        wr32(e + 20 + 20 + 0, 0x200U);
+        wr32(e + 20 + 20 + 4, 0x40U);
+        wr32(e + 20 + 20 + 8, 0x00200000U);
+        wr32(e + 20 + 40 + 0, 0x280U);
+        wr32(e + 20 + 40 + 4, 0x80U);
+        wr32(e + 20 + 40 + 8, 0x40000000U);
+        daFile[0x200] = 0xAA;
+        daFile[0x280] = 0xBB;
+
+        qunlocking::mtk::CMtkDaContainer container;
+        TEST_ASSERT(container.loadFromMemory(daFile.data(), daFile.size(), "synthetic_da.bin"),
+                    "CMtkDaContainer::loadFromMemory must parse synthetic DA");
+        const auto *da = container.findMatchingDa(0x0707U);
+        TEST_ASSERT(da != nullptr && da->regions.size() == 3, "Matching DA for 0x0707 found with 3 regions");
+        std::vector<uint8_t> r1, r2;
+        TEST_ASSERT(container.extractRegion(da->regions[1], r1) && r1.size() == 0x40 && r1[0] == 0xAA, "Extract DA1");
+        TEST_ASSERT(container.extractRegion(da->regions[2], r2) && r2.size() == 0x80 && r2[0] == 0xBB, "Extract DA2");
+    }
+
+    /* 3. XFlash short-read status guard & loopback READ_DATA + GPT parser */
+    {
+        CLoopbackMtkTransport stalledTr;
+        stalledTr.queueRx({ 0xEF, 0xEE }); /* Only 2 bytes instead of 12 */
+        qunlocking::mtk::CMtkXflashSession stalledXf(stalledTr);
+        TEST_ASSERT(stalledXf.status(100) == 0xFFFFFFFFU,
+                    "XFlash status() must safely return 0xFFFFFFFF on short-read stall");
+        TEST_ASSERT(stalledTr.clearHaltCount() > 0,
+                    "Short-read stall must invoke clearInHalt()");
+
+        /* Build synthetic 64 KB GPT buffer with metadata, tee1, userdata */
+        std::vector<uint8_t> gptImg(0x10000, 0);
+        auto wr32 = [](uint8_t *p, uint32_t v) {
+            p[0] = static_cast<uint8_t>(v & 0xFFU);
+            p[1] = static_cast<uint8_t>((v >> 8) & 0xFFU);
+            p[2] = static_cast<uint8_t>((v >> 16) & 0xFFU);
+            p[3] = static_cast<uint8_t>((v >> 24) & 0xFFU);
+        };
+        auto wr64 = [&](uint8_t *p, uint64_t v) {
+            wr32(p, static_cast<uint32_t>(v & 0xFFFFFFFFULL));
+            wr32(p + 4, static_cast<uint32_t>((v >> 32) & 0xFFFFFFFFULL));
+        };
+        uint8_t *hdr = gptImg.data() + 512;
+        std::memcpy(hdr, "EFI PART", 8);
+        wr64(hdr + 72, 2ULL); /* partEntriesLba = 2 */
+        wr32(hdr + 80, 128U); /* numPartEntries = 128 */
+        wr32(hdr + 84, 128U); /* partEntrySize = 128 */
+        auto addGptPart = [&](int idx, const char *name, uint64_t firstLba, uint64_t lastLba) {
+            uint8_t *pe = gptImg.data() + 1024 + idx * 128;
+            pe[0] = 0xEBU; pe[1] = 0xD0U; /* non-zero type GUID */
+            wr64(pe + 32, firstLba);
+            wr64(pe + 40, lastLba);
+            for (size_t c = 0; name[c] != '\0' && c < 35; ++c) {
+                pe[56 + c * 2] = static_cast<uint8_t>(name[c]);
+            }
+        };
+        addGptPart(0, "metadata", 2048, 34815);
+        addGptPart(1, "tee1", 34816, 45055);
+        addGptPart(2, "userdata", 65536, 131071);
+
+        CLoopbackMtkTransport xfTr;
+        /* cmdReadData: status(READ_DATA) + status(sendParam) + status(cmd) */
+        xfTr.queueXflashStatusOk();
+        xfTr.queueXflashStatusOk();
+        xfTr.queueXflashStatusOk();
+        /* Data packet carrying 64 KB GPT image + final transaction status */
+        xfTr.queueXflashPacket(gptImg);
+        xfTr.queueXflashStatusOk();
+
+        qunlocking::mtk::CMtkXflashSession xf(xfTr);
+        std::vector<qunlocking::mtk::SMtkGptPartition> parts;
+        TEST_ASSERT(xf.readGptPartitions(parts, 512, 1U, 8U), "Loopback XFlash readGptPartitions must succeed");
+        TEST_ASSERT(parts.size() == 3, "Must parse 3 GPT partitions");
+        TEST_ASSERT(parts[0].name == "metadata" && parts[1].name == "tee1" && parts[2].name == "userdata",
+                    "GPT partition names match");
+        TEST_ASSERT(parts[2].byteOffset == 65536ULL * 512ULL && parts[2].byteSize == 65536ULL * 512ULL,
+                    "GPT userdata byteOffset & byteSize match");
+    }
+
+    /* 4. Native C++ SurgicalUserdata (Ext4 NTFS Sparse + Instant Resume via FSCTL_QUERY_ALLOCATED_RANGES) */
+    {
+        std::error_code ec;
+        std::filesystem::path tmpDir = std::filesystem::temp_directory_path(ec) / "qunlocking_suite18_surgical";
+        std::filesystem::remove_all(tmpDir, ec);
+        std::filesystem::create_directories(tmpDir, ec);
+
+        /* Build a synthetic 8 MB Ext4 filesystem image containing:
+         *   /unencrypted/key.bin  ("SURGICAL_CPP_KEY_OK")
+         *   /system/locksettings.db ("SQLITE_LOCK_OK")
+         *   /media/huge_skip.bin (placed at 6 MB offset — must NOT be read by surgical walker!) */
+        constexpr uint32_t kBlk = 4096;
+        constexpr uint32_t kTotalBlks = 2048; /* 8 MB */
+        std::vector<uint8_t> rawExt4(static_cast<size_t>(kTotalBlks) * kBlk, 0);
+
+        auto wr16 = [](uint8_t *p, uint16_t v) {
+            p[0] = static_cast<uint8_t>(v & 0xFFU);
+            p[1] = static_cast<uint8_t>((v >> 8) & 0xFFU);
+        };
+        auto wr32 = [](uint8_t *p, uint32_t v) {
+            p[0] = static_cast<uint8_t>(v & 0xFFU);
+            p[1] = static_cast<uint8_t>((v >> 8) & 0xFFU);
+            p[2] = static_cast<uint8_t>((v >> 16) & 0xFFU);
+            p[3] = static_cast<uint8_t>((v >> 24) & 0xFFU);
+        };
+
+        /* Superblock at +0x400 */
+        uint8_t *sb = rawExt4.data() + 0x400;
+        wr32(sb + 0x00, 128);        /* s_inodes_count */
+        wr32(sb + 0x04, kTotalBlks); /* s_blocks_count_lo */
+        wr32(sb + 0x18, 2);          /* s_log_block_size -> 4096 */
+        wr32(sb + 0x20, kTotalBlks); /* s_blocks_per_group */
+        wr32(sb + 0x28, 128);        /* s_inodes_per_group */
+        wr16(sb + 0x38, 0xEF53U);    /* s_magic */
+        wr32(sb + 0x4C, 1);          /* s_rev_level = EXT4_DYNAMIC_REV */
+        wr16(sb + 0x58, 256);        /* s_inode_size */
+        wr32(sb + 0x60, 0x0040U);    /* EXT4_FEATURE_INCOMPAT_EXTENTS */
+
+        /* GDT at block 1: block_bmp=2, inode_bmp=3, inode_table=4 */
+        uint8_t *gdt = rawExt4.data() + 1 * kBlk;
+        wr32(gdt + 0, 2);
+        wr32(gdt + 4, 3);
+        wr32(gdt + 8, 4);
+
+        auto writeInode = [&](uint32_t ino, uint16_t mode, uint32_t size, uint32_t dataBlk) {
+            uint8_t *p = rawExt4.data() + 4 * kBlk + (ino - 1) * 256;
+            wr16(p + 0x00, mode);
+            wr32(p + 0x04, size);
+            wr16(p + 0x1A, 1);           /* i_links_count = 1 */
+            wr32(p + 0x1C, 8);           /* i_blocks_lo = 8 */
+            wr32(p + 0x20, 0x00080000U); /* EXT4_EXTENTS_FL */
+            /* Extent header + 1 leaf extent */
+            wr16(p + 0x28 + 0, 0xF30AU);
+            wr16(p + 0x28 + 2, 1);
+            wr16(p + 0x28 + 4, 4);
+            wr16(p + 0x28 + 6, 0);
+            wr32(p + 0x28 + 12 + 0, 0);
+            wr16(p + 0x28 + 12 + 4, 1);
+            wr16(p + 0x28 + 12 + 6, 0);
+            wr32(p + 0x28 + 12 + 8, dataBlk);
+        };
+
+        auto appendDirEntry = [&](uint8_t *blk, size_t &pos, uint32_t ino, uint8_t ftype,
+                                  const char *name, bool isLast) {
+            const size_t nlen = std::strlen(name);
+            const uint16_t recLen = isLast ? static_cast<uint16_t>(kBlk - pos)
+                                           : static_cast<uint16_t>(((8 + nlen + 3) / 4) * 4);
+            wr32(blk + pos + 0, ino);
+            wr16(blk + pos + 4, recLen);
+            blk[pos + 6] = static_cast<uint8_t>(nlen);
+            blk[pos + 7] = ftype;
+            std::memcpy(blk + pos + 8, name, nlen);
+            pos += recLen;
+        };
+
+        /* Inodes: 2=/, 12=/unencrypted, 13=/unencrypted/key.bin, 14=/system, 15=/system/locksettings.db, 16=/media */
+        writeInode(2, 0x41ED, kBlk, 20);
+        writeInode(12, 0x41ED, kBlk, 21);
+        const std::string keyContent = "SURGICAL_CPP_KEY_OK";
+        writeInode(13, 0x81A4, static_cast<uint32_t>(keyContent.size()), 1200); /* at ~4.8 MB offset */
+        writeInode(14, 0x41ED, kBlk, 22);
+        const std::string lockContent = "SQLITE_LOCK_OK";
+        writeInode(15, 0x81A4, static_cast<uint32_t>(lockContent.size()), 1250); /* at ~5.0 MB offset */
+        writeInode(16, 0x41ED, kBlk, 1500); /* /media at ~6.0 MB — must NOT be traversed! */
+
+        size_t pos = 0;
+        uint8_t *rootBlk = rawExt4.data() + 20 * kBlk;
+        appendDirEntry(rootBlk, pos, 2, 2, ".", false);
+        appendDirEntry(rootBlk, pos, 2, 2, "..", false);
+        appendDirEntry(rootBlk, pos, 12, 2, "unencrypted", false);
+        appendDirEntry(rootBlk, pos, 14, 2, "system", false);
+        appendDirEntry(rootBlk, pos, 16, 2, "media", true);
+
+        pos = 0;
+        uint8_t *unencBlk = rawExt4.data() + 21 * kBlk;
+        appendDirEntry(unencBlk, pos, 12, 2, ".", false);
+        appendDirEntry(unencBlk, pos, 2, 2, "..", false);
+        appendDirEntry(unencBlk, pos, 13, 1, "key.bin", true);
+
+        pos = 0;
+        uint8_t *sysBlk = rawExt4.data() + 22 * kBlk;
+        appendDirEntry(sysBlk, pos, 14, 2, ".", false);
+        appendDirEntry(sysBlk, pos, 2, 2, "..", false);
+        appendDirEntry(sysBlk, pos, 15, 1, "locksettings.db", true);
+
+        std::memcpy(rawExt4.data() + 1200 * kBlk, keyContent.data(), keyContent.size());
+        std::memcpy(rawExt4.data() + 1250 * kBlk, lockContent.data(), lockContent.size());
+
+        bool touchedMediaBlock = false;
+        auto memReadFn = [&](uint64_t relOff, uint64_t byteLen, std::vector<uint8_t> &out) -> bool {
+            if (relOff + byteLen > rawExt4.size()) return false;
+            if (relOff <= 1500ULL * kBlk && (relOff + byteLen) > 1500ULL * kBlk) {
+                touchedMediaBlock = true;
+            }
+            out.assign(rawExt4.begin() + static_cast<std::ptrdiff_t>(relOff),
+                       rawExt4.begin() + static_cast<std::ptrdiff_t>(relOff + byteLen));
+            return true;
+        };
+
+        const std::string sparseOut = (tmpDir / "userdata_surgical.img").u8string();
+        qunlocking::mtk::SSurgicalExtractStats st1;
+        TEST_ASSERT(qunlocking::mtk::dumpSurgicalUserdataFromReader(rawExt4.size(), sparseOut, memReadFn, &st1),
+                    "First-pass C++ SurgicalUserdata extraction must succeed");
+        TEST_ASSERT(st1.filesystemType == "ext4", "SurgicalUserdata must detect Ext4");
+        TEST_ASSERT(!touchedMediaBlock, "SurgicalUserdata must NOT traverse /media directory data block");
+        TEST_ASSERT(st1.capturedDirs >= 3 && st1.capturedFiles >= 2, "Must capture root/unencrypted/system + 2 files");
+
+        /* Verify extracted sparse image mounts cleanly with CPhysicalImageSource and reads both files */
+        qunlocking::CPhysicalImageSource src;
+        TEST_ASSERT(src.openImageFile(QString::fromUtf8(sparseOut.c_str())),
+                    "CPhysicalImageSource must mount C++ SurgicalUserdata sparse image");
+        QByteArray gotKey, gotLock;
+        TEST_ASSERT(src.readFile(QString("/unencrypted/key.bin"), gotKey) &&
+                    std::string(gotKey.constData(), static_cast<size_t>(gotKey.size())) == keyContent,
+                    "Mounted sparse image must contain /unencrypted/key.bin");
+        TEST_ASSERT(src.readFile(QString("/system/locksettings.db"), gotLock) &&
+                    std::string(gotLock.constData(), static_cast<size_t>(gotLock.size())) == lockContent,
+                    "Mounted sparse image must contain /system/locksettings.db");
+
+#if defined(_WIN32)
+        /* Second-pass resume: FSCTL_QUERY_ALLOCATED_RANGES must skip all populated windows (0 new reads!) */
+        qunlocking::mtk::SSurgicalExtractStats st2;
+        TEST_ASSERT(qunlocking::mtk::dumpSurgicalUserdataFromReader(rawExt4.size(), sparseOut, memReadFn, &st2),
+                    "Second-pass resume of NTFS sparse userdata.img must succeed");
+        TEST_ASSERT(st2.ntfsSparse && st2.resumedWindows > 0 && st2.readCalls == 0,
+                    "NTFS sparse resume must skip all already-populated windows with 0 USB reads");
+#endif
+        std::filesystem::remove_all(tmpDir, ec);
+    }
+
+    /* 5. Preloader EMI extraction (MTK_BLOADER_INFO_v + MTK_BIN) */
+    {
+        std::vector<uint8_t> plBuf(128, 0);
+        const char *tag = "MTK_BLOADER_INFO_v35";
+        std::memcpy(plBuf.data() + 0x10, tag, std::strlen(tag));
+        const char *mtkBin = "MTK_BIN";
+        std::memcpy(plBuf.data() + 0x30, mtkBin, 7);
+        const uint8_t emiBody[16] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+                                      0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x01 };
+        std::memcpy(plBuf.data() + 0x3C, emiBody, sizeof(emiBody));
+
+        int emiVer = 0;
+        std::vector<uint8_t> emiOut;
+        TEST_ASSERT(qunlocking::mtk::extractEmiFromPreloader(plBuf.data(), plBuf.size(), emiVer, emiOut),
+                    "extractEmiFromPreloader must parse MTK_BLOADER_INFO_v + MTK_BIN");
+        TEST_ASSERT(emiVer == 35 && emiOut.size() >= sizeof(emiBody) &&
+                    std::memcmp(emiOut.data(), emiBody, sizeof(emiBody)) == 0,
+                    "Extracted EMI version=35 and payload match");
+    }
+
+    /* 6. Loopback XFlash getConnectionAgent() == "brom" + sendEmi() (INIT_EXT_RAM) */
+    {
+        CLoopbackMtkTransport emiTr;
+        /* getConnectionAgent: DEVICE_CTRL status(0) + GET_CONN_AGENT status(0) + payload("brom") + status(0) */
+        emiTr.queueXflashStatusOk();
+        emiTr.queueXflashStatusOk();
+        emiTr.queueXflashPacket({ 'b', 'r', 'o', 'm' });
+        emiTr.queueXflashStatusOk();
+        /* sendEmi: INIT_EXT_RAM status(0) + sendParam status(0) */
+        emiTr.queueXflashStatusOk();
+        emiTr.queueXflashStatusOk();
+
+        qunlocking::mtk::CMtkXflashSession xf(emiTr);
+        TEST_ASSERT(xf.getConnectionAgent() == "brom", "getConnectionAgent() must return 'brom'");
+        TEST_ASSERT(xf.sendEmi({ 0x01, 0x02, 0x03, 0x04 }), "sendEmi() (INIT_EXT_RAM) must succeed");
+    }
+
+    /* 7. Loopback XMLFlash (MTK_DA_v6) Read-Only session */
+    {
+        CLoopbackMtkTransport xmlTr;
+        auto queueXmlStr = [&](const std::string &s) {
+            std::vector<uint8_t> v(s.begin(), s.end());
+            v.push_back(0);
+            xmlTr.queueXflashPacket(v);
+        };
+        /* setupRuntimeEnvironment: OK -> CMD:END -> CMD:START */
+        queueXmlStr("OK");
+        queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+        queueXmlStr("<da><command>CMD:START</command></da>");
+        /* queryHwInfo: OK -> CMD:UPLOAD-FILE -> hw_info XML -> CMD:END -> CMD:START */
+        queueXmlStr("OK");
+        queueXmlStr("<host><command>CMD:UPLOAD-FILE</command></host>");
+        queueXmlStr("<hw_info><emmc><block_size>0x200</block_size><user_size>0x10000000</user_size><rpmb_size>0x400000</rpmb_size></emmc></hw_info>");
+        queueXmlStr("<da><command>CMD:END</command></da>");
+        queueXmlStr("<da><command>CMD:START</command></da>");
+        /* readFlashToBuffer(0, 16): OK -> CMD:UPLOAD-FILE -> 16B data -> CMD:END -> CMD:START */
+        queueXmlStr("OK");
+        queueXmlStr("<host><command>CMD:UPLOAD-FILE</command></host>");
+        const std::vector<uint8_t> flashData = { 'D','A','V','6','_','R','E','A','D','_','O','K','_','1','2','3' };
+        xmlTr.queueXflashPacket(flashData);
+        queueXmlStr("<da><command>CMD:END</command></da>");
+        queueXmlStr("<da><command>CMD:START</command></da>");
+
+        qunlocking::mtk::CMtkXmlFlashSession xmlf(xmlTr);
+        TEST_ASSERT(xmlf.setupRuntimeEnvironment(), "XMLFlash DA v6 setupRuntimeEnvironment must succeed");
+        qunlocking::mtk::SMtkStorageInfo st;
+        TEST_ASSERT(xmlf.queryHwInfo(st) && st.type == qunlocking::mtk::EMtkStorageType::Emmc &&
+                    st.blockSize == 512 && st.userSize == 0x10000000ULL && st.rpmbSize == 0x400000ULL,
+                    "XMLFlash DA v6 queryHwInfo must parse eMMC storage fields");
+        std::vector<uint8_t> gotFlash;
+        TEST_ASSERT(xmlf.readFlashToBuffer(0, 16, gotFlash) && gotFlash == flashData,
+                    "XMLFlash DA v6 readFlashToBuffer must match expected payload");
+    }
+
+    /* 8. Loopback BROM SEND_AUTH (0xE2), SEND_CERT (0xE0), and SEND_DA + 0x1D0D -> SLA (0xE3) */
+    {
+        CLoopbackMtkTransport authTr;
+        /* SEND_AUTH(4B): echo 0xE2 + echo BE32(4) + BE16(0) + BE16(cs) + BE16(0) */
+        authTr.queueRx({ 0xE2U, 0x00U, 0x00U, 0x00U, 0x04U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U });
+        /* SEND_CERT(4B): echo 0xE0 + echo BE32(4) + BE16(0) + BE16(cs) + BE16(0) */
+        authTr.queueRx({ 0xE0U, 0x00U, 0x00U, 0x00U, 0x04U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U });
+        /* SEND_DA(addr=0x00200000, len=4, sig=0) -> returns 0x1D0D (SLA required) */
+        authTr.queueRx({ 0xD7U, 0x00U, 0x20U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x04U, 0x00U, 0x00U, 0x00U, 0x00U,
+                         0x1DU, 0x0DU });
+        /* SLA(0xE3): echo 0xE3 + BE16(0) + BE32(4) + challenge(4B) + echo len(4B) + BE16(0) + final BE32(0) */
+        authTr.queueRx({ 0xE3U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x04U, 0xAAU, 0xBBU, 0xCCU, 0xDDU,
+                         0x04U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U });
+        /* SEND_DA completion: BE16(cs) + BE16(0) */
+        authTr.queueRx({ 0x00U, 0x00U, 0x00U, 0x00U });
+
+        qunlocking::mtk::CMtkBromSession brom(authTr);
+        TEST_ASSERT(brom.sendAuth({ 1, 2, 3, 4 }), "Loopback BROM SEND_AUTH (0xE2) must succeed");
+        TEST_ASSERT(brom.sendRootCert({ 5, 6, 7, 8 }), "Loopback BROM SEND_CERT (0xE0) must succeed");
+
+        bool signerCalled = false;
+        auto mockSigner = [&](const std::vector<uint8_t> &ch, std::vector<uint8_t> &resp) -> bool {
+            signerCalled = (ch.size() == 4 && ch[0] == 0xAAU && ch[3] == 0xDDU);
+            resp = { 0x11U, 0x22U, 0x33U, 0x44U };
+            return signerCalled;
+        };
+        TEST_ASSERT(brom.sendDa(0x00200000U, 4U, 0U, { 0xDE, 0xAD, 0xBE, 0xEF }, mockSigner) && signerCalled,
+                    "Loopback BROM SEND_DA with 0x1D0D -> SLA (0xE3) challenge-response must succeed");
+    }
+
+    /* 9. Real Windows CNG RSA SLA Signer (--sla-key), XFlash HW queries, & Legacy DA Read-Only */
+    {
+#if defined(_WIN32)
+        /* Generate a temporary 1024-bit RSA keypair via CNG, create SLA signer, and verify raw RSA roundtrip */
+        BCRYPT_ALG_HANDLE hAlg = nullptr;
+        BCRYPT_KEY_HANDLE hKey = nullptr;
+        TEST_ASSERT(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_RSA_ALGORITHM, nullptr, 0) == 0,
+                    "Open CNG RSA provider");
+        TEST_ASSERT(BCryptGenerateKeyPair(hAlg, &hKey, 1024, 0) == 0 &&
+                    BCryptFinalizeKeyPair(hKey, 0) == 0,
+                    "Generate 1024-bit CNG RSA keypair");
+
+        ULONG privLen = 0;
+        BCryptExportKey(hKey, nullptr, BCRYPT_RSAFULLPRIVATE_BLOB, nullptr, 0, &privLen, 0);
+        std::vector<uint8_t> privBlob(privLen);
+        TEST_ASSERT(BCryptExportKey(hKey, nullptr, BCRYPT_RSAFULLPRIVATE_BLOB,
+                                    privBlob.data(), privLen, &privLen, 0) == 0,
+                    "Export BCRYPT_RSAFULLPRIVATE_BLOB");
+
+        std::string signerErr;
+        auto realSigner = qunlocking::mtk::createRsaSlaSignerFromBcryptBlob(
+            privBlob.data(), privBlob.size(), &signerErr);
+        TEST_ASSERT(static_cast<bool>(realSigner), "createRsaSlaSignerFromBcryptBlob must succeed");
+
+        const std::vector<uint8_t> challenge = { 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0 };
+        std::vector<uint8_t> sig;
+        TEST_ASSERT(realSigner(challenge, sig) && sig.size() == 128,
+                    "CNG RSA SLA signer must produce 128-byte signature for 1024-bit key");
+
+        /* Unswap 16-bit pairs and verify with public key BCryptEncrypt(BCRYPT_PAD_NONE) */
+        std::vector<uint8_t> sigUnswapped = sig;
+        for (size_t i = 0; i + 1 < sigUnswapped.size(); i += 2) {
+            std::swap(sigUnswapped[i], sigUnswapped[i + 1]);
+        }
+        std::vector<uint8_t> recovered(128, 0);
+        ULONG recLen = 0;
+        TEST_ASSERT(BCryptEncrypt(hKey, sigUnswapped.data(), 128, nullptr, nullptr, 0,
+                                  recovered.data(), 128, &recLen, BCRYPT_PAD_NONE) == 0 && recLen == 128,
+                    "Public key verification of CNG RSA SLA signature must succeed");
+        TEST_ASSERT(recovered[0] == 0x00 && recovered[1] == 0x01 && recovered[128 - 9] == 0x00 &&
+                    recovered[120] == 0x34 && recovered[121] == 0x12,
+                    "Recovered PKCS#1 v1.5 padded swapped challenge must match byte-for-byte");
+
+        BCryptDestroyKey(hKey);
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+#endif
+
+        /* Loopback XFlash queryChipId, queryRandomId, queryHrid */
+        CLoopbackMtkTransport hwTr;
+        hwTr.queueXflashStatusOk(); hwTr.queueXflashStatusOk();
+        hwTr.queueXflashPacket({ 0x07, 0x07, 0x00, 0x8A, 0x00, 0xCA, 0x00, 0x00, 0x01, 0x00 });
+        hwTr.queueXflashStatusOk();
+        hwTr.queueXflashStatusOk(); hwTr.queueXflashStatusOk();
+        hwTr.queueXflashPacket({ 0xAA, 0xBB, 0xCC, 0xDD });
+        hwTr.queueXflashStatusOk();
+        hwTr.queueXflashStatusOk(); hwTr.queueXflashStatusOk();
+        hwTr.queueXflashPacket({ 0x11, 0x22, 0x33, 0x44 });
+        hwTr.queueXflashStatusOk();
+
+        qunlocking::mtk::CMtkXflashSession xfHw(hwTr);
+        qunlocking::mtk::SMtkChipId cid;
+        std::vector<uint8_t> rId, hrId;
+        TEST_ASSERT(xfHw.queryChipId(cid) && cid.hwCode == 0x0707U, "queryChipId must parse 0x0707");
+        TEST_ASSERT(xfHw.queryRandomId(rId) && rId.size() == 4 && rId[0] == 0xAA, "queryRandomId must succeed");
+        TEST_ASSERT(xfHw.queryHrid(hrId) && hrId.size() == 4 && hrId[0] == 0x11, "queryHrid must succeed");
+
+        /* Loopback Legacy DA Read-Only sync & readFlashToBuffer */
+        CLoopbackMtkTransport legTr;
+        legTr.queueRx({ 0xC0U, 0x00, 0x00, 0x00, 0x00 }); /* sync 0xC0 + stage2 errCode=0 */
+        legTr.queueRx({ 0x5AU }); /* READ_CMD ACK */
+        const std::vector<uint8_t> legPayload = { 'L','E','G','A','C','Y','_','O','K' };
+        legTr.queueRx(legPayload);
+        legTr.queueRx({ 0x02U, 0xB8U }); /* 2-byte checksum */
+
+        qunlocking::mtk::CMtkLegacyDaSession leg(legTr);
+        TEST_ASSERT(leg.syncAndSetupStage2(0x05U, 0xFEU, 0x6580U), "Legacy DA stage 2 sync must succeed");
+        std::vector<uint8_t> legOut;
+        TEST_ASSERT(leg.readFlashToBuffer(0, legPayload.size(), legOut, 0U) && legOut == legPayload,
+                    "Legacy DA readFlashToBuffer must match payload");
+    }
+
+    /* 10. DA-level RSA-OAEP-SHA256 SLA signer, DA2 modulus matching, & XFlash/XMLFlash DA SLA */
+    {
+#if defined(_WIN32)
+        BCRYPT_ALG_HANDLE hAlg = nullptr;
+        BCRYPT_KEY_HANDLE hKey = nullptr;
+        TEST_ASSERT(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_RSA_ALGORITHM, nullptr, 0) == 0,
+                    "Open CNG RSA provider for DA OAEP");
+        TEST_ASSERT(BCryptGenerateKeyPair(hAlg, &hKey, 2048, 0) == 0 &&
+                    BCryptFinalizeKeyPair(hKey, 0) == 0,
+                    "Generate 2048-bit CNG RSA keypair for DA OAEP");
+
+        ULONG privLen = 0;
+        BCryptExportKey(hKey, nullptr, BCRYPT_RSAFULLPRIVATE_BLOB, nullptr, 0, &privLen, 0);
+        std::vector<uint8_t> privBlob(privLen);
+        TEST_ASSERT(BCryptExportKey(hKey, nullptr, BCRYPT_RSAFULLPRIVATE_BLOB,
+                                    privBlob.data(), privLen, &privLen, 0) == 0,
+                    "Export 2048-bit BCRYPT_RSAFULLPRIVATE_BLOB");
+
+        std::string daErr;
+        std::vector<uint8_t> modBe;
+        auto daSigner = qunlocking::mtk::createDaRsaOaepSignerFromBcryptBlob(
+            privBlob.data(), privBlob.size(), &daErr, &modBe);
+        TEST_ASSERT(static_cast<bool>(daSigner) && modBe.size() == 256,
+                    "createDaRsaOaepSignerFromBcryptBlob must succeed and extract 256-byte modulus");
+
+        const std::vector<uint8_t> rnd16 = {
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+            0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10
+        };
+        std::vector<uint8_t> oaepSig;
+        TEST_ASSERT(daSigner(rnd16, oaepSig) && oaepSig.size() == 256,
+                    "DA RSA-OAEP-SHA256 signer must output 256-byte ciphertext");
+
+        /* Decrypt with private key using SHA-256 OAEP to prove exact PyCryptodome parity */
+        BCRYPT_OAEP_PADDING_INFO oaepInfo = {};
+        oaepInfo.pszAlgId = BCRYPT_SHA256_ALGORITHM;
+        std::vector<uint8_t> decOut(256, 0);
+        ULONG decLen = 0;
+        TEST_ASSERT(BCryptDecrypt(hKey, oaepSig.data(), static_cast<ULONG>(oaepSig.size()),
+                                  &oaepInfo, nullptr, 0, decOut.data(),
+                                  static_cast<ULONG>(decOut.size()), &decLen, BCRYPT_PAD_OAEP) == 0 &&
+                    decLen == rnd16.size() &&
+                    std::memcmp(decOut.data(), rnd16.data(), rnd16.size()) == 0,
+                    "RSA-OAEP-SHA256 decrypt roundtrip must recover exact 16-byte challenge");
+
+        BCryptDestroyKey(hKey);
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+
+        /* Loopback XFlash DA-level SLA: SLA_ENABLED_STATUS(1) + GET_DEV_FW_INFO + SET_REMOTE_SEC_POLICY */
+        CLoopbackMtkTransport xfSlaTr;
+        xfSlaTr.queueXflashStatusOk(); xfSlaTr.queueXflashStatusOk();
+        xfSlaTr.queueXflashPacket({ 1, 0, 0, 0 }); /* SLA enabled = 1 */
+        xfSlaTr.queueXflashStatusOk();
+        /* GET_DEV_FW_INFO: 4-byte header + 16-byte challenge */
+        xfSlaTr.queueXflashStatusOk(); xfSlaTr.queueXflashStatusOk();
+        std::vector<uint8_t> fwInfo = { 0x00, 0x00, 0x00, 0x00 };
+        fwInfo.insert(fwInfo.end(), rnd16.begin(), rnd16.end());
+        xfSlaTr.queueXflashPacket(fwInfo);
+        xfSlaTr.queueXflashStatusOk();
+        /* SET_REMOTE_SEC_POLICY: DEVICE_CTRL ok + cmd ok + sendParam ok */
+        xfSlaTr.queueXflashStatusOk(); xfSlaTr.queueXflashStatusOk(); xfSlaTr.queueXflashStatusOk();
+
+        qunlocking::mtk::CMtkXflashSession xfSla(xfSlaTr);
+        uint32_t slaSt = 0;
+        TEST_ASSERT(xfSla.querySlaEnabledStatus(slaSt) && slaSt == 1U,
+                    "XFlash querySlaEnabledStatus must report 1");
+        TEST_ASSERT(xfSla.handleDaSla(daSigner),
+                    "XFlash handleDaSla with RSA-OAEP-SHA256 signer must succeed");
+
+        /* Loopback XMLFlash DA v6 SLA: checkSlaEnabled + queryDevFwInfo + handleDaSla */
+        CLoopbackMtkTransport xmlSlaTr;
+        auto queueXmlStr = [&](const std::string &s) {
+            std::vector<uint8_t> v(s.begin(), s.end());
+            v.push_back(0);
+            xmlSlaTr.queueXflashPacket(v);
+        };
+        /* checkSlaEnabled -> ENABLED */
+        queueXmlStr("OK");
+        queueXmlStr("<host><command>CMD:UPLOAD-FILE</command></host>");
+        queueXmlStr("<sys_prop><item key=\"DA.SLA\">ENABLED</item></sys_prop>");
+        queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+        queueXmlStr("<da><command>CMD:START</command></da>");
+        /* queryDevFwInfo -> <rnd> */
+        queueXmlStr("OK");
+        queueXmlStr("<host><command>CMD:UPLOAD-FILE</command></host>");
+        queueXmlStr("<sla><rnd>0123456789abcdeffedcba9876543210</rnd><hrid>aabb</hrid></sla>");
+        queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+        queueXmlStr("<da><command>CMD:START</command></da>");
+        /* handleDaSla -> CMD:SECURITY-SET-FLASH-POLICY + CMD:DOWNLOAD-FILE + upload */
+        queueXmlStr("OK");
+        queueXmlStr("<host><command>CMD:DOWNLOAD-FILE</command><arg><packet_length>0x1000</packet_length></arg></host>");
+        queueXmlStr("OK"); /* length ack */
+        queueXmlStr("OK"); /* chunk ack0 */
+        queueXmlStr("OK"); /* chunk data ok */
+        queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+        queueXmlStr("<da><command>CMD:START</command></da>");
+
+        qunlocking::mtk::CMtkXmlFlashSession xmlSla(xmlSlaTr);
+        bool xmlEnabled = false;
+        TEST_ASSERT(xmlSla.checkSlaEnabled(xmlEnabled) && xmlEnabled,
+                    "XMLFlash checkSlaEnabled must detect ENABLED");
+        TEST_ASSERT(xmlSla.handleDaSla(daSigner),
+                    "XMLFlash handleDaSla with RSA-OAEP-SHA256 signer must succeed");
+#endif
+    }
+
+    /* 11. Strict Read-Only Guard enforcement + explicit opt-in writeFlash/formatFlash (XFlash, XMLFlash, Legacy) */
+    {
+        const std::vector<uint8_t> sampleData(512, 0x5AU);
+        const qunlocking::mtk::SMtkWriteAuthorization deniedAuth{ false, "" };
+        const qunlocking::mtk::SMtkWriteAuthorization emptyReasonAuth{ true, "" };
+        const qunlocking::mtk::SMtkWriteAuthorization validAuth{ true, "authorized_loopback_unit_test" };
+
+        /* 11a. XFlash: default Strict Read-Only must block with 0 TX bytes */
+        {
+            CLoopbackMtkTransport tr;
+            qunlocking::mtk::CMtkXflashSession xf(tr);
+            TEST_ASSERT(xf.isStrictReadOnly(), "XFlash must default to Strict Read-Only");
+            TEST_ASSERT(!xf.writeFlash(0, sampleData.data(), sampleData.size(), validAuth),
+                        "XFlash writeFlash must be blocked while Strict Read-Only is true");
+            TEST_ASSERT(!xf.formatFlash(0, 4096, validAuth),
+                        "XFlash formatFlash must be blocked while Strict Read-Only is true");
+            TEST_ASSERT(tr.txLog().empty(), "XFlash Strict Read-Only block must send 0 bytes");
+
+            xf.setStrictReadOnly(false);
+            TEST_ASSERT(!xf.writeFlash(0, sampleData.data(), sampleData.size(), deniedAuth) &&
+                        !xf.writeFlash(0, sampleData.data(), sampleData.size(), emptyReasonAuth) &&
+                        tr.txLog().empty(),
+                        "XFlash writeFlash must still block without valid SMtkWriteAuthorization");
+
+            /* Authorized XFlash writeFlash + formatFlash loopback */
+            tr.queueXflashStatusOk(); /* WRITE_DATA cmd */
+            tr.queueXflashStatusOk(); /* cmdWriteData sendParam */
+            tr.queueXflashStatusOk(); /* chunk sendParams */
+            tr.queueXflashStatusOk(); /* final status */
+            tr.queueXflashStatusOk(); tr.queueXflashStatusOk(); tr.queueXflashPacket({ 0, 0, 0, 0 }); tr.queueXflashStatusOk(); /* OPTIONAL_DL_ACT */
+            TEST_ASSERT(xf.writeFlash(0x1000, sampleData.data(), sampleData.size(), validAuth),
+                        "Authorized XFlash writeFlash loopback must succeed");
+
+            tr.queueXflashStatusOk(); /* FORMAT cmd */
+            tr.queueXflashStatusOk(); /* FORMAT sendParam */
+            tr.queueXflashPacket({ 0x05, 0x00, 0x04, 0x40 }); /* STATUS_COMPLETE 0x40040005 */
+            TEST_ASSERT(xf.formatFlash(0x1000, 4096, validAuth),
+                        "Authorized XFlash formatFlash loopback must succeed");
+        }
+
+        /* 11b. XMLFlash DA v6: default Strict Read-Only must block with 0 TX bytes */
+        {
+            CLoopbackMtkTransport tr;
+            auto queueXmlStr = [&](const std::string &s) {
+                std::vector<uint8_t> v(s.begin(), s.end());
+                v.push_back(0);
+                tr.queueXflashPacket(v);
+            };
+            qunlocking::mtk::CMtkXmlFlashSession xmlf(tr);
+            TEST_ASSERT(xmlf.isStrictReadOnly(), "XMLFlash must default to Strict Read-Only");
+            TEST_ASSERT(!xmlf.writeFlash(0, sampleData.data(), sampleData.size(), validAuth) &&
+                        !xmlf.formatFlash(0, 4096, validAuth) &&
+                        tr.txLog().empty(),
+                        "XMLFlash Strict Read-Only must block write/erase with 0 TX bytes");
+
+            xmlf.setStrictReadOnly(false);
+            /* Authorized XMLFlash writeFlash */
+            queueXmlStr("OK");
+            queueXmlStr("<host><command>CMD:FILE-SYS-OPERATION</command><arg><key>FILE-SIZE</key></arg></host>");
+            queueXmlStr("<host><command>CMD:DOWNLOAD-FILE</command><arg><packet_length>0x1000</packet_length></arg></host>");
+            queueXmlStr("OK"); /* length ack */
+            queueXmlStr("OK"); /* chunk ack0 */
+            queueXmlStr("OK"); /* chunk data ok */
+            queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+            queueXmlStr("<da><command>CMD:START</command></da>");
+            TEST_ASSERT(xmlf.writeFlash(0x2000, sampleData.data(), sampleData.size(), validAuth),
+                        "Authorized XMLFlash writeFlash loopback must succeed");
+
+            /* Authorized XMLFlash formatFlash */
+            queueXmlStr("OK");
+            queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+            queueXmlStr("<da><command>CMD:START</command></da>");
+            TEST_ASSERT(xmlf.formatFlash(0x2000, 4096, validAuth),
+                        "Authorized XMLFlash formatFlash loopback must succeed");
+        }
+
+        /* 11c. Legacy DA: default Strict Read-Only must block with 0 TX bytes */
+        {
+            CLoopbackMtkTransport tr;
+            qunlocking::mtk::CMtkLegacyDaSession leg(tr);
+            TEST_ASSERT(leg.isStrictReadOnly(), "Legacy DA must default to Strict Read-Only");
+            TEST_ASSERT(!leg.writeFlash(0, sampleData.data(), sampleData.size(), validAuth) &&
+                        !leg.formatFlash(0, 4096, validAuth) &&
+                        tr.txLog().empty(),
+                        "Legacy DA Strict Read-Only must block write/format with 0 TX bytes");
+
+            leg.setStrictReadOnly(false);
+            /* Authorized Legacy DA writeFlash: header ACK (0x5A) + chunk CONT_CHAR (0x69) */
+            tr.queueRx({ 0x5AU, 0x69U });
+            TEST_ASSERT(leg.writeFlash(0x1000, sampleData.data(), sampleData.size(), validAuth),
+                        "Authorized Legacy DA writeFlash loopback must succeed");
+
+            /* Authorized Legacy DA formatFlash: ACK+ACK + 4B init + 0x64(100%) + ACK+ACK */
+            tr.queueRx({ 0x5AU, 0x5AU, 0x00U, 0x00U, 0x00U, 0x00U, 0x64U, 0x5AU, 0x5AU });
+            TEST_ASSERT(leg.formatFlash(0x1000, 4096, validAuth),
+                        "Authorized Legacy DA formatFlash loopback must succeed");
+        }
+    }
+
+    /* 12. Parity gaps: BROM GET_SOC_ID/disableWatchdog, XFlash Stage1/shutdown, XMLFlash BOOT-TO/reboot, Legacy checkUsb/finish */
+    {
+        /* 12a. BROM getSocId (0xE7) + disableWatchdog (WRITE32 0xD4) */
+        {
+            CLoopbackMtkTransport tr;
+            /* getSocId: 0xFE echo + 0xE7 echo + BE32(4) + 4B socid + LE16(0) */
+            tr.queueRx({ 0xFEU, 0xE7U, 0x00U, 0x00U, 0x00U, 0x04U, 0x12U, 0x34U, 0x56U, 0x78U, 0x00U, 0x00U });
+            /* disableWatchdog -> WRITE32(0x10007000, 0x22000000): echo 0xD4 + addr + 1 + BE16(0) + val + BE16(0) */
+            tr.queueRx({ 0xD4U, 0x10U, 0x00U, 0x70U, 0x00U, 0x00U, 0x00U, 0x00U, 0x01U, 0x00U, 0x00U,
+                         0x22U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U });
+            qunlocking::mtk::CMtkBromSession brom(tr);
+            std::vector<uint8_t> socid;
+            TEST_ASSERT(brom.getSocId(socid) && socid == std::vector<uint8_t>({ 0x12U, 0x34U, 0x56U, 0x78U }),
+                        "BROM getSocId (0xE7) must return 4-byte SOC ID");
+            TEST_ASSERT(brom.disableWatchdog(0x0707U),
+                        "BROM disableWatchdog (WRITE32 0xD4) must succeed");
+        }
+
+        /* 12b. XFlash setResetKey/setBatteryOpt/setChecksumLevel + shutdown */
+        {
+            CLoopbackMtkTransport tr;
+            for (int i = 0; i < 3; ++i) {
+                tr.queueXflashStatusOk(); tr.queueXflashStatusOk(); tr.queueXflashStatusOk();
+            }
+            /* shutdown: cmd ok + param ok */
+            tr.queueXflashStatusOk(); tr.queueXflashStatusOk();
+            qunlocking::mtk::CMtkXflashSession xf(tr);
+            TEST_ASSERT(xf.setResetKey(0x68U) && xf.setBatteryOpt(2U) && xf.setChecksumLevel(0U),
+                        "XFlash Stage 1 setResetKey/setBatteryOpt/setChecksumLevel must succeed");
+            TEST_ASSERT(xf.shutdown(0U), "XFlash shutdown (0x010007) must succeed");
+        }
+
+        /* 12c. XMLFlash DA v6 waitForStart -> setupHwInit -> setupHostInfo -> bootToStage2 (CMD:BOOT-TO) -> shutdown */
+        {
+            CLoopbackMtkTransport tr;
+            auto queueXmlStr = [&](const std::string &s) {
+                std::vector<uint8_t> v(s.begin(), s.end());
+                v.push_back(0);
+                tr.queueXflashPacket(v);
+            };
+            /* waitForStart */
+            queueXmlStr("<da><command>CMD:START</command></da>");
+            /* setupHwInit (HOST-SUPPORTED-COMMANDS + NOTIFY-INIT-HW) */
+            for (int i = 0; i < 2; ++i) {
+                queueXmlStr("OK");
+                queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+                queueXmlStr("<da><command>CMD:START</command></da>");
+            }
+            /* setupHostInfo */
+            queueXmlStr("OK");
+            queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+            queueXmlStr("<da><command>CMD:START</command></da>");
+            /* bootToStage2 (CMD:BOOT-TO) */
+            queueXmlStr("OK");
+            queueXmlStr("<host><command>CMD:DOWNLOAD-FILE</command><arg><packet_length>0x1000</packet_length></arg></host>");
+            queueXmlStr("OK"); /* length ack */
+            queueXmlStr("OK"); /* chunk ack0 */
+            queueXmlStr("OK"); /* chunk data ok */
+            queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+            queueXmlStr("<da><command>CMD:START</command></da>");
+            /* shutdown (CMD:REBOOT) */
+            queueXmlStr("OK");
+            queueXmlStr("<da><command>CMD:END</command><arg><result>OK</result></arg></da>");
+            queueXmlStr("<da><command>CMD:START</command></da>");
+
+            qunlocking::mtk::CMtkXmlFlashSession xmlf(tr);
+            TEST_ASSERT(xmlf.waitForStart(), "XMLFlash waitForStart must succeed");
+            TEST_ASSERT(xmlf.setupHwInit(), "XMLFlash setupHwInit must succeed");
+            TEST_ASSERT(xmlf.setupHostInfo("20261224T084500"), "XMLFlash setupHostInfo must succeed");
+            const std::vector<uint8_t> fakeDa2(64, 0xCC);
+            TEST_ASSERT(xmlf.bootToStage2(0x40000000ULL, fakeDa2), "XMLFlash bootToStage2 (CMD:BOOT-TO) must succeed");
+            TEST_ASSERT(xmlf.shutdown(false), "XMLFlash shutdown (CMD:REBOOT) must succeed");
+        }
+
+        /* 12d. Legacy DA checkUsbStatus (0x72) + finish (0xD9) */
+        {
+            CLoopbackMtkTransport tr;
+            tr.queueRx({ 0x5AU, 0x01U, 0x5AU, 0x5AU });
+            qunlocking::mtk::CMtkLegacyDaSession leg(tr);
+            uint8_t speed = 0;
+            TEST_ASSERT(leg.checkUsbStatus(&speed) && speed == 0x01U,
+                        "Legacy DA checkUsbStatus (0x72) must succeed");
+            TEST_ASSERT(leg.finish(0U), "Legacy DA finish (0xD9) must succeed");
+        }
+    }
+
+    std::printf("[PASS] mtk_native_and_surgical\n");
+    return 0;
+}
+
+/* ========================================================================== *
+ * Suite #19 — mtkclient config layer port (PLAN_MTKCLIENT_CPP.md, P1):
+ * brom_config hwconfig/Efuse generated tables + MtkConfig / usb_ids /
+ * PathConfig ports (mtk_brom_config.h, mtk_config.h).
+ * ========================================================================== */
+int testSuite19MtkConfig() {
+    using namespace qunlocking::mtk;
+
+    /* 1. Generated hwconfig table: 89 entries (brom_config.hwconfig). */
+    TEST_ASSERT(chipConfigTable().size() == 89u, "hwconfig table must hold 89 entries");
+
+    /* 2. Table lookups (hwcode -> chip config). */
+    {
+        const SMtkChipConfig *mt6580 = findChipConfig(0x6580);
+        TEST_ASSERT(mt6580 != nullptr && mt6580->name == "MT6580", "findChipConfig(0x6580) must be MT6580");
+        TEST_ASSERT(mt6580 && mt6580->loader == "mt6580_payload.bin", "MT6580 loader file name");
+        TEST_ASSERT(mt6580 && mt6580->var1.has_value() && *mt6580->var1 == 0xACu, "MT6580 var1 = 0xAC");
+        TEST_ASSERT(mt6580 && mt6580->watchdog.has_value() && *mt6580->watchdog == 0x10007000u,
+                    "MT6580 watchdog = 0x10007000");
+        TEST_ASSERT(mt6580 && mt6580->uart.has_value() && *mt6580->uart == 0x11005000u,
+                    "MT6580 uart = 0x11005000");
+        TEST_ASSERT(mt6580 && mt6580->damode.has_value() && *mt6580->damode == EMtkDaMode::Legacy,
+                    "MT6580 damode = Legacy");
+        TEST_ASSERT(mt6580 && mt6580->sendPtr.has_value() && mt6580->sendPtr->second == 0xB60Cu,
+                    "MT6580 send_ptr[0][1] (Python tuple quirk) = 0xB60C");
+        TEST_ASSERT(mt6580 && mt6580->bromRegisterAccess.has_value() &&
+                    mt6580->bromRegisterAccess->second == 0xBA94u,
+                    "MT6580 brom_register_access[0][1] (Python tuple quirk) = 0xBA94");
+        TEST_ASSERT(mt6580 && mt6580->blacklist.size() == 2u &&
+                    mt6580->blacklist[0].first == 0x102764u, "MT6580 blacklist pairs");
+
+        const SMtkChipConfig *mt6765 = findChipConfig(0x0766);
+        TEST_ASSERT(mt6765 != nullptr && mt6765->name.find("MT6765") != std::string::npos,
+                    "findChipConfig(0x0766) must be MT6765/MT8768t");
+        const SMtkChipConfig *mt6739 = findChipConfig(0x0699);
+        TEST_ASSERT(mt6739 != nullptr && mt6739->name.find("MT6739") != std::string::npos,
+                    "findChipConfig(0x0699) must be MT6739");
+        const SMtkChipConfig *mt6886 = findChipConfig(0x1229);
+        TEST_ASSERT(mt6886 != nullptr && mt6886->name.find("MT6886") != std::string::npos,
+                    "findChipConfig(0x1229) must be MT6886");
+        TEST_ASSERT(findChipConfig(0x9999) == nullptr, "unknown hwcode must not resolve");
+    }
+
+    /* 3. defaultChipConfig(): Python `Chipconfig()` constructor defaults. */
+    {
+        const SMtkChipConfig def = defaultChipConfig();
+        TEST_ASSERT(def.damode.has_value() && *def.damode == EMtkDaMode::Legacy,
+                    "default Chipconfig damode = DAmodes.LEGACY");
+        TEST_ASSERT(def.ccClkBase == 0x10000000u, "default cc_clk_base = 0x10000000");
+        TEST_ASSERT(!def.var1.has_value() && !def.watchdog.has_value() && !def.uart.has_value(),
+                    "default Chipconfig addresses stay unset");
+        TEST_ASSERT(def.name.empty() && def.loader.empty(), "default Chipconfig strings empty");
+    }
+
+    /* 4. initHwcode/default_values on an unknown hwcode -> full default fill. */
+    {
+        SMtkClientConfig cfg;
+        cfg.initHwcode(0x9999);
+        TEST_ASSERT(cfg.hwcode.has_value() && *cfg.hwcode == 0x9999u, "initHwcode stores hwcode");
+        TEST_ASSERT(cfg.chipConfig.var1.has_value() && *cfg.chipConfig.var1 == 0xAu, "default var1 = 0xA");
+        TEST_ASSERT(cfg.chipConfig.watchdog.has_value() && *cfg.chipConfig.watchdog == 0x10007000u,
+                    "default watchdog = 0x10007000");
+        TEST_ASSERT(cfg.chipConfig.uart.has_value() && *cfg.chipConfig.uart == 0x11002000u,
+                    "default uart = 0x11002000");
+        TEST_ASSERT(cfg.chipConfig.bromPayloadAddr.has_value() && *cfg.chipConfig.bromPayloadAddr == 0x100A00u,
+                    "default brom_payload_addr = 0x100A00");
+        TEST_ASSERT(cfg.chipConfig.daPayloadAddr.has_value() && *cfg.chipConfig.daPayloadAddr == 0x200000u,
+                    "default da_payload_addr = 0x200000");
+        TEST_ASSERT(cfg.chipConfig.dacode.has_value() && *cfg.chipConfig.dacode == 0x9999u,
+                    "default dacode = hwcode");
+        TEST_ASSERT(cfg.chipConfig.apDmaMem.has_value() && *cfg.chipConfig.apDmaMem == 0x110001A0u,
+                    "default ap_dma_mem = 0x11000000 + 0x1A0");
+        TEST_ASSERT(cfg.chipConfig.damode.has_value() && *cfg.chipConfig.damode == EMtkDaMode::Legacy,
+                    "default damode = LEGACY");
+    }
+
+    /* 4b. initHwcode on a known chip keeps table values (MT6580 var1 = 0xAC). */
+    {
+        SMtkClientConfig cfg;
+        cfg.initHwcode(0x6580);
+        TEST_ASSERT(cfg.chipConfig.var1.has_value() && *cfg.chipConfig.var1 == 0xACu,
+                    "MT6580 keeps table var1 (0xAC, not default 0xA)");
+        TEST_ASSERT(cfg.chipConfig.dacode.has_value() && *cfg.chipConfig.dacode == 0x6580u,
+                    "MT6580 dacode from table");
+    }
+
+    /* 5. get_watchdog_addr table + degenerate cases. */
+    {
+        SMtkClientConfig cfg;
+        cfg.chipConfig.watchdog = 0x10007000u;
+        auto wd = cfg.getWatchdogAddr();
+        TEST_ASSERT(wd.has_value() && wd->first == 0x10007000u && wd->second == 0x22000064u,
+                    "watchdog 0x10007000 -> 0x22000064");
+        cfg.chipConfig.watchdog = 0x10212000u;
+        wd = cfg.getWatchdogAddr();
+        TEST_ASSERT(wd.has_value() && wd->second == 0x22000000u, "watchdog 0x10212000 -> 0x22000000");
+        cfg.chipConfig.watchdog = 0xC0000000u;
+        wd = cfg.getWatchdogAddr();
+        TEST_ASSERT(wd.has_value() && wd->second == 0x2264u, "watchdog 0xC0000000 -> 0x2264");
+        cfg.chipConfig.watchdog = 0xA0030000u;
+        wd = cfg.getWatchdogAddr();
+        TEST_ASSERT(wd.has_value() && wd->second == 0x2200u, "watchdog 0xA0030000 -> 0x2200");
+        cfg.chipConfig.watchdog = 0x2200u;
+        cfg.hwcode = 0x6276u;
+        wd = cfg.getWatchdogAddr();
+        TEST_ASSERT(wd.has_value() && wd->second == 0x610C0000u, "watchdog 0x2200 + hw 0x6276 -> 0x610C0000");
+        cfg.hwcode = 0x6255u;
+        wd = cfg.getWatchdogAddr();
+        TEST_ASSERT(wd.has_value() && wd->second == 0x701E0000u, "watchdog 0x2200 + hw 0x6255 -> 0x701E0000");
+        cfg.hwcode = 0x1234u;
+        wd = cfg.getWatchdogAddr();
+        TEST_ASSERT(wd.has_value() && wd->second == 0x70025000u, "watchdog 0x2200 fallback -> 0x70025000");
+        cfg.chipConfig.watchdog = 0u;
+        TEST_ASSERT(!cfg.getWatchdogAddr().has_value(), "watchdog 0 -> nullopt (Python implicit None)");
+        cfg.chipConfig.watchdog.reset();
+        TEST_ASSERT(!cfg.getWatchdogAddr().has_value(), "watchdog unset -> nullopt");
+    }
+
+    /* 6. bmtsettings table + Python quirks. */
+    {
+        SMtkClientConfig cfg;
+        SMtkBmtSettings s = cfg.applyBmtSettings(0x6592, "emmc");
+        TEST_ASSERT(s.flag == 1u && s.blockCount == 0xA8u && s.partSize == 0x1500000u,
+                    "bmt 0x6592/emmc -> flag=1 count=0xA8 size=0x1500000");
+        s = cfg.applyBmtSettings(0x6575, "nand");
+        TEST_ASSERT(s.flag == 0u && s.blockCount == 0x50u && s.partSize == 0u,
+                    "bmt 0x6575/nand -> flag=0 count=0x50");
+        s = cfg.applyBmtSettings(0x6582, "emmc");
+        TEST_ASSERT(s.flag == 2u && s.blockCount == 0xA8u && s.partSize == 0x1500000u,
+                    "bmt 0x6582/emmc -> flag=2");
+        s = cfg.applyBmtSettings(0x6572, "emmc");
+        TEST_ASSERT(s.flag == 0u && s.partSize == 0xA8u && s.blockCount == 0x50u,
+                    "bmt 0x6572/emmc -> swapped partsize/blockcount quirk");
+        s = cfg.applyBmtSettings(0x6577, "nand");
+        TEST_ASSERT(s.flag == 0u && s.partSize == 0xA00000u && s.blockCount == 0xA8u,
+                    "bmt 0x6577/nand -> flag=0 size=0xA00000 count=0xA8");
+        s = cfg.applyBmtSettings(0x6765, "emmc");
+        TEST_ASSERT(s.flag == 1u && s.blockCount == 0u && s.partSize == 0u,
+                    "bmt unlisted hwcode -> Python defaults (flag=1,0,0)");
+        s = cfg.applyBmtSettings(0x6571, "nand");
+        TEST_ASSERT(s.flag == 1u && s.blockCount == 0u && s.partSize == 0u,
+                    "bmt 0x6571/nand dead-branch quirk -> defaults");
+        TEST_ASSERT(cfg.bmtflag.has_value() && *cfg.bmtflag == 1u &&
+                    cfg.bmtblockcount.has_value() && *cfg.bmtblockcount == 0u,
+                    "bmtsettings updates config members");
+    }
+
+    /* 7. Efuse layouts: 37 codes, diff-encoded base-relative resolution. */
+    {
+        const SMtkEfuseRow *row = findEfuseRow(0x6580);
+        TEST_ASSERT(row != nullptr && row->efuses.size() == 32u, "MT6580 efuse layout has 32 slots");
+        const std::vector<uint32_t> atZero = resolveEfuses(0u, 0x6580);
+        const std::vector<uint32_t> atBase = resolveEfuses(0x100000u, 0x6580);
+        TEST_ASSERT(atZero.size() == 32u && atBase.size() == 32u, "resolveEfuses slot count");
+        TEST_ASSERT(atZero[0] == 0x20u && atBase[0] == 0x100020u, "first slot is base-relative (base+0x20)");
+        bool hasAbsolute = false;
+        for (const uint32_t v : atBase) {
+            if (v == 0x8000000u) hasAbsolute = true;
+        }
+        TEST_ASSERT(hasAbsolute, "absolute slot 0x8000000 must survive resolution");
+        TEST_ASSERT(resolveEfuses(0u, 0x9999).empty(), "unknown efuse hwcode -> empty");
+        TEST_ASSERT(findEfuseRow(0x9999) == nullptr, "unknown efuse row -> nullptr");
+
+        size_t layoutCount = 0;
+        for (uint32_t code = 0; code <= 0xFFFFu; ++code) {
+            if (findEfuseRow(static_cast<uint16_t>(code)) != nullptr) ++layoutCount;
+        }
+        TEST_ASSERT(layoutCount == 37u, "Efuse table must hold 37 hwcode layouts");
+
+        const SMtkEfuseLayout layout = resolveEfuseLayout(0x100000u, 0x6580);
+        TEST_ASSERT(layout.efuses.size() == 32u && layout.efuses[0] == 0x100020u,
+                    "resolveEfuseLayout base-relative first slot");
+    }
+
+    /* 8. get_otp: defaults, preloader magic scan, hwparam round-trip. */
+    {
+        SMtkClientConfig cfg;
+        const std::vector<uint8_t> &otp = cfg.getOtp();
+        TEST_ASSERT(otp.size() == 32u, "default otp is 32 bytes");
+        bool allZero = true;
+        for (const uint8_t b : otp) allZero = allZero && (b == 0u);
+        TEST_ASSERT(allZero, "default otp is 32 zero bytes");
+
+        std::vector<uint8_t> pl(0x100, 0xEE);
+        pl[0x40] = 0x4D; pl[0x41] = 0x4D; pl[0x42] = 0x4D; pl[0x43] = 0x01; pl[0x44] = 0x30;
+        for (uint32_t i = 0; i < 32u; ++i) pl[0x4C + i] = static_cast<uint8_t>(0xA0 + i);
+        cfg.preloader = pl;
+        const std::vector<uint8_t> &otp2 = cfg.getOtp();
+        TEST_ASSERT(otp2.size() == 32u && otp2[0] == 0xA0u && otp2[31] == 0xBFu,
+                    "otp scanned from preloader MMM magic (+0xC, 32 bytes)");
+
+        std::map<std::string, std::string> store;
+        SMtkClientConfig cfg2;
+        cfg2.hwParamLoad = [&store](const std::string &key) -> std::optional<std::string> {
+            const auto it = store.find(key);
+            if (it == store.end()) return std::nullopt;
+            return it->second;
+        };
+        cfg2.hwParamSave = [&store](const std::string &key, const std::string &value) { store[key] = value; };
+        cfg2.setOtp(std::vector<uint8_t>(32, 0x5A));
+        TEST_ASSERT(store.count("otp") == 1u && store["otp"].size() == 64u,
+                    "setOtp persists 64-hex-char otp");
+
+        SMtkClientConfig cfg3;
+        cfg3.hwParamLoad = cfg2.hwParamLoad;
+        const std::vector<uint8_t> &otp3 = cfg3.getOtp();
+        TEST_ASSERT(otp3.size() == 32u && otp3[0] == 0x5Au, "getOtp restores otp from hwparam hook");
+    }
+
+    /* 9. get_hwcode/get_meid/get_socid peek fallbacks (+ Python quirks). */
+    {
+        SMtkClientConfig cfg;
+        cfg.chipConfig.meidAddr = 0x1008ECu;
+        cfg.peek = [](uint32_t addr, uint32_t length) {
+            std::vector<uint8_t> out(length, 0u);
+            if (addr == 0x1008ECu) {
+                for (uint32_t i = 0; i < length; ++i) out[i] = static_cast<uint8_t>(0x10 + i);
+            }
+            return out;
+        };
+        const auto meid = cfg.getMeid();
+        TEST_ASSERT(meid.has_value() && meid->size() == 16u &&
+                    (*meid)[0] == 0x10u && (*meid)[15] == 0x1Fu, "getMeid reads 16 bytes at 0x1008EC");
+
+        cfg.chipConfig.socidAddr = 0x1234u; /* gates the read; address is 0x1008EC (quirk) */
+        const auto socid = cfg.getSocId();
+        TEST_ASSERT(socid.has_value() && socid->size() == 32u, "getSocId reads 32 bytes (0x1008EC quirk)");
+
+        cfg.hwcode.reset();
+        cfg.peek = [](uint32_t /*addr*/, uint32_t length) {
+            return std::vector<uint8_t>(length, 0x07);
+        };
+        const auto hw = cfg.getHwcode();
+        TEST_ASSERT(hw.has_value() && *hw == 0x07070707u, "getHwcode peek fallback is big-endian u32");
+    }
+
+    /* 10. usb_ids default_ids port. */
+    {
+        int iface = -7;
+        TEST_ASSERT(findUsbInterface(0x0E8D, 0x6000, &iface) && iface == 2, "0E8D:6000 -> interface 2");
+        TEST_ASSERT(findUsbInterface(0x0E8D, 0x0003, &iface) && iface == -1, "0E8D:0003 (BROM) -> -1");
+        TEST_ASSERT(findUsbInterface(0x1004, 0x6000, &iface) && iface == 2, "1004:6000 -> interface 2");
+        TEST_ASSERT(findUsbInterface(0x22D9, 0x0006, &iface) && iface == -1, "22D9:0006 -> -1");
+        TEST_ASSERT(findUsbInterface(0x0FCE, 0xF200, &iface) && iface == -1, "0FCE:0F200 (Sony) -> -1");
+        TEST_ASSERT(findUsbInterface(0x1A86, 0x55D3, &iface) && iface == -1, "1A86:55D3 -> -1");
+        TEST_ASSERT(findUsbInterface(0x11CA, 0x0211, &iface) && iface == -1, "11CA:0211 -> -1");
+        TEST_ASSERT(!findUsbInterface(0x1234, 0x5678, &iface), "unknown vid/pid -> false");
+        TEST_ASSERT(defaultUsbIdEntries().size() == 23u, "default_ids: 23 vid/pid entries (9 vendors)");
+    }
+
+    /* 11. PathConfig port. */
+    {
+        const std::filesystem::path base{R"(F:\x)"};
+        const SMtkPathConfig pc(base);
+        TEST_ASSERT(pc.baseDir() == base, "PathConfig baseDir");
+        TEST_ASSERT(pc.loaderPath() == (base / "loaders"), "loaderPath = base/loaders");
+        TEST_ASSERT(pc.payloadsPath() == (base / "loaders" / "Payloads"),
+                    "payloadsPath = base/loaders/Payloads");
+        TEST_ASSERT(pc.authPath() == (base / "loaders" / "auth"), "authPath = base/loaders/auth");
+        TEST_ASSERT(pc.preloaderPath() == (base / "loaders" / "Preloader"),
+                    "preloaderPath = base/loaders/Preloader");
+        TEST_ASSERT(pc.imagePath("a.png") == (base / "loaders" / "Images" / "a.png"),
+                    "imagePath resolves under loaders/Images");
+        TEST_ASSERT(pc.imagePath() == (base / "loaders" / "Images"), "imagePath without file");
+    }
+
+    std::printf("[PASS] mtk_config\n");
+    return 0;
+}
+
+/* ============================================================================
+ * Suite #20: MTK DA Storage (storage.py Storage/Legacy_Storage +
+ *            dalegacy_flash_param.py big-endian parsers)
+ * ============================================================================ */
+namespace {
+
+/* Big-endian buffer builder mirroring structhelper_io(direction='big'). */
+struct SBeBuf : std::vector<uint8_t> {
+    void u32(uint32_t v) {
+        push_back(static_cast<uint8_t>(v >> 24));
+        push_back(static_cast<uint8_t>(v >> 16));
+        push_back(static_cast<uint8_t>(v >> 8));
+        push_back(static_cast<uint8_t>(v));
+    }
+    void u16(uint16_t v) {
+        push_back(static_cast<uint8_t>(v >> 8));
+        push_back(static_cast<uint8_t>(v));
+    }
+    void u64(uint64_t v) {
+        for (int shift = 56; shift >= 0; shift -= 8) {
+            push_back(static_cast<uint8_t>(v >> shift));
+        }
+    }
+    void bytes(const char *s, size_t n) {
+        for (size_t i = 0; i < n; ++i) push_back(static_cast<uint8_t>(s[i]));
+    }
+};
+
+} // namespace
+
+int testSuite20MtkStorage() {
+    using namespace qunlocking::mtk;
+
+    /* 1. Legacy_SdcInfo: dword + qword + 2 qwords (28 bytes, big-endian). */
+    {
+        SBeBuf b;
+        b.u32(0x12345678u);
+        b.u64(0x0102030405060708ull);
+        b.u64(0x1111222233334444ull);
+        b.u64(0x5555666677778888ull);
+        TEST_ASSERT(b.size() == 28u, "SdcInfo fixture is 28 bytes");
+
+        CLegacyStorage::SSdcInfo info;
+        TEST_ASSERT(parseLegacySdcInfo(b.data(), b.size(), info), "parseLegacySdcInfo ok");
+        TEST_ASSERT(info.sdmmcInfo == 0x12345678u, "sdmmc_info = 0x12345678");
+        TEST_ASSERT(info.sdmmcUaSize == 0x0102030405060708ull, "sdmmc_ua_size full qword");
+        TEST_ASSERT(info.sdmmcCid[0] == 0x1111222233334444ull &&
+                    info.sdmmcCid[1] == 0x5555666677778888ull, "sdmmc cid qwords");
+
+        /* Truncated input zero-fills (Python int.from_bytes(b'') == 0):
+         * only 6 of 8 ua_size bytes present. */
+        CLegacyStorage::SSdcInfo trunc;
+        TEST_ASSERT(parseLegacySdcInfo(b.data(), 10u, trunc), "truncated parse still ok");
+        TEST_ASSERT(trunc.sdmmcInfo == 0x12345678u, "trunc: sdmmc_info intact");
+        TEST_ASSERT(trunc.sdmmcUaSize == 0x010203040506ull, "trunc: 6-byte prefix kept");
+        TEST_ASSERT(trunc.sdmmcCid[0] == 0ull && trunc.sdmmcCid[1] == 0ull, "trunc: cid zero-filled");
+
+        CLegacyStorage::SSdcInfo empty;
+        TEST_ASSERT(!parseLegacySdcInfo(b.data(), 0u, empty), "empty buffer -> false");
+    }
+
+    /* 2. Legacy_ConfigInfo: 3 dwords + 2 raw bytes + qword + 2 qwords. */
+    {
+        SBeBuf b;
+        b.u32(0xAA000001u);
+        b.u32(0x20000u);
+        b.u32(0xAA000002u);
+        b.bytes("\x02\x01", 2); /* m_ext_ram_type, m_ext_ram_chip_select */
+        b.u64(0x10000000ull);
+        b.u64(0xDEADBEEFCAFEBABEull);
+        b.u64(0x0123456789ABCDEFull);
+        TEST_ASSERT(b.size() == 38u, "ConfigInfo fixture is 38 bytes");
+
+        SLegacyConfigInfo ci;
+        TEST_ASSERT(parseLegacyConfigInfo(b.data(), b.size(), ci), "parseLegacyConfigInfo ok");
+        TEST_ASSERT(ci.intSramRet == 0xAA000001u && ci.intSramSize == 0x20000u, "int sram fields");
+        TEST_ASSERT(ci.extRamRet == 0xAA000002u, "ext ram ret");
+        TEST_ASSERT(ci.extRamType == 0x02u && ci.extRamChipSelect == 0x01u,
+                    "ext ram type/chip select are raw single bytes");
+        TEST_ASSERT(ci.extRamSize == 0x10000000ull, "ext ram size");
+        TEST_ASSERT(ci.randomId[0] == 0xDEADBEEFCAFEBABEull &&
+                    ci.randomId[1] == 0x0123456789ABCDEFull, "random id qwords");
+    }
+
+    /* 3. Legacy_NandInfo64: dword + byte + word + qword + word (17 bytes). */
+    {
+        SBeBuf b;
+        b.u32(0x00000320u);
+        b.bytes("\x02", 1); /* chip select: single raw byte */
+        b.u16(0xABCDu);
+        b.u64(0x100000000ull);
+        b.u16(8u);
+        TEST_ASSERT(b.size() == 17u, "NandInfo64 fixture is 17 bytes");
+
+        CLegacyStorage::SNandInfo64 n64;
+        TEST_ASSERT(parseLegacyNandInfo64(b.data(), b.size(), n64), "parseLegacyNandInfo64 ok");
+        TEST_ASSERT(n64.nandInfo == 0x320u, "nand_info = 0x320");
+        TEST_ASSERT(n64.nandChipSelect == 0x02u, "nand chip select raw byte");
+        TEST_ASSERT(n64.nandFlashId == 0xABCDu, "nand flash id");
+        TEST_ASSERT(n64.nandFlashSize == 0x100000000ull, "nand flash size (64-bit)");
+        TEST_ASSERT(n64.nandFlashIdCount == 8u, "nand flash id count");
+    }
+
+    /* 4. Legacy_NandInfo2: 3 words + 3 raw bytes (9 bytes). */
+    {
+        SBeBuf b;
+        b.u16(0x800u);
+        b.u16(0x40u);
+        b.u16(64u);
+        b.bytes("\x02\x01\x00", 3);
+        SLegacyNandInfo2 n2;
+        TEST_ASSERT(parseLegacyNandInfo2(b.data(), b.size(), n2), "parseLegacyNandInfo2 ok");
+        TEST_ASSERT(n2.nandPageSize == 0x800u && n2.nandSpareSize == 0x40u &&
+                    n2.nandPagesPerBlock == 64u, "nand geometry words");
+        TEST_ASSERT(n2.nandIoInterface == 0x02u && n2.nandAddrCycle == 0x01u &&
+                    n2.nandBmtExist == 0x00u, "nand io/addr/bmt raw bytes");
+    }
+
+    /* 5. Legacy_NandInfo32: 32-bit flash size variant (13 bytes). */
+    {
+        SBeBuf b;
+        b.u32(0x999u);
+        b.bytes("\x01", 1);
+        b.u16(0x1234u);
+        b.u32(0x20000000u);
+        b.u16(4u);
+        TEST_ASSERT(b.size() == 13u, "NandInfo32 fixture is 13 bytes");
+
+        SLegacyNandInfo32 n32;
+        TEST_ASSERT(parseLegacyNandInfo32(b.data(), b.size(), n32), "parseLegacyNandInfo32 ok");
+        TEST_ASSERT(n32.nandInfo == 0x999u && n32.nandChipSelect == 0x01u &&
+                    n32.nandFlashId == 0x1234u, "nand32 head fields");
+        TEST_ASSERT(n32.nandFlashSize == 0x20000000u, "nand32 flash size (32-bit)");
+        TEST_ASSERT(n32.nandFlashIdCount == 4u, "nand32 id count");
+    }
+
+    /* 6. Legacy_EmmcInfo: 92 bytes; m_emmc_fwver is 8 raw bytes. */
+    {
+        SBeBuf b;
+        b.u32(0x00000100u);            /* m_emmc_ret */
+        b.u64(0x400000ull);            /* boot1 */
+        b.u64(0x400000ull);            /* boot2 */
+        b.u64(0x400000ull);            /* rpmb  */
+        b.u64(0x100000ull); b.u64(0x100000ull); /* gp1, gp2 */
+        b.u64(0x100000ull); b.u64(0x100000ull); /* gp3, gp4 */
+        b.u64(0xE8D4A5100ull);         /* user area */
+        b.u64(0x1111222233334444ull);  /* cid[0] */
+        b.u64(0x5555666677778888ull);  /* cid[1] */
+        b.bytes("FW123456", 8);        /* fwver raw bytes */
+        TEST_ASSERT(b.size() == 92u, "EmmcInfo fixture is 92 bytes");
+
+        CLegacyStorage::SEmmcInfo em;
+        TEST_ASSERT(parseLegacyEmmcInfo(b.data(), b.size(), em), "parseLegacyEmmcInfo ok");
+        TEST_ASSERT(em.emmcRet == 0x100u, "emmc ret");
+        TEST_ASSERT(em.boot1Size == 0x400000ull && em.boot2Size == 0x400000ull &&
+                    em.rpmbSize == 0x400000ull, "emmc boot/rpmb sizes");
+        TEST_ASSERT(em.gpSize[0] == 0x100000ull && em.gpSize[3] == 0x100000ull, "emmc gp sizes");
+        TEST_ASSERT(em.uaSize == 0xE8D4A5100ull, "emmc user area size");
+        TEST_ASSERT(em.cid[0] == 0x1111222233334444ull && em.cid[1] == 0x5555666677778888ull,
+                    "emmc cid");
+        TEST_ASSERT(em.fwver.size() == 8u &&
+                    std::memcmp(em.fwver.data(), "FW123456", 8) == 0,
+                    "emmc fwver = 8 raw bytes");
+    }
+
+    /* 7. Legacy_NorInfo: 28 bytes; chip select = 2 raw bytes. */
+    {
+        SBeBuf b;
+        b.u32(0x00000055u);            /* nor ret */
+        b.bytes("\x01\x02", 2);        /* chip select raw bytes */
+        b.u16(0x1234u);                 /* flash id */
+        b.u32(0x800000u);               /* flash size */
+        b.u16(1u); b.u16(2u); b.u16(3u); b.u16(4u); /* dev codes */
+        b.u32(0xBEEFu);                /* otp status */
+        b.u32(0x1000u);                /* otp size */
+        TEST_ASSERT(b.size() == 28u, "NorInfo fixture is 28 bytes");
+
+        CLegacyStorage::SNorInfo nor;
+        TEST_ASSERT(parseLegacyNorInfo(b.data(), b.size(), nor), "parseLegacyNorInfo ok");
+        TEST_ASSERT(nor.norRet == 0x55u, "nor ret");
+        TEST_ASSERT(nor.norChipSelect[0] == 0x01u && nor.norChipSelect[1] == 0x02u,
+                    "nor chip select = 2 raw bytes");
+        TEST_ASSERT(nor.norFlashId == 0x1234u && nor.norFlashSize == 0x800000u, "nor id/size");
+        TEST_ASSERT(nor.norFlashDevCode[0] == 1u && nor.norFlashDevCode[3] == 4u, "nor dev codes");
+        TEST_ASSERT(nor.norOtpStatus == 0xBEEFu && nor.norOtpSize == 0x1000u, "nor otp");
+        TEST_ASSERT(!nor.baseAddr.has_value(), "plain Legacy_NorInfo has no base_addr");
+    }
+
+    /* 8. CStorage::setFlashSize (max of part sizes per flashtype). */
+    {
+        SMtkClientConfig cfg;
+        CStorage st(cfg);
+        st.flashType = "emmc";
+        st.emmc.gp1Size = 0x100000ull; st.emmc.gp2Size = 0x200000ull;
+        st.emmc.gp3Size = 0x300000ull; st.emmc.gp4Size = 0x400000ull;
+        st.emmc.userSize = 0xE8D4A5100ull;
+        st.setFlashSize();
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0xE8D4A5100ull,
+                    "emmc flashsize = user size (max of parts)");
+
+        st.flashType = "ufs";
+        st.ufs.lu0Size = 0x4000000ull; st.ufs.lu1Size = 0x800000ull;
+        st.ufs.lu2Size = 0x10000000ull; st.ufs.lu3Size = 0x100000ull;
+        st.setFlashSize();
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x10000000ull,
+                    "ufs flashsize = max lu (lu2)");
+
+        st.flashType = "nand";
+        st.nand.totalSize = 0x20000000ull;
+        st.setFlashSize();
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x20000000ull,
+                    "nand flashsize = total size");
+
+        st.flashType = "nor";
+        st.nor.availableSize = 0x800000ull;
+        st.setFlashSize();
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x800000ull,
+                    "nor flashsize = available size");
+
+        st.flashType = "sdc";
+        st.flashSize.reset();
+        st.setFlashSize();
+        TEST_ASSERT(!st.flashSize.has_value(), "sdc has no set_flash_size branch -> stays None");
+    }
+
+    /* 9. CStorage::partitionTypeAndSize -- EMMC branch (legacy damode). */
+    {
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash; /* non-XML */
+        CStorage st(cfg);
+        st.flashType = "emmc";
+        st.emmc.boot1Size = 0x400000ull; st.emmc.boot2Size = 0x800000ull;
+        st.emmc.rpmbSize = 0x400000ull;
+        st.emmc.gp1Size = 0x100000ull; st.emmc.gp2Size = 0x200000ull;
+        st.emmc.gp3Size = 0x300000ull; st.emmc.gp4Size = 0x400000ull;
+        st.emmc.userSize = 0xE8D4A5100ull;
+
+        /* user / None -> USER enum, no intermediate clamp. */
+        SMtkStoragePartInfo r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 8 && r.storage == 1u && r.length == 0x1000ull,
+                    "emmc user -> EMMC PART_USER (8), storage 1");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, std::nullopt, 0xFFFFFFFFFFFFFFFFull);
+        TEST_ASSERT(r.valid && r.length == 0xE8D4A5100ull,
+                    "emmc user final clamp against flashsize (max part)");
+
+        /* boot2 / gp2 / rpmb clamp to part sizes. */
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "boot2", 0x1000000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 2 && r.length == 0x800000ull,
+                    "emmc boot2 clamps to boot2 size");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "gp2", 0x1000000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 5 && r.length == 0x200000ull,
+                    "emmc gp2 -> PART_GP2 (5), clamps to gp2 size");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "rpmb", 0x1000000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 3 && r.length == 0x400000ull,
+                    "emmc rpmb -> PART_RPMB (3), clamps to rpmb size");
+
+        /* Unknown parttype -> Python `return []`. */
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "zzz", 0x1000ull);
+        TEST_ASSERT(!r.valid, "emmc unknown parttype -> invalid (return [])");
+
+        /* flashtype "sdc" with EMMC/SDMMC storage -> error branch. */
+        st.flashType = "sdc";
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "user", 0x1000ull);
+        TEST_ASSERT(!r.valid, "sdc flashtype + EMMC storage -> error branch (return [])");
+    }
+
+    /* 10. CStorage::partitionTypeAndSize -- EMMC branch (XML damode). */
+    {
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::Xml;
+        CStorage st(cfg);
+        st.flashType = "emmc";
+        st.emmc.boot1Size = 0x400000ull; st.emmc.boot2Size = 0x800000ull;
+        st.emmc.rpmbSize = 0x400000ull;
+        st.emmc.gp1Size = 0x100000ull; st.emmc.gp2Size = 0x200000ull;
+        st.emmc.gp3Size = 0x300000ull; st.emmc.gp4Size = 0x400000ull;
+        st.emmc.userSize = 0xE8D4A5100ull;
+
+        SMtkStoragePartInfo r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "EMMC-USER",
+                    "xml emmc user (max part) -> EMMC-USER");
+
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "boot1", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "EMMC-BOOT1", "xml emmc boot1 -> EMMC-BOOT1");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "gp3", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "EMMC-GP3", "xml emmc gp3 -> EMMC-GP3");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, "rpmb", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "EMMC-RPMB", "xml emmc rpmb -> EMMC-RPMB");
+
+        /* idx = ms.index(flashsize)+1: when gp4 is the max part, a None
+         * parttype resolves to EMMC-GP4 (storage.py:236-241). */
+        st.emmc.gp4Size = 0x1000000000ull; /* 64 GB > user 0xE8D4A5100 */
+        r = st.partitionTypeAndSize(EMtkDaStorage::Emmc, std::nullopt, 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "EMMC-GP4",
+                    "xml emmc None parttype -> EMMC-GP{idx} of max part (idx=4)");
+    }
+
+    /* 11. CStorage::partitionTypeAndSize -- UFS branch + quirks. */
+    {
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash; /* non-XML */
+        CStorage st(cfg);
+        st.flashType = "ufs";
+        st.ufs.lu0Size = 0x4000000ull; st.ufs.lu1Size = 0x800000ull;
+        st.ufs.lu2Size = 0x10000000ull; st.ufs.lu3Size = 0x100000ull;
+
+        SMtkStoragePartInfo r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 3 && r.storage == 0x30u,
+                    "ufs user -> UFSPartitionType.USER (3), storage 0x30");
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x4000000ull,
+                    "ufs user sets flashsize = lu0_size");
+
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "lu1", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 1,
+                    "ufs lu1 -> BOOT1 enum (match-string-then-enum quirk)");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "lu0", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 3, "ufs lu0 -> USER enum (3)");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "lu2", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 2, "ufs lu2 -> BOOT2 enum (2)");
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "lu3", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 4, "ufs lu3 -> RPMB enum (4)");
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x100000ull,
+                    "ufs lu3 sets flashsize = lu3 size");
+
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "rpmb", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 4, "ufs rpmb -> RPMB enum (4)");
+
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "zzz", 0x1000ull);
+        TEST_ASSERT(!r.valid, "ufs unknown parttype -> invalid");
+
+        /* XML quirks: "user" -> UFS-LUA2 (lu2 size); "boot2" -> UFS-LUA1 but
+         * flashsize = lu0_size (storage.py:296-311). */
+        cfg.chipConfig.damode = EMtkDaMode::Xml;
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "UFS-LUA2",
+                    "xml ufs user -> UFS-LUA2 (not LUA0 quirk)");
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x10000000ull,
+                    "xml ufs user flashsize = lu2 size");
+
+        r = st.partitionTypeAndSize(EMtkDaStorage::Ufs, "boot2", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "UFS-LUA1", "xml ufs boot2 -> UFS-LUA1");
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x4000000ull,
+                    "xml ufs boot2 flashsize = lu0_size (storage.py:311 quirk)");
+    }
+
+    /* 12. NAND / NOR whole-storage branches. */
+    {
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash;
+        CStorage st(cfg);
+        st.nand.totalSize = 0x20000000ull;
+        st.nor.availableSize = 0x800000ull;
+
+        SMtkStoragePartInfo r = st.partitionTypeAndSize(EMtkDaStorage::Nand, "user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.enumPartType == 8 && r.storage == 0x10u,
+                    "nand -> PART_USER (8), storage 0x10");
+        TEST_ASSERT(st.flashSize.has_value() && *st.flashSize == 0x20000000ull,
+                    "nand flashsize = total size");
+
+        cfg.chipConfig.damode = EMtkDaMode::Xml;
+        r = st.partitionTypeAndSize(EMtkDaStorage::NandSpi, "user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "NAND-WHOLE", "xml nand -> NAND-WHOLE");
+
+        r = st.partitionTypeAndSize(EMtkDaStorage::Nor, "user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.xmlPartType == "NOR-WHOLE" && r.storage == 0x20u,
+                    "xml nor -> NOR-WHOLE, storage 0x20");
+    }
+
+    /* 13. getStorage: flashtype -> storage enum dispatch. */
+    {
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash;
+        CStorage st(cfg);
+        st.flashType = "ufs";
+        st.ufs.lu0Size = 0x4000000ull;
+        SMtkStoragePartInfo r = st.getStorage("user", 0x1000ull);
+        TEST_ASSERT(r.valid && r.storage == 0x30u && r.enumPartType == 3,
+                    "getStorage(ufs) dispatches to UFS branch");
+
+        st.flashType = "nor";
+        st.nor.availableSize = 0x800000ull;
+        r = st.getStorage(std::nullopt, 0x1000ull);
+        TEST_ASSERT(r.valid && r.storage == 0x20u && r.length == 0x1000ull,
+                    "getStorage(nor): length below flashsize stays");
+        r = st.getStorage(std::nullopt, 0xFFFFFFFFFFFFFFFFull);
+        TEST_ASSERT(r.valid && r.storage == 0x20u && r.length == 0x800000ull,
+                    "getStorage(nor) clamps huge length to nor available size");
+    }
+
+    /* 14. CLegacyStorage::partitionTypeAndSize (reads CStorage flashtype,
+     *     clamps against Legacy info sizes). */
+    {
+        SMtkClientConfig cfg;
+        CStorage cs(cfg);
+        cs.flashType = "emmc";
+        CLegacyStorage ls;
+        ls.emmc.uaSize = 0xE8D4A5100ull;
+        ls.emmc.boot1Size = 0x400000ull;
+        ls.emmc.boot2Size = 0x800000ull;
+        ls.emmc.rpmbSize = 0x400000ull;
+        ls.emmc.gpSize[0] = 0x100000ull; ls.emmc.gpSize[1] = 0x200000ull;
+        ls.emmc.gpSize[2] = 0x300000ull; ls.emmc.gpSize[3] = 0x400000ull;
+        ls.nand.nandFlashSize = 0x20000000ull;
+        ls.nor.norFlashSize = 0x800000u;
+        ls.sdc.sdmmcUaSize = 0x1000000ull;
+
+        SMtkLegacyPartInfo r = ls.partitionTypeAndSize(cs, "user", 0xFFFFFFFFFFFFFFFFull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 8 && r.length == 0xE8D4A5100ull,
+                    "legacy emmc user clamps to m_emmc_ua_size, PART_USER (8)");
+
+        r = ls.partitionTypeAndSize(cs, "rpmb", 0x1234ull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 3 && r.length == 0x1234ull,
+                    "legacy emmc rpmb does NOT clamp length (storage.py:157 quirk)");
+
+        r = ls.partitionTypeAndSize(cs, "gp1", 0x1000000ull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 4 && r.length == 0x100000ull,
+                    "legacy emmc gp1 -> PART_GP1 (4), clamps");
+
+        r = ls.partitionTypeAndSize(cs, "zzz", 0xABCDull);
+        TEST_ASSERT(!r.partType.has_value() && r.length == 0xABCDull,
+                    "legacy emmc unknown parttype -> None, length untouched");
+
+        /* "" matches the user branch in Legacy_Storage (unlike Storage). */
+        r = ls.partitionTypeAndSize(cs, "", 0x1000ull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 8 && r.length == 0x1000ull,
+                    "legacy empty parttype matches user branch");
+
+        cs.flashType = "nand";
+        r = ls.partitionTypeAndSize(cs, "user", 0xFFFFFFFFFFFFFFFFull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 8 && r.length == 0x20000000ull,
+                    "legacy nand clamps to m_nand_flash_size");
+
+        cs.flashType = "nor";
+        r = ls.partitionTypeAndSize(cs, "user", 0xFFFFFFFFFFFFFFFFull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 8 && r.length == 0x800000ull,
+                    "legacy nor clamps to m_nor_flash_size");
+
+        cs.flashType = "sdc";
+        r = ls.partitionTypeAndSize(cs, "user", 0xFFFFFFFFFFFFFFFFull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 8 && r.length == 0x1000000ull,
+                    "legacy sdc/else clamps to m_sdmmc_ua_size");
+
+        cs.flashType.reset();
+        r = ls.partitionTypeAndSize(cs, std::nullopt, 0x1000ull);
+        TEST_ASSERT(r.partType.has_value() && *r.partType == 8 && r.length == 0x1000ull,
+                    "legacy None flashtype -> else branch (sdc sizes)");
+    }
+
+    std::printf("[PASS] mtk_storage\n");
+    return 0;
+}
+
+/* ============================================================================
+ * Suite #21: CDaConfig -- loader scan/parse, 6500 filter, dedup, setup()
+ *            selection and EMI extraction against the bundled loaders/
+ *            fixture (expected values cross-checked against the Python
+ *            `DAconfig` run over the same directory).
+ * ============================================================================ */
+int testSuite21MtkDaConfig() {
+    using namespace qunlocking::mtk;
+
+    /* Locate the bundled loaders/ directory (SMtkPathConfig::discover). */
+    std::string pathErr;
+    const SMtkPathConfig pc = SMtkPathConfig::discover(&pathErr);
+    const std::filesystem::path loaderDir = pc.loaderPath();
+    std::error_code ec;
+    TEST_ASSERT(std::filesystem::is_directory(loaderDir, ec),
+                ("loaders fixture dir must exist: " + loaderDir.u8string()).c_str());
+
+    /* 1. scanLoaders: only "MTK_DA"/"MTK_AllInOne_DA" files, Python
+     *    `sorted(loaders)[::-1]` (reverse-lexicographic) parse order. */
+    {
+        SMtkClientConfig cfg;
+        CDaConfig dc(cfg);
+        TEST_ASSERT(dc.scanLoaders(loaderDir), "scanLoaders ok");
+        TEST_ASSERT(dc.loaderFiles().size() == 6u,
+                    "scanLoaders must find exactly the 6 bundled DA bins");
+
+        const auto name = [](const std::filesystem::path &p) { return p.filename().u8string(); };
+        /* Ascending: MTK_AllInOne_DA_{2625,7687,iot,mt6590} < MTK_DA_{V5,V6}
+         * ('A' 0x41 < 'D' 0x44); reversed by Python `sorted()[::-1]`. */
+        TEST_ASSERT(name(dc.loaderFiles()[0]) == "MTK_DA_V6.bin" &&
+                    name(dc.loaderFiles()[1]) == "MTK_DA_V5.bin" &&
+                    name(dc.loaderFiles()[2]) == "MTK_AllInOne_DA_mt6590.bin" &&
+                    name(dc.loaderFiles()[3]) == "MTK_AllInOne_DA_iot.bin" &&
+                    name(dc.loaderFiles()[4]) == "MTK_AllInOne_DA_7687.bin" &&
+                    name(dc.loaderFiles()[5]) == "MTK_AllInOne_DA_2625.bin",
+                    "loader scan order must be reverse-lexicographic (Python sorted()[::-1])");
+    }
+
+    /* 2. loadDaSetups full scan: 87 hwcode keys / 102 deduped entries,
+     *    multi-entry codes and the 0x6500 filter (verified vs Python). */
+    {
+        SMtkClientConfig cfg;
+        CDaConfig dc(cfg);
+        TEST_ASSERT(dc.loadDaSetups(loaderDir, std::nullopt), "loadDaSetups (full scan) ok");
+        TEST_ASSERT(dc.daSetup().size() == 87u, "dasetup must hold 87 hwcode keys");
+
+        size_t totalEntries = 0;
+        for (const auto &kv : dc.daSetup()) totalEntries += kv.second.size();
+        TEST_ASSERT(totalEntries == 102u, "dasetup must hold 102 entries after dedup");
+
+        /* Multi-entry codes from the Python reference run. */
+        const std::map<uint16_t, size_t> kExpectedMulti = {
+            { 0x6280u, 4u }, { 0x2811u, 3u }, { 0x6799u, 2u }, { 0x6575u, 2u },
+            { 0x6268u, 2u }, { 0x6270u, 2u }, { 0x6250u, 2u }, { 0x6276u, 2u },
+            { 0x6255u, 2u }, { 0x2523u, 2u }, { 0x7686u, 2u }, { 0x2625u, 2u },
+        };
+        for (const auto &kv : kExpectedMulti) {
+            auto it = dc.daSetup().find(kv.first);
+            TEST_ASSERT(it != dc.daSetup().end() && it->second.size() == kv.second,
+                        ("dasetup[0x" + std::to_string(kv.first) + "] entry count").c_str());
+        }
+        /* Every other code keeps exactly one entry. */
+        for (const auto &kv : dc.daSetup()) {
+            auto exp = kExpectedMulti.find(kv.first);
+            if (exp == kExpectedMulti.end()) {
+                TEST_ASSERT(kv.second.size() == 1u, "all non-multi codes keep 1 entry");
+            }
+        }
+
+        /* 0x6500-range filter: entries survive only via the mt6590 loader
+         * or the 0x6580 exception (daconfig.py:185-187). */
+        for (const auto &kv : dc.daSetup()) {
+            if ((kv.first & 0xFF00u) != 0x6500u) continue;
+            for (const SMtkDaEntry &e : kv.second) {
+                const bool mt6590 = e.loaderPath.find("mt6590") != std::string::npos;
+                TEST_ASSERT(mt6590 || kv.first == 0x6580u,
+                            "0x65xx entries only from mt6590 loader (or hw 0x6580)");
+            }
+        }
+        TEST_ASSERT(dc.daSetup().count(0x6570u) == 1u && dc.daSetup().count(0x6580u) == 1u,
+                    "0x6570 (mt6590-only) and 0x6580 (exception) must exist");
+    }
+
+    /* 3. setup() selects the DA loader for the chip dacode. */
+    {
+        SMtkClientConfig cfg;
+        cfg.hwver = 0;
+        cfg.swver = 0;
+        cfg.chipConfig.dacode = 0x6765u; /* MT6765/Helio P22 family */
+        CDaConfig dc(cfg);
+        TEST_ASSERT(dc.loadDaSetups(loaderDir, std::nullopt), "loadDaSetups ok");
+        TEST_ASSERT(dc.setup(), "setup() must find a loader for dacode 0x6765");
+        const SMtkDaEntry *sel = dc.daLoader();
+        TEST_ASSERT(sel != nullptr && sel->hwCode == 0x6765u, "selected entry hw_code = 0x6765");
+        TEST_ASSERT(sel && sel->hwVersion == 0xca00u && sel->swVersion == 0u,
+                    "0x6765 entry: hw_version 0xca00 / sw_version 0 (matches Python)");
+        TEST_ASSERT(sel && !sel->isV6, "0x6765 entry is not v6");
+        TEST_ASSERT(dc.loaderFile().has_value() &&
+                    dc.loaderFile()->find("MTK_DA_V5.bin") != std::string::npos,
+                    "0x6765 resolves to MTK_DA_V5.bin");
+        TEST_ASSERT(dc.daLoaderContainer() != nullptr, "selected entry keeps its container");
+    }
+
+    /* 4. setup() hw_version filter: hwver 0xc9 < 0xca00 -> no loader. */
+    {
+        SMtkClientConfig cfg;
+        cfg.hwver = 0xc9u;
+        cfg.swver = 0;
+        cfg.chipConfig.dacode = 0x6765u;
+        CDaConfig dc(cfg);
+        TEST_ASSERT(dc.loadDaSetups(loaderDir, std::nullopt), "loadDaSetups ok");
+        TEST_ASSERT(!dc.setup(), "hwver 0xc9 filters out hw_version 0xca00 entry");
+        TEST_ASSERT(dc.daLoader() == nullptr, "no da_loader selected");
+        TEST_ASSERT(dc.lastError() == "No da_loader config set up",
+                    "missing selection logs Python's error message");
+    }
+
+    /* 5. v6 entry flips chipconfig.damode to XML (daconfig.py:215-216). */
+    {
+        SMtkClientConfig cfg;
+        cfg.hwver = 0;
+        cfg.swver = 0;
+        cfg.chipConfig.dacode = 0x907u;
+        cfg.chipConfig.damode = EMtkDaMode::Legacy;
+        CDaConfig dc(cfg);
+        TEST_ASSERT(dc.loadDaSetups(loaderDir, loaderDir / "MTK_DA_V6.bin"),
+                    "single-file loader override ok");
+        TEST_ASSERT(dc.setup(), "setup() finds the v6 entry for dacode 0x907");
+        const SMtkDaEntry *sel = dc.daLoader();
+        TEST_ASSERT(sel && sel->isV6, "0x907 entry is v6");
+        TEST_ASSERT(sel && sel->hwVersion == 0xca00u, "0x907 entry hw_version 0xca00");
+        TEST_ASSERT(cfg.chipConfig.damode == EMtkDaMode::Xml,
+                    "v6 selection flips damode to XML");
+    }
+
+    /* 6. dacode 0x6261 is exempt from the "No da_loader" error. */
+    {
+        SMtkClientConfig cfg;
+        cfg.hwver = 0;
+        cfg.swver = 0;
+        cfg.chipConfig.dacode = 0x6261u;
+        CDaConfig dc(cfg);
+        TEST_ASSERT(dc.loadDaSetups(loaderDir, loaderDir / "MTK_DA_V6.bin"),
+                    "V6-only setup ok");
+        TEST_ASSERT(!dc.setup(), "V6-only dasetup has no 0x6261 entry");
+        TEST_ASSERT(dc.daLoader() == nullptr, "nothing selected");
+        TEST_ASSERT(dc.lastError().empty(),
+                    "dacode 0x6261 skips the 'No da_loader config set up' error");
+    }
+
+    /* 7. Missing single-file loader override -> warn, empty dasetup. */
+    {
+        SMtkClientConfig cfg;
+        CDaConfig dc(cfg);
+        TEST_ASSERT(!dc.loadDaSetups(loaderDir, loaderDir / "NOPE.bin"),
+                    "missing loader override fails");
+        TEST_ASSERT(dc.lastError().find("Couldn't open") != std::string::npos,
+                    "missing loader logs 'Couldn't open <path>'");
+        TEST_ASSERT(dc.daSetup().empty(), "missing loader leaves dasetup empty");
+    }
+
+    /* 8. EMI extraction from a real preloader (values verified vs Python:
+     *    0699_preloader_c767_8111h_xxa1_39_o1_7D734924C1.bin). */
+    {
+        const std::filesystem::path pl =
+            loaderDir / "Preloader" / "0699_preloader_c767_8111h_xxa1_39_o1_7D734924C1.bin";
+        TEST_ASSERT(std::filesystem::is_regular_file(pl, ec), "0699 preloader fixture exists");
+
+        {
+            SMtkClientConfig cfg;
+            cfg.chipConfig.damode = EMtkDaMode::XFlash; /* whole-buffer branch */
+            CDaConfig dc(cfg);
+            TEST_ASSERT(dc.extractEmiFromFile(pl), "extractEmiFromFile ok (XFLASH)");
+            TEST_ASSERT(dc.emiVersion() == 32, "EMI version = 32 (matches Python)");
+            TEST_ASSERT(dc.emi().has_value() && dc.emi()->size() == 1616u,
+                        "XFLASH: EMI = whole GFH-stripped buffer (1616 bytes)");
+        }
+        {
+            SMtkClientConfig cfg;
+            cfg.chipConfig.damode = EMtkDaMode::Legacy; /* MTK_BIN branch */
+            CDaConfig dc(cfg);
+            TEST_ASSERT(dc.extractEmiFromFile(pl), "extractEmiFromFile ok (LEGACY)");
+            TEST_ASSERT(dc.emiVersion() == 32, "EMI version = 32 (LEGACY)");
+            TEST_ASSERT(dc.emi().has_value() && dc.emi()->size() == 1504u,
+                        "LEGACY: EMI = MTK_BIN payload tail (1504 bytes)");
+        }
+        {
+            SMtkClientConfig cfg;
+            CDaConfig dc(cfg);
+            TEST_ASSERT(!dc.extractEmiFromFile(pl.parent_path() / "MISSING.bin"),
+                        "missing preloader file fails");
+            TEST_ASSERT(dc.lastError().find("doesn't exist. Aborting.") != std::string::npos,
+                        "missing preloader logs Python's abort message");
+        }
+        {
+            SMtkClientConfig cfg;
+            CDaConfig dc(cfg);
+            TEST_ASSERT(!dc.extractEmi(nullptr, 0u), "extractEmi(nullptr) -> false");
+            TEST_ASSERT(!dc.emi().has_value(), "extractEmi(nullptr) leaves emi None");
+        }
+    }
+
+    std::printf("[PASS] mtk_daconfig\n");
+    return 0;
+}
+
+int testSuite22MtkPreloader() {
+    using namespace qunlocking::mtk;
+
+    /* 1. calc_xflash_checksum reference vectors (Python-computed):
+     *    sum of LE u32 words + tail bytes (len%4==1 clamped in C++). */
+    {
+        const std::vector<uint8_t> d8 = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        const std::vector<uint8_t> d6 = { 1, 2, 3, 4, 5, 6 };
+        const std::vector<uint8_t> d5 = { 1, 2, 3, 4, 5 };
+        const std::vector<uint8_t> d16 = { 0, 1, 2, 3, 4, 5, 6, 7,
+                                          8, 9, 10, 11, 12, 13, 14, 15 };
+        TEST_ASSERT(calcXflashChecksum(d8) == 0x0C0A0806u, "checksum 1..8");
+        TEST_ASSERT(calcXflashChecksum(d6) == 0x0403020Cu, "checksum 1..6 (tail bytes)");
+        TEST_ASSERT(calcXflashChecksum(d5) == 0x04030206u, "checksum 1..5 (clamped tail)");
+        TEST_ASSERT(calcXflashChecksum(d16) == 0x24201C18u, "checksum 0x00..0x0F");
+        TEST_ASSERT(calcXflashChecksum(std::vector<uint8_t>{}) == 0u, "checksum empty");
+        TEST_ASSERT(calcXflashChecksum(d8.data(), d8.size()) == calcXflashChecksum(d8),
+                    "pointer overload == vector overload");
+    }
+
+    /* 2. ErrorHandler.status subset (error.py format). */
+    {
+        TEST_ASSERT(mtkStatusText(0x1D0Cu) == "NO_AUTH_NEEDED (0x1d0c)", "status 0x1D0C");
+        TEST_ASSERT(mtkStatusText(0x1D0Du) == "SLA_ERROR (0x1d0d)", "status 0x1D0D");
+        TEST_ASSERT(mtkStatusText(0x7017u) == "DAA_Security_Error (0x7017)", "status 0x7017");
+        TEST_ASSERT(mtkStatusText(0x1A1Du) == "Unknown: 0x1a1d",
+                    "0x1A1D not in ErrorCodes -> Unknown");
+    }
+
+    /* 3. prepare_data reference vectors (Python-computed). */
+    {
+        /* A: maxsize=0 truncates `data` away -> sigdata only; chk 0x2222. */
+        const auto a = CMtkPreloader::prepareData({ 0x11, 0x22, 0x33 },
+                                                  { 0x44, 0x55, 0x66, 0x77 });
+        TEST_ASSERT(a.ok && a.checksum == 0x2222u &&
+                        a.data == std::vector<uint8_t>({ 0x44, 0x55, 0x66, 0x77 }),
+                    "prepareData A: maxsize=0 quirk + 0x2222 checksum");
+        /* B: odd buffer tail reaching unpack("<H", 1 byte) -> struct.error. */
+        const auto b = CMtkPreloader::prepareData({ 0x11, 0x22 }, { 0x33, 0x44, 0x55 });
+        TEST_ASSERT(!b.ok, "prepareData B: odd tail -> ok=false");
+        /* C: odd length zero-padded; chk 0x2222. */
+        const auto c = CMtkPreloader::prepareData({ 0x11, 0x22, 0x33 }, {}, 3);
+        TEST_ASSERT(c.ok && c.checksum == 0x2222u &&
+                        c.data == std::vector<uint8_t>({ 0x11, 0x22, 0x33, 0x00 }),
+                    "prepareData C: pad to 0x2222");
+        /* D: empty. */
+        const auto d = CMtkPreloader::prepareData({}, {});
+        TEST_ASSERT(d.ok && d.checksum == 0u && d.data.empty(), "prepareData D: empty");
+        /* E: 8-byte range + 4 zero sig bytes (maxsize=8) -> chk 0, 12 bytes. */
+        const std::vector<uint8_t> r8 = { 0, 1, 2, 3, 4, 5, 6, 7 };
+        const std::vector<uint8_t> z4 = { 0, 0, 0, 0 };
+        const auto e = CMtkPreloader::prepareData(r8, z4, 8);
+        TEST_ASSERT(e.ok && e.checksum == 0u && e.data.size() == 12, "prepareData E");
+        const auto e2 = CMtkPreloader::prepareData(r8, {}, 4);
+        TEST_ASSERT(e2.ok && e2.checksum == 0x202u && e2.data.size() == 4,
+                    "prepareData E2: maxsize truncate");
+        const auto e3 = CMtkPreloader::prepareData({ 0xAA, 0xBB, 0xCC }, {}, 3);
+        TEST_ASSERT(e3.ok && e3.checksum == 0xBB66u &&
+                        e3.data == std::vector<uint8_t>({ 0xAA, 0xBB, 0xCC, 0x00 }),
+                    "prepareData E3: aabbcc pad");
+    }
+
+    /* 4. echo / usbread primitives (usblib.py semantics). */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        tr.queueRx({ 0xD8 });
+        TEST_ASSERT(pl.echoByte(0xD8), "echoByte roundtrip");
+        tr.queueRx({ 0xDE, 0xAD, 0xBE, 0xEF });
+        TEST_ASSERT(pl.echoBe32(0xDEADBEEFu), "echoBe32 roundtrip");
+        tr.queueRx({ 0xD9 });
+        TEST_ASSERT(!pl.echoByte(0xD8), "echo mismatch -> false");
+
+        /* Surplus beyond the trimmed size lands in rxleft (Python rxleft). */
+        tr.queueRx({ 1, 2, 3, 4, 5, 6 });
+        const auto r4 = pl.usbRead(4);
+        TEST_ASSERT(r4.size() == 4 && r4[3] == 4, "usbRead trimmed take");
+        const auto r2 = pl.usbRead(2);
+        TEST_ASSERT(r2.size() == 2 && r2[0] == 5 && r2[1] == 6,
+                    "rxleft surplus consumed by the next read");
+
+        /* Timeout exhaustion returns {} DISCARDING partial bytes. */
+        TEST_ASSERT(pl.usbRead(4).empty(), "empty rx -> {} (partial discarded)");
+
+        /* endEarly (resplen=None): first non-empty read wins. */
+        tr.queueRx({ 9, 8, 7 });
+        const auto early = pl.usbRead(512, 100, true);
+        TEST_ASSERT(early.size() == 3 && early[0] == 9, "endEarly first non-empty read");
+    }
+
+    /* 5. mtk_cmd family: get_hwcode / get_plcap / get_hw_sw_ver. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        tr.queueRx({ 0xFD, 0x07, 0x07, 0xCA, 0x02 });
+        const auto hw = pl.getHwcode();
+        TEST_ASSERT(hw && (*hw)[0] == 0x0707 && (*hw)[1] == 0xCA02, "get_hwcode frame");
+
+        tr.queueRx({ 0xFE }); /* first-byte mismatch -> -1 */
+        TEST_ASSERT(!pl.getHwcode(), "get_hwcode echo mismatch -> nullopt");
+
+        TEST_ASSERT(!pl.mtkCmd({}, 4), "mtk_cmd empty value -> nullopt");
+
+        tr.queueRx({ 0xFB, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00 });
+        const auto pc = pl.getPlcap();
+        TEST_ASSERT(pc && (*pc)[0] == 3u && cfg.plcap.has_value() &&
+                        (*cfg.plcap)[0] == 3u,
+                    "get_plcap -> config.plcap");
+
+        tr.queueRx({ 0xFC, 0x80, 0x00, 0xCA, 0x02, 0x01, 0x02, 0x00, 0x00 });
+        const auto v = pl.getHwSwVer();
+        TEST_ASSERT(v && (*v)[0] == 0x8000 && (*v)[1] == 0xCA02 && (*v)[2] == 0x0102 &&
+                        (*v)[3] == 0,
+                    "get_hw_sw_ver unpack(>HHHH)");
+    }
+
+    /* 6. read() frames: 0xD0/0xD1 + read_a2 + []/None/raise semantics. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        /* read32: D1 | addr echo | dwords echo | status | payload BE32 | status2 */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x00 });
+        const auto r = pl.read32(0x00008000u, 1);
+        TEST_ASSERT(r && r->size() == 1 && (*r)[0] == 0xDEADBEEFu, "read32 frame");
+
+        /* read16: u16 words WIDENED to u32. */
+        tr.queueRx({ 0xD0, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0xCA, 0x02, 0x00, 0x00 });
+        const auto r16 = pl.read16(0x00008000u, 1);
+        TEST_ASSERT(r16 && (*r16)[0] == 0xCA02u, "read16 widens u16 -> u32");
+
+        /* direct: raw bytes. */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x00, 0x00 });
+        const auto rd = pl.read32Direct(0x00008000u, 1);
+        TEST_ASSERT(rd && *rd == std::vector<uint8_t>({ 1, 2, 3, 4 }),
+                    "read32Direct raw bytes");
+
+        /* read32Value single-word convenience. */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x00, 0x00, 0x12, 0x34, 0x00, 0x00 });
+        const auto rv = pl.read32Value(0x00008000u);
+        TEST_ASSERT(rv && *rv == 0x1234u, "read32Value");
+
+        /* kEmpty: status > 0xFF -> [] (empty vector, NOT nullopt). */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00 });
+        const auto ke = pl.read32(0x00008000u, 1);
+        TEST_ASSERT(ke && ke->empty(), "status > 0xFF -> [] ");
+
+        /* kFail: status read short -> None (nullopt). */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01 });
+        TEST_ASSERT(!pl.read32(0x00008000u, 1), "status None -> nullopt");
+
+        /* status2 short read -> kFail even though the payload arrived. */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0xDE, 0xAD, 0xBE, 0xEF });
+        TEST_ASSERT(!pl.read32(0x00008000u, 1), "status2 raise -> nullopt");
+
+        /* status2 > 0xFF dead gate: payload still returned. */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x00 });
+        const auto dead = pl.read32(0x00008000u, 1);
+        TEST_ASSERT(dead && dead->size() == 1 && (*dead)[0] == 0xDEADBEEFu,
+                    "status2 > 0xFF dead gate -> payload kept");
+
+        /* read_a2 (0xA2): BE16 result. */
+        tr.queueRx({ 0xA2, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xCA, 0x02 });
+        const auto a2 = pl.readA2(0x80000000u);
+        TEST_ASSERT(a2 && *a2 == 0xCA02, "read_a2 BE16");
+    }
+
+    /* 7. write() frames: 0xD2/0xD4 gates + writemem chunking. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        /* write32 success: D4 | addr | count | status(0) | val BE32 | status2(0) */
+        tr.queueRx({ 0xD4, 0x10, 0x00, 0x70, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x22, 0x00, 0x00, 0x64, 0x00, 0x00 });
+        TEST_ASSERT(pl.write32(0x10007000u, 0x22000064u), "write32 frame");
+
+        /* write16 success: D2 | addr | count | status(0) | val BE16 | status2(0). */
+        tr.queueRx({ 0xD2, 0x10, 0x00, 0x70, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x22, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.write16(0x10007000u, 0x2200), "write16 frame");
+
+        /* status > 0xFF -> false. */
+        tr.queueRx({ 0xD4, 0x10, 0x00, 0x70, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00 });
+        TEST_ASSERT(!pl.write32(0x10007000u, 0x22000064u), "write status > 0xFF -> false");
+
+        /* status2 > 0xFF -> false. */
+        tr.queueRx({ 0xD4, 0x10, 0x00, 0x70, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x22, 0x00, 0x00, 0x64, 0x01, 0x00 });
+        TEST_ASSERT(!pl.write32(0x10007000u, 0x22000064u), "write status2 > 0xFF -> false");
+
+        /* writeMem: {1..6} -> two zero-padded LE chunks -> two write32 frames. */
+        std::vector<uint8_t> wf;
+        auto wfFrame = [&](uint32_t addr, uint32_t val) {
+            wf.push_back(0xD4);
+            wf.push_back(static_cast<uint8_t>(addr >> 24));
+            wf.push_back(static_cast<uint8_t>(addr >> 16));
+            wf.push_back(static_cast<uint8_t>(addr >> 8));
+            wf.push_back(static_cast<uint8_t>(addr));
+            wf.insert(wf.end(), { 0x00, 0x00, 0x00, 0x01 });
+            wf.insert(wf.end(), { 0x00, 0x00 });
+            wf.push_back(static_cast<uint8_t>(val >> 24));
+            wf.push_back(static_cast<uint8_t>(val >> 16));
+            wf.push_back(static_cast<uint8_t>(val >> 8));
+            wf.push_back(static_cast<uint8_t>(val));
+            wf.insert(wf.end(), { 0x00, 0x00 });
+        };
+        wfFrame(0x10000000u, 0x04030201u); /* LE chunk {01,02,03,04} */
+        wfFrame(0x10000004u, 0x00000605u); /* LE chunk {05,06,00,00} */
+        tr.queueRx(wf);
+        TEST_ASSERT(pl.writeMem(0x10000000u, { 1, 2, 3, 4, 5, 6 }), "writeMem 2 chunks");
+    }
+
+    /* 8. get_target_config (0xD8): flag bits + swjtag drop + raise sites. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        tr.queueRx({ 0xD8, 0x00, 0x00, 0x01, 0xF7, 0x00, 0x00 });
+        SMtkBromTargetConfig tc;
+        TEST_ASSERT(pl.getTargetConfig(tc, false), "get_target_config ok");
+        TEST_ASSERT(tc.rawFlags == 0x1F7u && tc.sbc && tc.sla && tc.daa && tc.epp &&
+                        tc.cert && tc.memread && tc.memwrite && tc.cmdC8,
+                    "all target config flags parsed (swjtag 0x8 dropped)");
+
+        /* Echo fail -> all-false dict -> TRUE. */
+        SMtkBromTargetConfig tc2;
+        TEST_ASSERT(pl.getTargetConfig(tc2, false), "echo fail -> all-false dict (true)");
+        TEST_ASSERT(!tc2.sbc && !tc2.sla && !tc2.daa && !tc2.epp && !tc2.cert &&
+                        !tc2.memread && !tc2.memwrite && !tc2.cmdC8,
+                    "echo fail -> every flag false");
+
+        /* status > 0xFF -> raise -> false. */
+        tr.queueRx({ 0xD8, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00 });
+        TEST_ASSERT(!pl.getTargetConfig(tc, false), "status > 0xFF -> false");
+    }
+
+    /* 9. get_meid / get_socid (0xFE/0xE1, 0xFE/0xE7) branches. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        /* brom branch, status 0 -> isBrom=true. */
+        tr.queueRx({ 0xFE, 0xE1, 0x00, 0x00, 0x00, 0x04, 0x86, 0x98, 0x01, 0x23, 0x00, 0x00 });
+        const auto meid = pl.getMeid();
+        TEST_ASSERT(meid && *meid == std::vector<uint8_t>({ 0x86, 0x98, 0x01, 0x23 }) &&
+                        cfg.isBrom && cfg.meid.has_value(),
+                    "get_meid brom branch -> isBrom=true");
+
+        /* non-brom branch (res[0]=3 > 2) -> isBrom=false. */
+        tr.queueRx({ 0x03, 0xE1, 0x00, 0x00, 0x00, 0x04, 0x11, 0x22, 0x33, 0x44, 0x00, 0x00 });
+        const auto meid2 = pl.getMeid();
+        TEST_ASSERT(meid2 && !cfg.isBrom, "get_meid non-brom -> isBrom=false");
+
+        /* brom branch, status != 0 -> None (isBrom untouched). */
+        cfg.isBrom = true;
+        tr.queueRx({ 0xFE, 0xE1, 0x00, 0x00, 0x00, 0x04, 1, 2, 3, 4, 0x00, 0x01 });
+        TEST_ASSERT(!pl.getMeid() && cfg.isBrom, "get_meid status!=0 -> None");
+
+        /* res[0] in {0,1,2} -> None. */
+        tr.queueRx({ 0x00 });
+        TEST_ASSERT(!pl.getMeid(), "get_meid res<=2 -> None");
+
+        /* get_socid brom success: 16-byte socid, status LE16 0. */
+        const std::vector<uint8_t> socid16 = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+                                              0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00 };
+        std::vector<uint8_t> sc = { 0xFE, 0xE7, 0x00, 0x00, 0x00, 0x10 };
+        sc.insert(sc.end(), socid16.begin(), socid16.end());
+        sc.insert(sc.end(), { 0x00, 0x00 });
+        tr.queueRx(sc);
+        const auto soc = pl.getSocId();
+        TEST_ASSERT(soc == socid16, "get_socid brom success");
+
+        /* get_socid status != 0 -> b"" (empty vector). */
+        std::vector<uint8_t> sc2 = { 0xFE, 0xE7, 0x00, 0x00, 0x00, 0x10 };
+        sc2.insert(sc2.end(), socid16.begin(), socid16.end());
+        sc2.insert(sc2.end(), { 0x00, 0x01 }); /* LE16 = 0x0100 */
+        tr.queueRx(sc2);
+        TEST_ASSERT(pl.getSocId().empty(), "get_socid status!=0 -> b\"\"");
+    }
+
+    /* 10. handle_sla (0xE3): 0x7017 / challenge-response / key iteration. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        TEST_ASSERT(pl.handleSla(false), "handle_sla(isBrom=false) -> immediate true");
+
+        tr.queueRx({ 0xE3, 0x70, 0x17 });
+        TEST_ASSERT(pl.handleSla(true), "0x7017 DAA_Security_Error -> true");
+
+        /* Full challenge-response with key[0] (1024-bit -> 128-byte response). */
+        tr.queueRx({ 0xE3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+                     0xAA, 0xBB, 0xCC, 0xDD,
+                     0x00, 0x00, 0x00, 0x80,
+                     0x00, 0x00,
+                     0x00, 0x00, 0x00, 0x00 });
+        const size_t txBefore = tr.txLog().size();
+        TEST_ASSERT(pl.handleSla(true), "challenge-response (rlen=128) -> true");
+        const std::vector<uint8_t> &tx = tr.txLog();
+        TEST_ASSERT(tx.size() >= txBefore + 133 &&
+                        tx[txBefore] == 0xE3 &&
+                        tx[txBefore + 1] == 0x80 && tx[txBefore + 2] == 0x00 &&
+                        tx[txBefore + 3] == 0x00 && tx[txBefore + 4] == 0x00 &&
+                        tx.size() == txBefore + 5 + 128,
+                    "wire: E3 echo + LE32(128) + 128-byte response");
+
+        /* rlen mismatch -> continue -> key[1] hits 0x7017 -> true. */
+        tr.queueRx({ 0xE3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 1, 2, 3, 4,
+                    0x00, 0x00, 0x00, 0x81,
+                    0xE3, 0x70, 0x17 });
+        TEST_ASSERT(pl.handleSla(true), "rlen mismatch -> next key");
+
+        /* final status >= 0xFF -> continue -> key[1] 0x7017. */
+        tr.queueRx({ 0xE3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 1, 2, 3, 4,
+                    0x00, 0x00, 0x00, 0x80,
+                    0x00, 0x00,
+                    0x00, 0x00, 0x01, 0x00,
+                    0xE3, 0x70, 0x17 });
+        TEST_ASSERT(pl.handleSla(true), "final >= 0xFF -> continue -> next key");
+
+        /* first status > 0xFF -> false. */
+        tr.queueRx({ 0xE3, 0x01, 0x00 });
+        TEST_ASSERT(!pl.handleSla(true), "status > 0xFF -> false");
+
+        /* echo fail on every key -> false (rx empty). */
+        TEST_ASSERT(!pl.handleSla(true), "echo fail x36 keys -> false");
+    }
+
+    /* 11. upload_data: chk+status rword(2), warning-only mismatch, 0x2531. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        const std::vector<uint8_t> data = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        const uint32_t chk = calcXflashChecksum(data); /* 0x0C0A0806 */
+
+        tr.queueRx({ 0x0C, 0x0A, 0x00, 0x00 });
+        TEST_ASSERT(pl.uploadData(data, chk), "upload_data checksum match");
+
+        /* Device checksum 0 -> mismatch suppressed (warning-only anyway). */
+        tr.queueRx({ 0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.uploadData(data, chk), "device chk 0 -> no warning gate");
+
+        /* status > 0xFF -> false. */
+        tr.queueRx({ 0x0C, 0x0A, 0x01, 0x00 });
+        TEST_ASSERT(!pl.uploadData(data, chk), "upload status > 0xFF -> false");
+
+        /* rword2 short read -> "No reply" -> false. */
+        TEST_ASSERT(!pl.uploadData(data, chk), "upload no reply -> false");
+
+        /* hwcode 0x2531: final flush + 120 ms skipped, still succeeds. */
+        cfg.hwcode = 0x2531u;
+        tr.queueRx({ 0x0C, 0x0A, 0x00, 0x00 });
+        TEST_ASSERT(pl.uploadData(data, chk), "hwcode 0x2531 flush-skip path");
+    }
+
+    /* 12. send_auth (0xE2) / send_root_cert (0xE0). */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        /* sendAuth: E2 | rlen echo | status(<0xFF) | crc | status. */
+        tr.queueRx({ 0xE2, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.sendAuth({ 1, 2, 3, 4 }), "send_auth ok");
+
+        /* 0x1D0C -> "No auth needed." -> false. */
+        tr.queueRx({ 0xE2, 0x00, 0x00, 0x00, 0x04, 0x1D, 0x0C });
+        TEST_ASSERT(!pl.sendAuth({ 1, 2, 3, 4 }), "send_auth 0x1D0C -> false");
+
+        /* rlen mismatch -> false. */
+        tr.queueRx({ 0xE2, 0x00, 0x00, 0x00, 0x05 });
+        TEST_ASSERT(!pl.sendAuth({ 1, 2, 3, 4 }), "send_auth rlen mismatch -> false");
+
+        /* sendRootCert: E0 | len | status | upload rword2. */
+        tr.queueRx({ 0xE0, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.sendRootCert({ 5, 6, 7, 8 }), "send_root_cert ok");
+    }
+
+    /* 13. send_da (0xD7) incl. 0x1D0D -> SLA branch. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        const std::vector<uint8_t> da = { 1, 2, 3, 4, 5, 6, 7, 8 };
+
+        /* Plain success: D7 | addr | len | sig | status(0) | upload rword2. */
+        tr.queueRx({ 0xD7, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08,
+                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.sendDa(0x00200000u, 8u, 0u, da), "send_da plain ok");
+
+        /* 0x1D0D + isBrom -> SLA challenge -> status=0 -> upload. */
+        cfg.isBrom = true;
+        tr.queueRx({ 0xD7, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08,
+                    0x00, 0x00, 0x00, 0x00, 0x1D, 0x0D,
+                    0xE3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xAA, 0xBB, 0xCC, 0xDD,
+                    0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                    0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.sendDa(0x00200000u, 8u, 0u, da), "send_da 0x1D0D -> SLA -> upload");
+
+        /* 0x1D0D + isBrom=false -> handleSla immediate true -> upload. */
+        cfg.isBrom = false;
+        tr.queueRx({ 0xD7, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08,
+                    0x00, 0x00, 0x00, 0x00, 0x1D, 0x0D, 0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.sendDa(0x00200000u, 8u, 0u, da), "send_da 0x1D0D non-brom -> immediate");
+
+        /* SLA failure -> "Bad sla challenge :(" -> false. */
+        cfg.isBrom = true;
+        tr.queueRx({ 0xD7, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08,
+                    0x00, 0x00, 0x00, 0x00, 0x1D, 0x0D, 0xE3, 0x01, 0x00 });
+        TEST_ASSERT(!pl.sendDa(0x00200000u, 8u, 0u, da), "send_da SLA fail -> false");
+    }
+
+    /* 14. send_env_prepare (0xD9): echoes + upload + tmp read sequence. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        const std::vector<uint8_t> da = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        tr.queueRx({
+            0xD9, 0x00, 0x20, 0x00, 0x00,              /* SEND_ENV + address      */
+            0x00, 0x00, 0x00, 0x08,                   /* size                      */
+            0x04, 0x00, 0xA0, 0x00,                   /* 0x0400A000                  */
+            0x00, 0x00, 0x10, 0x00,                   /* 0x1000                      */
+            0x00, 0x00,                               /* status 0                    */
+            0x00, 0x00, 0x00, 0x00,                   /* upload chk+status          */
+            0, 0, 0, 0,                              /* tmp rdword (discarded)     */
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, /* 7x rword (discarded)      */
+            0, 0, 0, 0,                              /* tmp rdword (discarded)     */
+            0, 0,                                    /* rword (discarded)          */
+            0, 0, 0, 0                              /* tmp rdword (discarded)     */
+        });
+        TEST_ASSERT(pl.sendEnvPrepare(0x00200000u, 8u, da), "send_env_prepare ok");
+    }
+
+    /* 15. device commands: ext cmd / jump_bl / partitions / jump_da / uart1. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        /* run_ext_cmd: C8 ack + cmd ack + 1 byte + 2 bytes (5 rx). */
+        tr.queueRx({ 0xC8, 0xB1, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.runExtCmd(0xB1), "run_ext_cmd ok");
+
+        /* jump_bl: D6 + status + status2. */
+        tr.queueRx({ 0xD6, 0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.jumpBl(), "jump_bl ok");
+
+        /* jump_to_partition: 0x71 echo + status (name is TX-only). */
+        const std::string pname = "p0exp";
+        tr.queueRx({ 0x71, 0x00, 0x00 });
+        TEST_ASSERT(pl.jumpToPartition(pname), "jump_to_partition ok");
+
+        /* send_partition_data: 0x70 echo + status; name/len/data/checksum
+         * are TX-only; checksum (BE32) lands last on the wire. */
+        tr.queueRx({ 0x70, 0x00, 0x00 });
+        TEST_ASSERT(pl.sendPartitionData(pname, { 1, 2, 3, 4 }), "send_partition_data ok");
+        const std::vector<uint8_t> &txp = tr.txLog();
+        TEST_ASSERT(txp.size() >= 4 &&
+                        txp[txp.size() - 4] == 0x04 && txp[txp.size() - 3] == 0x03 &&
+                        txp[txp.size() - 2] == 0x02 && txp[txp.size() - 1] == 0x01,
+                    "partition checksum BE32(0x04030201) last on the wire");
+
+        /* jump_da: D5 + resaddr echo + status (100 ms sleep after). */
+        tr.queueRx({ 0xD5, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00 });
+        TEST_ASSERT(pl.jumpDa(0x00200000u), "jump_da ok");
+
+        /* jump_da64: DE + resaddr echo + 0x01 + status. */
+        tr.queueRx({ 0xDE, 0x00, 0x20, 0x00, 0x00, 0x01, 0x00, 0x00 });
+        TEST_ASSERT(pl.jumpDa64(0x00200000u), "jump_da64 ok");
+
+        /* uart1_log_enable: DB + status 0. */
+        tr.queueRx({ 0xDB, 0x00, 0x00 });
+        TEST_ASSERT(pl.uart1LogEnable(), "uart1_log_enable ok");
+
+        /* uart1_set_baud: DC + status 0 (baud is TX-only). */
+        tr.queueRx({ 0xDC, 0x00, 0x00 });
+        TEST_ASSERT(pl.uart1SetBaud(115200u), "uart1_set_baud ok");
+    }
+
+    /* 16. reset_to_brom: USBDL register sequence via misc_lock (0x0707). */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.initHwcode(0x0707u); /* misc_lock = 0x1001A100 */
+        CMtkPreloader pl(tr, cfg);
+
+        std::vector<uint8_t> script;
+        auto pushBe32 = [&script](uint32_t v) {
+            script.push_back(static_cast<uint8_t>(v >> 24));
+            script.push_back(static_cast<uint8_t>(v >> 16));
+            script.push_back(static_cast<uint8_t>(v >> 8));
+            script.push_back(static_cast<uint8_t>(v));
+        };
+        auto frame = [&](uint32_t addr, uint32_t val) {
+            script.push_back(0xD4);
+            pushBe32(addr);
+            script.insert(script.end(), { 0x00, 0x00, 0x00, 0x01 });
+            script.insert(script.end(), { 0x00, 0x00 });
+            pushBe32(val);
+            script.insert(script.end(), { 0x00, 0x00 });
+        };
+        /* timeout=0 -> kUsbdlTimeoutMax(0x3FFF)<<2 = 0xFFFC, en bit -> 0xFFFD,
+         * ~brom -> 0xFFFB, | magic 0x444C0000 -> 0x444CFFFB. */
+        frame(0x1001A100u, 0xAD98u);
+        frame(0x1001A108u, 1u);
+        frame(0x1001A100u, 0u);
+        frame(0x1001A0E0u, 0x444CFFFBu);
+        tr.queueRx(script);
+        TEST_ASSERT(pl.resetToBrom(true, 0), "reset_to_brom USBDL sequence");
+
+        /* misc_lock None -> TypeError model -> false. */
+        SMtkClientConfig cfg3;
+        CMtkPreloader pl3(tr, cfg3);
+        TEST_ASSERT(!pl3.resetToBrom(true, 0), "reset_to_brom miscLock None -> false");
+    }
+
+    /* 17. get_blver / get_bromver / handshake. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        tr.queueRx({ 0xFE });
+        const auto bl = pl.getBlver();
+        TEST_ASSERT(bl && *bl == 0xFE && cfg.isBrom && cfg.blVer == 0xFE,
+                    "get_blver 0xFE -> isBrom + blVer");
+
+        tr.queueRx({ 0xFF });
+        const auto bv = pl.getBromver();
+        TEST_ASSERT(bv && *bv == 0xFF && cfg.bromVer == 0xFF, "get_bromver 0xFF");
+
+        TEST_ASSERT(!pl.getBlver(), "get_blver empty read -> nullopt");
+
+        /* run_handshake_once happy path: ~b echo of a0 0a 50 05. */
+        CLoopbackMtkTransport tr5;
+        SMtkClientConfig cfg5;
+        CMtkPreloader pl5(tr5, cfg5);
+        tr5.queueRx({ 0x5F, 0xF5, 0xAF, 0xFA });
+        TEST_ASSERT(pl5.runHandshakeOnce(), "run_handshake_once sync echo");
+
+        /* Wrong 4th byte -> 5 attempts -> false. */
+        CLoopbackMtkTransport tr4;
+        SMtkClientConfig cfg4;
+        CMtkPreloader pl4(tr4, cfg4);
+        tr4.queueRx({ 0x5F, 0xF5, 0xAF, 0xFB });
+        TEST_ASSERT(!pl4.runHandshakeOnce(), "run_handshake_once mismatch -> false");
+
+        /* handshake(): open() latch + one-shot handshake. */
+        CLoopbackMtkTransport tr6;
+        SMtkClientConfig cfg6;
+        CMtkPreloader pl6(tr6, cfg6);
+        tr6.queueRx({ 0x5F, 0xF5, 0xAF, 0xFA });
+        TEST_ASSERT(pl6.handshake(100), "handshake(100) via open+sync echo");
+    }
+
+    /* 18. brom_register_access (0xDA): read mode / 0x1A1D / write mode. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        /* Read mode (data=null -> mode 0): status + payload + status2. */
+        tr.queueRx({ 0xDA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x28, 0x2C,
+                    0x00, 0x00, 0x00, 0x04, 0x00, 0x00,
+                    0x11, 0x22, 0x33, 0x44, 0x00, 0x00 });
+        std::vector<uint8_t> out;
+        TEST_ASSERT(pl.bromRegisterAccess(0x0010282Cu, 4u, nullptr, true, -1, &out) &&
+                        out.size() == 4 && out[3] == 0x44,
+                    "brom_register_access read mode");
+
+        /* 0x1A1D -> "Kamakiri2 failed, cache issue :(" -> false. */
+        tr.queueRx({ 0xDA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                    0x00, 0x00, 0x00, 0x04, 0x1D, 0x1A });
+        std::vector<uint8_t> out2;
+        TEST_ASSERT(!pl.bromRegisterAccess(0x00000000u, 4u, nullptr, true, -1, &out2),
+                    "brom_register_access 0x1A1D -> false");
+
+        /* Write mode (data -> mode 1): data lands on the wire. */
+        tr.queueRx({ 0xDA, 0x00, 0x00, 0x00, 0x01, 0x00, 0x10, 0x28, 0x2C,
+                    0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00 });
+        const std::vector<uint8_t> wd = { 0xAA, 0xBB };
+        TEST_ASSERT(pl.bromRegisterAccess(0x0010282Cu, 2u, &wd, true, -1, nullptr),
+                    "brom_register_access write mode");
+        const std::vector<uint8_t> &txw = tr.txLog();
+        TEST_ASSERT(txw.size() >= 2 && txw[txw.size() - 2] == 0xAA &&
+                        txw[txw.size() - 1] == 0xBB,
+                    "write-mode data last on the wire");
+    }
+
+    /* 19. dump_internal_flash: BE->LE swap path + file path + 0x6261 remap. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+
+        /* Swap path: iteration 1 ok (8 bytes), iteration 2 kFail. */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
+                    0x00, 0x00, 1, 2, 3, 4, 5, 6, 7, 8, 0x00, 0x00,
+                    0xD1, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x02 });
+        const auto dump = pl.dumpInternalFlash(0u, 12u, 8u, "", true);
+        TEST_ASSERT(dump.size() == 8 &&
+                        dump == std::vector<uint8_t>({ 4, 3, 2, 1, 8, 7, 6, 5 }),
+                    "dump swap path: per-4-byte-group BE->LE");
+
+        /* File path: non-empty + filename -> write + b"". */
+        tr.queueRx({ 0xD1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
+                    0x00, 0x00, 1, 2, 3, 4, 5, 6, 7, 8, 0x00, 0x00 });
+        const auto dumped = pl.dumpInternalFlash(0u, 8u, 8u, "internal_flash.bin", true);
+        TEST_ASSERT(dumped.empty(), "dump file path -> b\"\"");
+        {
+            std::ifstream f("internal_flash.bin", std::ios::binary);
+            const std::vector<uint8_t> fileBytes((std::istreambuf_iterator<char>(f)),
+                                                std::istreambuf_iterator<char>());
+            TEST_ASSERT(fileBytes == std::vector<uint8_t>({ 1, 2, 3, 4, 5, 6, 7, 8 }),
+                        "internal_flash.bin holds the raw flash bytes");
+        }
+        std::filesystem::remove("internal_flash.bin");
+
+        /* hwcode 0x6261 + dumpFlash: EMI remap read+write before the loop. */
+        CLoopbackMtkTransport tr6;
+        SMtkClientConfig cfg6;
+        cfg6.hwcode = 0x6261u;
+        CMtkPreloader pl6(tr6, cfg6);
+        tr6.queueRx({ 0xD1, 0xA0, 0x51, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
+                    0xD4, 0xA0, 0x51, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00 });
+        const auto r6261 = pl6.dumpInternalFlash(0u, 0u, 0u, "x.bin", true);
+        TEST_ASSERT(r6261.empty(), "0x6261 remap + empty dump -> b\"\"");
+        const std::vector<uint8_t> &tx6 = tr6.txLog();
+        bool remapFrame = false;
+        for (size_t i = 0; i + 5 <= tx6.size(); ++i) {
+            if (tx6[i] == 0xD4 && tx6[i + 1] == 0xA0 && tx6[i + 2] == 0x51 &&
+                tx6[i + 3] == 0x00 && tx6[i + 4] == 0x00) {
+                remapFrame = true;
+                break;
+            }
+        }
+        TEST_ASSERT(remapFrame, "0x6261 EMI remap write32(0xA0510000, 2|2) on the wire");
+    }
+
+    /* 20. init() full flow for hwcode 0x0707 (MT6768/MT6769, XFlash). */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CMtkPreloader pl(tr, cfg);
+        std::vector<std::string> logs;
+        pl.setLogFn([&logs](const std::string &m) { logs.push_back(m); });
+        std::vector<std::pair<std::string, std::string>> saved;
+        cfg.hwParamSave = [&saved](const std::string &k, const std::string &v) {
+            saved.push_back({ k, v });
+        };
+
+        std::vector<uint8_t> script;
+        auto b8 = [&script](uint32_t v) { script.push_back(static_cast<uint8_t>(v)); };
+        auto be32 = [&script](uint32_t v) {
+            script.push_back(static_cast<uint8_t>(v >> 24));
+            script.push_back(static_cast<uint8_t>(v >> 16));
+            script.push_back(static_cast<uint8_t>(v >> 8));
+            script.push_back(static_cast<uint8_t>(v));
+        };
+        /* handshake sync echo (~b of a0 0a 50 05) */
+        script.insert(script.end(), { 0x5F, 0xF5, 0xAF, 0xFA });
+        /* GET_HW_CODE echo (double-echo quirk: first echo must succeed) */
+        b8(0xFD);
+        /* val = (hwcode << 16) | hwver = 0x0707CA02 */
+        be32(0x0707CA02u);
+        /* WDT: write32(0x10007000, 0x22000064) frame */
+        b8(0xD4); be32(0x10007000u); be32(1); b8(0x00); b8(0x00);
+        be32(0x22000064u); b8(0x00); b8(0x00);
+        /* get_target_config: flags 0x1F7 (sbc|sla|daa|epp|cert|memread|memwrite|cmdC8) */
+        b8(0xD8); be32(0x1F7u); b8(0x00); b8(0x00);
+        /* get_blver (0xFE -> isBrom) / get_bromver (0xFF) */
+        b8(0xFE); b8(0xFF);
+        /* get_hw_sw_ver: hwsub=0 hwver=0xCA02 swver=0 st=0 */
+        b8(0xFC); b8(0x00); b8(0x00); b8(0xCA); b8(0x02);
+        b8(0x00); b8(0x00); b8(0x00); b8(0x00);
+        /* get_meid: FE E1 len=4 meid=86980123 status(LE)=0 */
+        b8(0xFE); b8(0xE1); be32(4);
+        b8(0x86); b8(0x98); b8(0x01); b8(0x23); b8(0x00); b8(0x00);
+        /* get_socid: FE E7 len=16 socid status(LE)=0 */
+        b8(0xFE); b8(0xE7); be32(16);
+        const std::vector<uint8_t> socid16 = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+                                              0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00 };
+        script.insert(script.end(), socid16.begin(), socid16.end());
+        b8(0x00); b8(0x00);
+        tr.queueRx(script);
+
+        TEST_ASSERT(pl.init(true, ""), "init() full flow must succeed");
+        TEST_ASSERT(cfg.hwcode.has_value() && *cfg.hwcode == 0x0707u, "init hwcode");
+        TEST_ASSERT(cfg.hwver == 0xCA02u, "init hwver");
+        TEST_ASSERT(cfg.swver == 0u, "init swver");
+        TEST_ASSERT(cfg.isBrom, "init isBrom (get_blver 0xFE)");
+        TEST_ASSERT(cfg.blVer == 0xFE && cfg.bromVer == 0xFF, "blver/bromver persisted");
+        TEST_ASSERT(cfg.cpu == "MT6768_MT6769", "cpu '/' -> '_'");
+        TEST_ASSERT(cfg.targetConfig.has_value() && cfg.targetConfig->sla &&
+                        cfg.targetConfig->daa && cfg.targetConfig->cmdC8,
+                    "target config flags stored");
+        TEST_ASSERT(cfg.meid.has_value() &&
+                        *cfg.meid == std::vector<uint8_t>({ 0x86, 0x98, 0x01, 0x23 }),
+                    "config.meid persisted");
+        TEST_ASSERT(cfg.socid.has_value() && cfg.socid->size() == 16, "config.socid persisted");
+        bool hwcodeSaved = false, meidSaved = false, socidSaved = false;
+        for (const auto &kv : saved) {
+            if (kv.first == "hwcode" && kv.second == "0x707") hwcodeSaved = true;
+            if (kv.first == "meid" && kv.second == "86980123") meidSaved = true;
+            if (kv.first == "socid" && kv.second.size() == 32) socidSaved = true;
+        }
+        TEST_ASSERT(hwcodeSaved && meidSaved && socidSaved,
+                    "hwParamSave: hwcode(0x707)/meid/socid");
+        bool modeLogged = false, meidLogged = false, wdtFrame = false;
+        for (const auto &l : logs) {
+            if (l.find("Detected regular mode") != std::string::npos) modeLogged = true;
+            if (l.find("ME_ID:") != std::string::npos) meidLogged = true;
+        }
+        TEST_ASSERT(modeLogged && meidLogged, "init log lines (regular mode + ME_ID)");
+        const std::vector<uint8_t> &txi = tr.txLog();
+        for (size_t i = 0; i + 4 < txi.size(); ++i) {
+            if (txi[i] == 0xD4 && txi[i + 1] == 0x10 && txi[i + 2] == 0x00 &&
+                txi[i + 3] == 0x70 && txi[i + 4] == 0x00) {
+                wdtFrame = true;
+                break;
+            }
+        }
+        TEST_ASSERT(wdtFrame, "WDT disable write32(0x10007000) on the wire");
+    }
+
+    std::printf("[PASS] mtk_preloader\n");
+    return 0;
+}
+
+/* ============================================================================
+ * Suite #23: mtk_daloader -- DA loader orchestration (CDaLoader)
+ * ========================================================================== */
+int testSuite23MtkDaLoader() {
+    using namespace qunlocking::mtk;
+
+    /* Fixture dirs (loader discovery like suite 21; state dirs per case). */
+    std::string pathErr;
+    const SMtkPathConfig pc = SMtkPathConfig::discover(&pathErr);
+    const std::filesystem::path loaderDir = pc.loaderPath();
+    std::error_code ec;
+    const std::filesystem::path tmpDir =
+        std::filesystem::temp_directory_path(ec) / "qunlocking_suite23_daloader";
+    std::filesystem::remove_all(tmpDir, ec);
+    std::filesystem::create_directories(tmpDir, ec);
+
+    /* 1. set_da precedence: LEGACY default; plcap bit0 + blver>1 -> XFLASH;
+     *    chipconfig.damode XFLASH/XML; v6 da_loader -> XML. */
+    {
+        CLoopbackMtkTransport tr;
+
+        /* (a) Defaults -> LEGACY. */
+        {
+            SMtkClientConfig cfg;
+            CDaConfig dc(cfg);
+            CDaLoader dl(tr, cfg, dc);
+            dl.setDa();
+            TEST_ASSERT(dl.flashMode() == EMtkDaMode::Legacy,
+                        "setDa default -> LEGACY");
+        }
+        /* (b) plcap[0] bit0 + blVer > 1 -> XFLASH (damode default Legacy does
+         *     NOT override the plcap selection -- the Python if/elif tail). */
+        {
+            SMtkClientConfig cfg;
+            cfg.plcap = std::array<uint32_t, 2>{ 1U, 0U };
+            cfg.blVer = 2;
+            CDaConfig dc(cfg);
+            CDaLoader dl(tr, cfg, dc);
+            dl.setDa();
+            TEST_ASSERT(dl.flashMode() == EMtkDaMode::XFlash,
+                        "plcap bit0 + blVer>1 -> XFLASH");
+        }
+        /* (c) plcap bit0 clear -> LEGACY. */
+        {
+            SMtkClientConfig cfg;
+            cfg.plcap = std::array<uint32_t, 2>{ 0U, 0U };
+            cfg.blVer = 5;
+            CDaConfig dc(cfg);
+            CDaLoader dl(tr, cfg, dc);
+            dl.setDa();
+            TEST_ASSERT(dl.flashMode() == EMtkDaMode::Legacy,
+                        "plcap bit0 clear -> LEGACY");
+        }
+        /* (d) blVer == 1 fails the `> 1` test -> LEGACY. */
+        {
+            SMtkClientConfig cfg;
+            cfg.plcap = std::array<uint32_t, 2>{ 1U, 0U };
+            cfg.blVer = 1;
+            CDaConfig dc(cfg);
+            CDaLoader dl(tr, cfg, dc);
+            dl.setDa();
+            TEST_ASSERT(dl.flashMode() == EMtkDaMode::Legacy,
+                        "blVer == 1 -> LEGACY");
+        }
+        /* (e) chipconfig.damode == XFLASH -> XFLASH. */
+        {
+            SMtkClientConfig cfg;
+            cfg.chipConfig.damode = EMtkDaMode::XFlash;
+            CDaConfig dc(cfg);
+            CDaLoader dl(tr, cfg, dc);
+            dl.setDa();
+            TEST_ASSERT(dl.flashMode() == EMtkDaMode::XFlash,
+                        "damode XFLASH -> XFLASH");
+        }
+        /* (f) chipconfig.damode == XML -> XML. */
+        {
+            SMtkClientConfig cfg;
+            cfg.chipConfig.damode = EMtkDaMode::Xml;
+            CDaConfig dc(cfg);
+            CDaLoader dl(tr, cfg, dc);
+            dl.setDa();
+            TEST_ASSERT(dl.flashMode() == EMtkDaMode::Xml,
+                        "damode XML -> XML");
+        }
+        /* (g) A v6 da_loader forces XML even with damode LEGACY. */
+        {
+            SMtkClientConfig cfg;
+            cfg.hwver = 0;
+            cfg.swver = 0;
+            cfg.chipConfig.dacode = 0x907u;
+            CDaConfig dc(cfg);
+            TEST_ASSERT(dc.loadDaSetups(loaderDir, loaderDir / "MTK_DA_V6.bin"),
+                        "V6 single-file loader override");
+            TEST_ASSERT(dc.setup(), "v6 entry 0x907 setup");
+            cfg.chipConfig.damode = EMtkDaMode::Legacy; /* undo setup()'s flip */
+            CDaLoader dl(tr, cfg, dc);
+            dl.setDa();
+            TEST_ASSERT(dl.flashMode() == EMtkDaMode::Xml,
+                        "v6 da_loader forces XML");
+        }
+    }
+
+    /* 2. str_to_int: "0x" -> base 16, else base 10; None/failure -> 0. */
+    {
+        TEST_ASSERT(CDaLoader::strToInt(std::nullopt) == 0ULL,
+                    "strToInt None -> 0");
+        TEST_ASSERT(CDaLoader::strToInt(std::string("0x1000")) == 0x1000ULL,
+                    "strToInt hex");
+        TEST_ASSERT(CDaLoader::strToInt(std::string("1024")) == 1024ULL,
+                    "strToInt decimal");
+        TEST_ASSERT(CDaLoader::strToInt(std::string("0xFF")) == 255ULL,
+                    "strToInt 0xFF");
+        TEST_ASSERT(CDaLoader::strToInt(std::string("abc")) == 0ULL,
+                    "strToInt parse failure -> 0");
+    }
+
+    /* 3. calc_da_hash: MD5/SHA1/SHA256 order, (hashmode, idx) out-params. */
+    {
+        const std::vector<uint8_t> da2 = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        uint8_t d16[16] = {}, d20[20] = {}, d32[32] = {};
+        TEST_ASSERT(qunlocking_cng::computeHash(qunlocking_cng::kHashMd5,
+                                                da2.data(), da2.size(), d16, 16),
+                    "md5 digest");
+        TEST_ASSERT(qunlocking_cng::computeHash(qunlocking_cng::kHashSha1,
+                                                da2.data(), da2.size(), d20, 20),
+                    "sha1 digest");
+        TEST_ASSERT(qunlocking_cng::computeHash(qunlocking_cng::kHashSha256,
+                                                da2.data(), da2.size(), d32, 32),
+                    "sha256 digest");
+
+        /* MD5 hit first (even though the SHA digests are present too). */
+        {
+            std::vector<uint8_t> da1(0x80, 0x11);
+            std::memcpy(da1.data() + 0x40, d16, 16);
+            std::memcpy(da1.data() + 0x60, d20, 20);
+            int mode = -9, idx = -9;
+            CDaLoader::calcDaHash(da1, da2, mode, idx);
+            TEST_ASSERT(mode == 0 && idx == 0x40, "calcDaHash MD5 first hit");
+        }
+        /* Only SHA1 present -> (1, idx). */
+        {
+            std::vector<uint8_t> da1(0x80, 0x22);
+            std::memcpy(da1.data() + 0x30, d20, 20);
+            int mode = -9, idx = -9;
+            CDaLoader::calcDaHash(da1, da2, mode, idx);
+            TEST_ASSERT(mode == 1 && idx == 0x30, "calcDaHash SHA1 hit");
+        }
+        /* Only SHA256 present -> (2, idx). */
+        {
+            std::vector<uint8_t> da1(0x80, 0x33);
+            std::memcpy(da1.data() + 0x20, d32, 32);
+            int mode = -9, idx = -9;
+            CDaLoader::calcDaHash(da1, da2, mode, idx);
+            TEST_ASSERT(mode == 2 && idx == 0x20, "calcDaHash SHA256 hit");
+        }
+        /* Nothing found -> (-1, -1), no error. */
+        {
+            std::vector<uint8_t> da1(0x80, 0x00);
+            int mode = -9, idx = -9;
+            CDaLoader::calcDaHash(da1, da2, mode, idx);
+            TEST_ASSERT(mode == -1 && idx == -1, "calcDaHash miss -> (-1,-1)");
+        }
+    }
+
+    /* 4. find_da_hash_v6: positional hash at len-siglen-0x30 with a zero tail. */
+    {
+        const uint32_t sigLen = 0x20;
+        const int pos = 0x100 - 0x20 - 0x30; /* 0xB0 */
+        int idx = -1, mode = -1;
+        {
+            std::vector<uint8_t> da1(0x100, 0x11);
+            for (int i = 0; i < 4; ++i)
+                da1[static_cast<size_t>(pos + 0x30 - 4 + i)] = 0;
+            TEST_ASSERT(CDaLoader::findDaHashV6(da1, sigLen, idx, mode),
+                        "findDaHashV6 zero-tail hit");
+            TEST_ASSERT(idx == pos && mode == 2, "findDaHashV6 (idx, SHA256)");
+        }
+        {
+            std::vector<uint8_t> da1(0x100, 0x11);
+            TEST_ASSERT(!CDaLoader::findDaHashV6(da1, sigLen, idx, mode),
+                        "findDaHashV6 nonzero tail -> miss");
+            TEST_ASSERT(idx == -1 && mode == -1, "findDaHashV6 miss (-1,-1)");
+        }
+    }
+
+    /* 5. find_da_hash_v5: "MMU MAP: VA" marker; zero tail -> SHA256 else SHA1. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CDaConfig dc(cfg);
+        CDaLoader dl(tr, cfg, dc);
+        const char kMarker[] = "MMU MAP: VA";
+        int idx = -1, mode = -1;
+        {
+            std::vector<uint8_t> da1(0x100, 0x55);
+            std::memcpy(da1.data() + 0xE0, kMarker, sizeof(kMarker) - 1);
+            for (int i = 0; i < 4; ++i)
+                da1[static_cast<size_t>(0xE0 - 4 + i)] = 0;
+            TEST_ASSERT(dl.findDaHashV5(da1, idx, mode), "findDaHashV5 marker found");
+            TEST_ASSERT(idx == 0xB0 && mode == 2,
+                        "findDaHashV5 zero tail -> (idx-0x30, SHA256)");
+        }
+        {
+            std::vector<uint8_t> da1(0x100, 0x55);
+            std::memcpy(da1.data() + 0xE0, kMarker, sizeof(kMarker) - 1);
+            TEST_ASSERT(dl.findDaHashV5(da1, idx, mode), "findDaHashV5 marker found");
+            TEST_ASSERT(idx == 0xE0 - 0x14 && mode == 1,
+                        "findDaHashV5 nonzero tail -> (idx-0x14, SHA1)");
+        }
+        {
+            std::vector<uint8_t> da1(0x100, 0x55);
+            TEST_ASSERT(!dl.findDaHashV5(da1, idx, mode),
+                        "findDaHashV5 no marker -> miss");
+            TEST_ASSERT(idx == -1 && mode == -1, "findDaHashV5 miss (-1,-1)");
+        }
+    }
+
+    /* 6. compute_hash_pos: da2[:len-sig] -> whole da2 -> v5/v6 positional. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CDaConfig dc(cfg);
+        CDaLoader dl(tr, cfg, dc);
+        const std::vector<uint8_t> da2 = { 1, 2, 3, 4, 5, 6, 7, 8 };
+
+        /* First try: md5(da2[:6]) found -> hashLen == 6. */
+        {
+            uint8_t d16[16];
+            TEST_ASSERT(qunlocking_cng::computeHash(qunlocking_cng::kHashMd5,
+                                                    da2.data(), 6, d16, 16),
+                        "md5 of da2[:6]");
+            std::vector<uint8_t> da1(0x80, 0x11);
+            std::memcpy(da1.data() + 0x40, d16, 16);
+            const SMtkDaHashResult r = dl.computeHashPos(da1, da2, 0x20, 2, false);
+            TEST_ASSERT(r.ok && r.idx == 0x40 && r.hashMode == 0 && r.hashLen == 6,
+                        "computeHashPos first try (da2[:len-sig])");
+        }
+        /* Whole-da2 fallback: only md5(da2) present -> hashLen == 8. */
+        {
+            uint8_t d16[16];
+            TEST_ASSERT(qunlocking_cng::computeHash(qunlocking_cng::kHashMd5,
+                                                    da2.data(), da2.size(), d16, 16),
+                        "md5 of whole da2");
+            std::vector<uint8_t> da1(0x80, 0x11);
+            std::memcpy(da1.data() + 0x30, d16, 16);
+            const SMtkDaHashResult r = dl.computeHashPos(da1, da2, 0x20, 2, false);
+            TEST_ASSERT(r.ok && r.idx == 0x30 && r.hashMode == 0 && r.hashLen == 8,
+                        "computeHashPos whole-da2 fallback");
+        }
+        /* v5 positional fallback: marker hash at 0xB0 (SHA256), hashLen 6. */
+        {
+            std::vector<uint8_t> da1(0x100, 0x55);
+            std::memcpy(da1.data() + 0xE0, "MMU MAP: VA", sizeof("MMU MAP: VA") - 1);
+            for (int i = 0; i < 4; ++i)
+                da1[static_cast<size_t>(0xDC + i)] = 0;
+            const SMtkDaHashResult r = dl.computeHashPos(da1, da2, 0x20, 2, false);
+            TEST_ASSERT(r.ok && r.idx == 0xB0 && r.hashMode == 2 && r.hashLen == 6,
+                        "computeHashPos v5 positional fallback");
+        }
+        /* v6 miss -> ok=false + "Hash computation failed." log/lastError. */
+        {
+            std::vector<std::string> logs;
+            dl.setLogFn([&logs](const std::string &m) { logs.push_back(m); });
+            std::vector<uint8_t> da1(0x100, 0x55);
+            const SMtkDaHashResult r = dl.computeHashPos(da1, da2, 0x20, 2, true);
+            TEST_ASSERT(!r.ok && r.idx == -1 && r.hashMode == -1 && r.hashLen == 0,
+                        "computeHashPos v6 failure triple");
+            bool sawHashFail = false;
+            for (const auto &m : logs)
+                if (m.find("Hash computation failed.") != std::string::npos)
+                    sawHashFail = true;
+            TEST_ASSERT(sawHashFail, "v6 failure logs 'Hash computation failed.'");
+            TEST_ASSERT(dl.lastError().find("Hash computation failed.") != std::string::npos,
+                        "v6 failure keeps lastError");
+        }
+    }
+
+    /* 7. fix_hash: recompute over da2[:hashLen], overwrite the da1 copy. */
+    {
+        const std::vector<uint8_t> da2 = { 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 };
+        uint8_t d32[32];
+        TEST_ASSERT(qunlocking_cng::computeHash(qunlocking_cng::kHashSha256,
+                                                da2.data(), da2.size(), d32, 32),
+                    "sha256 of da2");
+        const std::vector<uint8_t> da1(0x80, 0x77);
+        const std::vector<uint8_t> fixed =
+            CDaLoader::fixHash(da1, da2, 0x20, 2, da2.size());
+        TEST_ASSERT(fixed.size() == da1.size(), "fixHash preserves size");
+        TEST_ASSERT(std::memcmp(fixed.data() + 0x20, d32, 32) == 0,
+                    "fixHash SHA256 overwrite at hashPos");
+        TEST_ASSERT(fixed[0] == 0x77 && fixed[0x1F] == 0x77 && fixed[0x40] == 0x77,
+                    "fixHash leaves the rest unchanged");
+        /* Mode -1 -> unchanged copy. */
+        const std::vector<uint8_t> same =
+            CDaLoader::fixHash(da1, da2, 0x20, -1, da2.size());
+        TEST_ASSERT(same == da1, "fixHash mode -1 -> unchanged copy");
+    }
+
+    /* 8. get_packet_length: XFLASH queries the DA (READ length); else 512. */
+    {
+        SMtkClientConfig cfgX;
+        cfgX.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dcX(cfgX);
+
+        /* Query success: sendDevCtrl = 2 statuses + resp packet + status. */
+        {
+            CLoopbackMtkTransport tr;
+            CDaLoader dl(tr, cfgX, dcX);
+            dl.setDa();
+            tr.queueXflashStatusOk();
+            tr.queueXflashStatusOk();
+            tr.queueXflashPacket({ 0x00, 0x02, 0x00, 0x00, /* write = 0x200 */
+                                  0x00, 0x10, 0x00, 0x00 }); /* read  = 0x1000 */
+            tr.queueXflashStatusOk();
+            TEST_ASSERT(dl.getPacketLength() == 0x1000,
+                        "getPacketLength returns the READ packet length");
+        }
+        /* Query failure (empty rx) -> readflash fallback 0x100000. */
+        {
+            CLoopbackMtkTransport tr;
+            CDaLoader dl(tr, cfgX, dcX);
+            dl.setDa();
+            TEST_ASSERT(dl.getPacketLength() == 0x100000,
+                        "getPacketLength query-fail fallback 0x100000");
+        }
+        /* Non-XFLASH -> 512 without touching the wire. */
+        {
+            CLoopbackMtkTransport tr;
+            SMtkClientConfig cfgL;
+            CDaConfig dcL(cfgL);
+            CDaLoader dl(tr, cfgL, dcL);
+            dl.setDa();
+            TEST_ASSERT(dl.getPacketLength() == 512,
+                        "non-XFLASH packet length 512");
+            TEST_ASSERT(tr.txLog().empty(), "512 path touches no wire");
+        }
+    }
+
+    /* 9. peek/peekReg/poke: 4-byte alignment + tail slice; hook dispatch. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        CDaConfig dc(cfg);
+        CDaLoader dl(tr, cfg, dc);
+
+        /* Flashmode unset -> empty/false defaults. */
+        TEST_ASSERT(dl.peek(0x100, 4, false).empty(), "peek unset -> empty");
+        TEST_ASSERT(dl.peekReg(0x100, 4).empty(), "peekReg unset -> empty");
+        TEST_ASSERT(!dl.poke(0x100, { 1 }, false), "poke unset -> false");
+
+        dl.setDa(); /* LEGACY; hooks still gate every call */
+
+        /* length == 0 -> empty without calling the hook. */
+        int readRegCalls = 0;
+        uint32_t capAddr = 0, capLen = 0;
+        dl.extHooks().customReadReg = [&](uint32_t a, uint32_t l) -> std::vector<uint8_t> {
+            ++readRegCalls;
+            capAddr = a;
+            capLen = l;
+            std::vector<uint8_t> v(l);
+            for (uint32_t i = 0; i < l; ++i)
+                v[i] = static_cast<uint8_t>(0x10 + i);
+            return v;
+        };
+        TEST_ASSERT(dl.peekReg(0x100, 0).empty() && readRegCalls == 0,
+                    "peekReg length 0 -> empty, no hook call");
+
+        /* peekReg(0x1001, 6): aligned 0x1000 len (1+6+3)&~3 = 8; slice [1..7). */
+        const std::vector<uint8_t> got = dl.peekReg(0x1001, 6);
+        TEST_ASSERT(readRegCalls == 1 && capAddr == 0x1000 && capLen == 8,
+                    "peekReg aligns the wire read to 4 bytes");
+        TEST_ASSERT(got.size() == 6, "peekReg tail slice length");
+        bool sliceOk = got.size() == 6;
+        for (int i = 0; sliceOk && i < 6; ++i)
+            sliceOk = got[static_cast<size_t>(i)] == static_cast<uint8_t>(0x11 + i);
+        TEST_ASSERT(sliceOk, "peekReg slices from the address offset");
+
+        /* peek(registers=true) routes through peekReg. */
+        {
+            const std::vector<uint8_t> r = dl.peek(0x1001, 6, true);
+            TEST_ASSERT(r.size() == 6 && !r.empty() && r[0] == 0x11,
+                        "peek(registers) -> peekReg");
+        }
+        /* peek(registers=false) -> customRead passthrough. */
+        {
+            uint32_t rdAddr = 0, rdLen = 0;
+            dl.extHooks().customRead = [&](uint32_t a, uint32_t l, bool) -> std::vector<uint8_t> {
+                rdAddr = a;
+                rdLen = l;
+                return { 0xAA, 0xBB, 0xCC, 0xDD };
+            };
+            const std::vector<uint8_t> r = dl.peek(0x200, 4, false);
+            TEST_ASSERT(rdAddr == 0x200 && rdLen == 4 &&
+                            r == std::vector<uint8_t>({ 0xAA, 0xBB, 0xCC, 0xDD }),
+                        "peek(customRead) passthrough");
+        }
+        /* poke dispatch: registers -> customWriteRegister, else customWrite. */
+        {
+            uint32_t wrAddr = 0;
+            bool sawReg = false;
+            dl.extHooks().customWrite = [&](uint32_t a, const std::vector<uint8_t> &) {
+                wrAddr = a;
+                return true;
+            };
+            dl.extHooks().customWriteRegister = [&](uint32_t a, const std::vector<uint8_t> &) {
+                wrAddr = a;
+                sawReg = true;
+                return true;
+            };
+            TEST_ASSERT(dl.poke(0x300, { 1, 2 }, false) && wrAddr == 0x300 && !sawReg,
+                        "poke -> customWrite");
+            TEST_ASSERT(dl.poke(0x301, { 1, 2 }, true) && wrAddr == 0x301 && sawReg,
+                        "poke(registers) -> customWriteRegister");
+        }
+        /* No hooks -> defaults even with flashmode set. */
+        {
+            CDaLoader dl2(tr, cfg, dc);
+            dl2.setDa();
+            TEST_ASSERT(dl2.peek(0x100, 4, false).empty() &&
+                            dl2.peekReg(0x100, 4).empty() &&
+                            !dl2.poke(0x100, { 1 }, false),
+                        "peek/poke no hooks -> defaults");
+        }
+    }
+
+    /* 10. dump_brom: readmem 0x10 words every 0x40 bytes up to 0x200000. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dc(cfg);
+        CDaLoader dl(tr, cfg, dc);
+
+        /* Flashmode unset -> false, file NOT created (documented deviation). */
+        const std::filesystem::path fNoMode = tmpDir / "brom_nomode.bin";
+        TEST_ASSERT(!dl.dumpBrom(fNoMode.string()), "dumpBrom unset -> false");
+        TEST_ASSERT(!std::filesystem::exists(fNoMode, ec),
+                    "dumpBrom unset creates no file");
+
+        dl.setDa();
+        const std::filesystem::path fNoHook = tmpDir / "brom_nohook.bin";
+        TEST_ASSERT(!dl.dumpBrom(fNoHook.string()), "dumpBrom no readMem hook -> false");
+        TEST_ASSERT(!std::filesystem::exists(fNoHook, ec),
+                    "dumpBrom no hook creates no file");
+
+        /* Hook path: 32768 calls of (addr, 0x10); 2 words written per call. */
+        uint32_t firstAddr = 0xFFFFFFFFU, capCount = 0;
+        int calls = 0;
+        dl.extHooks().readMem = [&](uint32_t a, uint32_t c) -> std::vector<uint32_t> {
+            if (calls == 0) firstAddr = a;
+            capCount = c;
+            ++calls;
+            return { 0x11223344U, 0xAABBCCDDU };
+        };
+        const std::filesystem::path fDump = tmpDir / "brom_dump.bin";
+        TEST_ASSERT(dl.dumpBrom(fDump.string()), "dumpBrom with hook -> true");
+        TEST_ASSERT(calls == 0x200000 / 0x40, "dumpBrom 32768 readMem calls");
+        TEST_ASSERT(firstAddr == 0x0 && capCount == 0x10,
+                    "dumpBrom starts at addr 0 with count 0x10");
+        std::ifstream rf(fDump, std::ios::binary);
+        const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(rf)),
+                                         std::istreambuf_iterator<char>());
+        TEST_ASSERT(bytes.size() == 32768U * 2U * 4U,
+                    "dumpBrom file size = 2 LE32 words per call");
+        const uint8_t kPat[8] = { 0x44, 0x33, 0x22, 0x11, 0xDD, 0xCC, 0xBB, 0xAA };
+        TEST_ASSERT(bytes.size() >= 136 &&
+                        std::memcmp(bytes.data(), kPat, 8) == 0 &&
+                        std::memcmp(bytes.data() + 128, kPat, 8) == 0,
+                    "dumpBrom LE32 word content repeats per call");
+    }
+
+    /* 11. XFLASH readFlash buffer loopback + storage-resolution guards. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dc(cfg);
+        dc.storage().flashType = "emmc";
+        dc.storage().emmc.userSize = 0x10000;
+        CDaLoader dl(tr, cfg, dc);
+        dl.setDa();
+
+        /* Guards: unset mode / null outBuffer / invalid storage. */
+        {
+            CDaLoader dlU(tr, cfg, dc);
+            std::vector<uint8_t> buf;
+            TEST_ASSERT(!dlU.readFlash(0, 512, "", "user", &buf),
+                        "readFlash flashmode unset -> false");
+        }
+        {
+            std::vector<uint8_t> buf;
+            TEST_ASSERT(!dl.readFlash(0, 512, "", "user", nullptr),
+                        "readFlash buffer mode with null outBuffer -> false");
+        }
+        {
+            SMtkClientConfig cfg2; /* XFLASH mode; flashtype unset -> EMMC error branch */
+            cfg2.chipConfig.damode = EMtkDaMode::XFlash;
+            CDaConfig dc2(cfg2);
+            CDaLoader dl2(tr, cfg2, dc2);
+            dl2.setDa();
+            std::vector<uint8_t> buf;
+            TEST_ASSERT(!dl2.readFlash(0, 512, "", "user", &buf),
+                        "readFlash storage resolution failure -> false");
+        }
+
+        /* 64 KB buffer loopback: cmdReadData (3 statuses) + data + status. */
+        std::vector<uint8_t> pattern(0x10000);
+        for (size_t i = 0; i < pattern.size(); ++i)
+            pattern[i] = static_cast<uint8_t>(i * 7 + 13);
+        tr.queueXflashStatusOk();
+        tr.queueXflashStatusOk();
+        tr.queueXflashStatusOk();
+        tr.queueXflashPacket(pattern);
+        tr.queueXflashStatusOk();
+        std::vector<uint8_t> buf;
+        TEST_ASSERT(dl.readFlash(0, 0x10000, "", "user", &buf),
+                    "XFLASH readFlash buffer loopback");
+        TEST_ASSERT(buf == pattern, "XFLASH readFlash buffer content");
+    }
+
+    /* 12. get_gpt / detect_partition / get_partition_data (GPT category). */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dc(cfg);
+        dc.storage().flashType = "emmc";
+        dc.storage().emmc.userSize = 0x10000;
+        CDaLoader dl(tr, cfg, dc);
+        dl.setDa();
+
+        /* Same 64 KB GPT image as suite 18 (single packet must cover the
+         * whole 0x10000 request; header at 512, 3 entries at 1024+). */
+        std::vector<uint8_t> gptImg(0x10000, 0);
+        auto wr32 = [](uint8_t *p, uint32_t v) {
+            p[0] = static_cast<uint8_t>(v & 0xFFU);
+            p[1] = static_cast<uint8_t>((v >> 8) & 0xFFU);
+            p[2] = static_cast<uint8_t>((v >> 16) & 0xFFU);
+            p[3] = static_cast<uint8_t>((v >> 24) & 0xFFU);
+        };
+        auto wr64 = [&](uint8_t *p, uint64_t v) {
+            wr32(p, static_cast<uint32_t>(v & 0xFFFFFFFFULL));
+            wr32(p + 4, static_cast<uint32_t>((v >> 32) & 0xFFFFFFFFULL));
+        };
+        uint8_t *hdr = gptImg.data() + 512;
+        std::memcpy(hdr, "EFI PART", 8);
+        wr64(hdr + 72, 2ULL);
+        wr32(hdr + 80, 128U);
+        wr32(hdr + 84, 128U);
+        auto addGptPart = [&](int idx, const char *name, uint64_t firstLba, uint64_t lastLba) {
+            uint8_t *pe = gptImg.data() + 1024 + idx * 128;
+            pe[0] = 0xEBU;
+            pe[1] = 0xD0U;
+            wr64(pe + 32, firstLba);
+            wr64(pe + 40, lastLba);
+            for (size_t c = 0; name[c] != '\0' && c < 35; ++c)
+                pe[56 + c * 2] = static_cast<uint8_t>(name[c]);
+        };
+        addGptPart(0, "metadata", 2048, 34815);
+        addGptPart(1, "tee1", 34816, 45055);
+        addGptPart(2, "userdata", 65536, 131071);
+
+        auto queueGpt = [&] {
+            tr.queueXflashStatusOk();
+            tr.queueXflashStatusOk();
+            tr.queueXflashStatusOk();
+            tr.queueXflashPacket(gptImg);
+            tr.queueXflashStatusOk();
+        };
+
+        /* getGpt -> 3 partitions. */
+        {
+            std::vector<SMtkGptPartition> parts;
+            queueGpt();
+            TEST_ASSERT(dl.getGpt(parts, std::nullopt, 512), "getGpt loopback");
+            TEST_ASSERT(parts.size() == 3 && parts[0].name == "metadata" &&
+                            parts[2].name == "userdata",
+                        "getGpt partition names");
+        }
+        /* detectPartition: case-insensitive hit + match payload. */
+        {
+            queueGpt();
+            bool found = false;
+            SMtkGptPartition match;
+            std::vector<SMtkGptPartition> dp;
+            TEST_ASSERT(dl.detectPartition("UsErDaTa", std::nullopt, 512,
+                                           found, dp, &match) && found,
+                        "detectPartition case-insensitive hit");
+            TEST_ASSERT(match.name == "userdata" && dp.size() == 3,
+                        "detectPartition match + full partition list");
+        }
+        /* Miss: outFound=false but outParts still holds every entry. */
+        {
+            queueGpt();
+            bool found = true;
+            std::vector<SMtkGptPartition> dp;
+            TEST_ASSERT(!dl.detectPartition("nope", std::nullopt, 512, found, dp) &&
+                            !found && dp.size() == 3,
+                        "detectPartition miss keeps the parsed list");
+        }
+        /* getPartitionData == getGpt. */
+        {
+            queueGpt();
+            std::vector<SMtkGptPartition> dp;
+            TEST_ASSERT(dl.getPartitionData(dp, std::nullopt, 512) && dp.size() == 3,
+                        "getPartitionData returns every entry");
+        }
+        /* partitionTableCategory is always "GPT" (PMT branch commented out). */
+        TEST_ASSERT(std::string(dl.partitionTableCategory()) == "GPT",
+                    "partition_table_category always GPT");
+    }
+
+    /* 13. LEGACY readFlash: switch-partition + READ wire + readsize side effect. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg; /* default LEGACY */
+        CDaConfig dc(cfg);
+        dc.storage().flashType = "emmc";
+        dc.storage().flashSize = 0x80000ULL; /* readsize side-effect target */
+        dc.legacyStorage().emmc.uaSize = 0x10000;
+        CDaLoader dl(tr, cfg, dc);
+        dl.setDa();
+        TEST_ASSERT(dl.flashMode() == EMtkDaMode::Legacy,
+                    "default loader mode LEGACY");
+
+        const std::vector<uint8_t> payload(0x10000, 0x37);
+        tr.queueRx({ 0x5A });    /* SDMMC_SWITCH_PART ack (partType 8 != 0) */
+        tr.queueRx({ 0x00 });    /* switch status byte (unchecked) */
+        tr.queueRx({ 0x5A });    /* READ_CMD ack */
+        tr.queueRx(payload);     /* one 64 KB chunk */
+        tr.queueRx({ 0x12, 0x34 }); /* checksum (dev/calc both unchecked) */
+
+        std::vector<uint8_t> buf;
+        TEST_ASSERT(dl.readFlash(0, 0x10000, "", "user", &buf),
+                    "LEGACY readFlash loopback");
+        TEST_ASSERT(buf == payload, "LEGACY readFlash content");
+        TEST_ASSERT(dc.readsize() == 0x80000,
+                    "LEGACY readFlash sets daconfig.readsize from storage.flashsize");
+    }
+
+    /* 14. XFLASH writeFlash: strict-RO block, then authorized loopback. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dc(cfg);
+        dc.storage().flashType = "emmc";
+        dc.storage().emmc.userSize = 0x10000;
+        CDaLoader dl(tr, cfg, dc);
+        dl.setDa();
+
+        const std::vector<uint8_t> data(512, 0x5A);
+
+        /* Strict Read-Only default blocks the write before any wire byte. */
+        TEST_ASSERT(dl.isStrictReadOnly(), "strict read-only is the default");
+        TEST_ASSERT(!dl.writeFlash(0, 512, "", 0, "user", &data),
+                    "writeFlash blocked while strict");
+        TEST_ASSERT(tr.txLog().empty(), "blocked write touches no wire");
+
+        dl.setStrictReadOnly(false);
+        TEST_ASSERT(!dl.isStrictReadOnly(), "setStrictReadOnly propagates");
+        dl.setWriteAuthorization(SMtkWriteAuthorization{ true, "suite23_loopback" });
+
+        /* cmdWriteData (2 statuses) + chunk sendParams + final status +
+         * OPTIONAL_DL_ACT tail (2 statuses + resp packet + status). */
+        tr.queueXflashStatusOk();
+        tr.queueXflashStatusOk();
+        tr.queueXflashStatusOk();
+        tr.queueXflashStatusOk();
+        tr.queueXflashStatusOk();
+        tr.queueXflashStatusOk();
+        tr.queueXflashPacket({ 0, 0, 0, 0 });
+        tr.queueXflashStatusOk();
+        TEST_ASSERT(dl.writeFlash(0, 512, "", 0, "user", &data),
+                    "XFLASH writeFlash authorized loopback");
+    }
+
+    /* 15. rpmb family: mode gate + strToInt conversion + hook passthrough. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfgL;
+        CDaConfig dcL(cfgL);
+        CDaLoader dlL(tr, cfgL, dcL);
+        dlL.setDa(); /* LEGACY -> every rpmb method errors */
+        TEST_ASSERT(!dlL.readRpmb("rpmb.bin", std::nullopt, std::nullopt),
+                    "LEGACY readRpmb -> false");
+        TEST_ASSERT(dlL.lastError().find("cannot run read rpmb cmd.") != std::string::npos,
+                    "readRpmb error message");
+        TEST_ASSERT(!dlL.writeRpmb("rpmb.bin", std::nullopt, std::nullopt) &&
+                        dlL.lastError().find("cannot run write rpmb cmd.") != std::string::npos,
+                    "writeRpmb error message");
+        TEST_ASSERT(!dlL.eraseRpmb(std::nullopt, std::nullopt) &&
+                        dlL.lastError().find("cannot run erase rpmb cmd.") != std::string::npos,
+                    "eraseRpmb error message");
+        TEST_ASSERT(!dlL.authRpmb(nullptr) &&
+                        dlL.lastError().find("cannot run erase rpmb cmd.") != std::string::npos,
+                    "authRpmb keeps the ERASE copy-paste bug");
+
+        /* XFLASH + hooks: sector/sectors go through strToInt. */
+        SMtkClientConfig cfgX;
+        cfgX.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dcX(cfgX);
+        CDaLoader dlX(tr, cfgX, dcX);
+        dlX.setDa();
+        std::string capFile;
+        uint64_t capSec = 0, capSecs = 0;
+        dlX.extHooks().readRpmb = [&](const std::string &f, uint64_t s, uint64_t n) {
+            capFile = f;
+            capSec = s;
+            capSecs = n;
+            return true;
+        };
+        TEST_ASSERT(dlX.readRpmb("rpmb.bin", std::string("0x10"), std::string("4")),
+                    "XFLASH readRpmb hook");
+        TEST_ASSERT(capFile == "rpmb.bin" && capSec == 0x10 && capSecs == 4,
+                    "readRpmb strToInt conversions");
+        bool sawNullKey = false;
+        dlX.extHooks().authRpmb = [&](const std::vector<uint8_t> *k) {
+            sawNullKey = (k == nullptr);
+            return true;
+        };
+        TEST_ASSERT(dlX.authRpmb(nullptr) && sawNullKey,
+                    "authRpmb nullptr key passthrough");
+        /* Mode set but no hook -> false. */
+        {
+            CDaLoader dlN(tr, cfgX, dcX);
+            dlN.setDa();
+            TEST_ASSERT(!dlN.readRpmb("f", std::nullopt, std::nullopt) &&
+                            !dlN.writeRpmb("f", std::nullopt, std::nullopt) &&
+                            !dlN.eraseRpmb(std::nullopt, std::nullopt) &&
+                            !dlN.authRpmb(nullptr),
+                        "rpmb no hooks -> false");
+        }
+    }
+
+    /* 16. nvItem: XFLASH/XML only; data branch, filename branch, guards. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::Xml;
+        CDaConfig dc(cfg);
+        CDaLoader dl(tr, cfg, dc);
+
+        TEST_ASSERT(!dl.nvItem(SMtkDaLoaderExtHooks::SNvItemArgs{}),
+                    "nvItem flashmode unset -> false");
+        dl.setDa();
+
+        /* LEGACY -> false (both Python branches fall through). */
+        {
+            SMtkClientConfig cfgL;
+            CDaConfig dcL(cfgL);
+            CDaLoader dlL(tr, cfgL, dcL);
+            dlL.setDa();
+            const std::vector<uint8_t> d = { 1 };
+            SMtkDaLoaderExtHooks::SNvItemArgs a;
+            a.data = &d;
+            TEST_ASSERT(!dlL.nvItem(a), "nvItem LEGACY -> false");
+        }
+
+        int nvCalls = 0;
+        std::vector<uint8_t> capBytes; /* hook copies: `data` may point into
+                                        * nvItem's local file buffer */
+        dl.extHooks().nvItem = [&](const SMtkDaLoaderExtHooks::SNvItemArgs &args) {
+            ++nvCalls;
+            capBytes.clear();
+            if (args.data != nullptr)
+                capBytes = *args.data;
+            return true;
+        };
+        /* data branch: the hook sees the caller's bytes. */
+        const std::vector<uint8_t> nvData = { 1, 2, 3 };
+        {
+            SMtkDaLoaderExtHooks::SNvItemArgs a;
+            a.data = &nvData;
+            TEST_ASSERT(dl.nvItem(a) && nvCalls == 1 && capBytes == nvData,
+                        "nvItem data branch passthrough");
+        }
+        /* filename branch: CDaLoader reads the file and passes its bytes. */
+        const std::filesystem::path nvFile = tmpDir / "nvitem.bin";
+        {
+            std::ofstream wf(nvFile, std::ios::binary);
+            const uint8_t b[4] = { 0xDE, 0xAD, 0xBE, 0xEF };
+            wf.write(reinterpret_cast<const char *>(b), 4);
+        }
+        {
+            SMtkDaLoaderExtHooks::SNvItemArgs a;
+            a.filename = nvFile.string();
+            TEST_ASSERT(dl.nvItem(a) && nvCalls == 2 && capBytes.size() == 4 &&
+                            capBytes[0] == 0xDE && capBytes[3] == 0xEF,
+                        "nvItem filename branch reads the file");
+        }
+        /* Neither data nor filename -> false, hook untouched. */
+        {
+            SMtkDaLoaderExtHooks::SNvItemArgs a;
+            TEST_ASSERT(!dl.nvItem(a) && nvCalls == 2,
+                        "nvItem no data/filename -> false");
+        }
+        /* Missing file -> error, hook untouched. */
+        {
+            SMtkDaLoaderExtHooks::SNvItemArgs a;
+            a.filename = (tmpDir / "missing.bin").string();
+            TEST_ASSERT(!dl.nvItem(a) && nvCalls == 2,
+                        "nvItem missing file -> false");
+        }
+    }
+
+    /* 17. encrypt_nvitem: XFLASH hits the upstream xmlft-None bug -> empty. */
+    {
+        CLoopbackMtkTransport tr;
+        const std::vector<uint8_t> in = { 1, 2, 3 };
+        auto xorHook = [](const std::vector<uint8_t> &d, bool,
+                         const std::vector<uint8_t> *,
+                         const std::vector<uint8_t> *,
+                         const std::vector<uint8_t> *) {
+            std::vector<uint8_t> out = d;
+            for (auto &b : out) b = static_cast<uint8_t>(b ^ 0xFFU);
+            return out;
+        };
+
+        SMtkClientConfig cfgX;
+        cfgX.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dcX(cfgX);
+        CDaLoader dlX(tr, cfgX, dcX);
+        dlX.setDa();
+        dlX.extHooks().encryptNvItem = xorHook;
+        TEST_ASSERT(dlX.encryptNvItem(in, true, nullptr, nullptr, nullptr).empty(),
+                    "encryptNvItem XFLASH -> empty (xmlft None bug)");
+
+        SMtkClientConfig cfgM;
+        cfgM.chipConfig.damode = EMtkDaMode::Xml;
+        CDaConfig dcM(cfgM);
+        CDaLoader dlM(tr, cfgM, dcM);
+        dlM.setDa();
+        dlM.extHooks().encryptNvItem = xorHook;
+        const std::vector<uint8_t> enc =
+            dlM.encryptNvItem(in, true, nullptr, nullptr, nullptr);
+        TEST_ASSERT(enc.size() == 3 && enc[0] == 0xFE && enc[2] == 0xFC,
+                    "encryptNvItem XML hook passthrough");
+
+        CDaLoader dlU(tr, cfgM, dcM); /* flashmode unset */
+        TEST_ASSERT(dlU.encryptNvItem(in, true, nullptr, nullptr, nullptr).empty(),
+                    "encryptNvItem unset -> empty");
+    }
+
+    /* 18. Ext dispatch: readFuses (XML only), seccfg/keys/keyserver,
+     *     patchDa2, bootTo/shutdown/upload hook contracts + unset defaults. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfgX;
+        cfgX.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dcX(cfgX);
+        CDaLoader dlX(tr, cfgX, dcX);
+        dlX.setDa();
+
+        dlX.extHooks().readFuses = [] { return std::vector<uint8_t>({ 0xFF }); };
+        TEST_ASSERT(dlX.readFuses().empty(), "readFuses XFLASH -> empty");
+
+        uint32_t capLock = 0;
+        bool capCrit = false;
+        dlX.extHooks().seccfg = [&](uint32_t lf, bool cr) {
+            capLock = lf;
+            capCrit = cr;
+            return true;
+        };
+        TEST_ASSERT(dlX.seccfg(0x05, true) && capLock == 0x05 && capCrit,
+                    "seccfg hook passthrough");
+
+        dlX.extHooks().generateKeys = [] { return std::vector<uint8_t>({ 0xAA, 0xBB }); };
+        dlX.extHooks().keyServer = [] { return std::vector<uint8_t>({ 0xCC }); };
+        TEST_ASSERT(dlX.keys() == std::vector<uint8_t>({ 0xAA, 0xBB }),
+                    "keys hook passthrough");
+        TEST_ASSERT(dlX.keyserver() == std::vector<uint8_t>({ 0xCC }),
+                    "keyserver hook passthrough");
+
+        dlX.extHooks().patchDa2 = [](std::vector<uint8_t> &da2) {
+            if (!da2.empty()) da2[0] = 0xFF;
+            return true;
+        };
+        std::vector<uint8_t> da2 = { 0x01, 0x02 };
+        TEST_ASSERT(dlX.patchDa2(da2) && da2[0] == 0xFF, "patchDa2 hook (in-place)");
+
+        uint64_t capBootAddr = 0;
+        std::vector<uint8_t> capBootData;
+        const std::vector<uint8_t> bootData = { 9, 8, 7 };
+        dlX.extHooks().bootTo = [&](uint64_t a, const std::vector<uint8_t> &d) {
+            capBootAddr = a;
+            capBootData = d;
+            return true;
+        };
+        TEST_ASSERT(dlX.bootTo(0x20000000ULL, bootData) &&
+                        capBootAddr == 0x20000000ULL && capBootData == bootData,
+                    "bootTo hook passthrough");
+
+        int capAsync = -1, capDlBit = -1, capBootMode = -1;
+        dlX.extHooks().shutdown = [&](int am, int dlBit, int bm) {
+            capAsync = am;
+            capDlBit = dlBit;
+            capBootMode = bm;
+            return true;
+        };
+        TEST_ASSERT(dlX.shutdown(2) && capAsync == 0 && capDlBit == 0 && capBootMode == 2,
+                    "shutdown hook receives (0, 0, bootMode)");
+
+        dlX.extHooks().uploadDa1 = [] { return true; };
+        TEST_ASSERT(dlX.upload(), "upload -> uploadDa1 hook");
+
+        /* XML reads fuses. */
+        SMtkClientConfig cfgM;
+        cfgM.chipConfig.damode = EMtkDaMode::Xml;
+        CDaConfig dcM(cfgM);
+        CDaLoader dlM(tr, cfgM, dcM);
+        dlM.setDa();
+        dlM.extHooks().readFuses = [] { return std::vector<uint8_t>({ 0x11, 0x22 }); };
+        TEST_ASSERT(dlM.readFuses() == std::vector<uint8_t>({ 0x11, 0x22 }),
+                    "readFuses XML hook passthrough");
+
+        /* Unset flashmode -> hook defaults everywhere. */
+        {
+            CDaLoader dlU(tr, cfgM, dcM);
+            dlU.extHooks().readFuses = [] { return std::vector<uint8_t>({ 1 }); };
+            dlU.extHooks().generateKeys = [] { return std::vector<uint8_t>({ 1 }); };
+            std::vector<uint8_t> d = { 1 };
+            TEST_ASSERT(dlU.readFuses().empty() && dlU.keys().empty() &&
+                            !dlU.seccfg(1) && !dlU.patchDa2(d) &&
+                            !dlU.bootTo(0, d) && !dlU.shutdown() &&
+                            !dlU.upload(),
+                        "unset flashmode -> hook defaults");
+        }
+    }
+
+    /* 19. setMetaMode: checks chipConfig.damode (not flashmode); both log
+     *     messages on hook failure; bad porttype still calls the hook. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.chipConfig.damode = EMtkDaMode::XFlash;
+        CDaConfig dc(cfg);
+        CDaLoader dl(tr, cfg, dc);
+        std::vector<std::string> logs;
+        dl.setLogFn([&logs](const std::string &m) { logs.push_back(m); });
+
+        std::string capPort;
+        dl.extHooks().setMeta = [&](const std::string &p) {
+            capPort = p;
+            return true;
+        };
+        TEST_ASSERT(dl.setMetaMode("usb") && capPort == "usb",
+                    "setMetaMode success");
+        bool sawOk = false;
+        for (const auto &m : logs)
+            if (m.find("Successfully set meta mode to usb") != std::string::npos)
+                sawOk = true;
+        TEST_ASSERT(sawOk, "setMetaMode success info log");
+
+        /* Bad porttype: warns but STILL calls the hook. */
+        logs.clear();
+        TEST_ASSERT(dl.setMetaMode("spi") && capPort == "spi",
+                    "setMetaMode bad porttype still hooks");
+        bool sawAllowed = false;
+        for (const auto &m : logs)
+            if (m.find("are allowed") != std::string::npos)
+                sawAllowed = true;
+        TEST_ASSERT(sawAllowed, "setMetaMode porttype warning logged");
+
+        /* Hook failure -> "Setting meta mode in xflash failed." then falls
+         * through to the not-in-xflash message. */
+        logs.clear();
+        dl.extHooks().setMeta = [](const std::string &) { return false; };
+        TEST_ASSERT(!dl.setMetaMode("uart"), "setMetaMode hook false -> false");
+        bool sawFail = false, sawNotIn = false;
+        for (const auto &m : logs) {
+            if (m.find("Setting meta mode in xflash failed.") != std::string::npos)
+                sawFail = true;
+            if (m.find("Device is not in xflash mode, cannot run meta cmd.") != std::string::npos)
+                sawNotIn = true;
+        }
+        TEST_ASSERT(sawFail && sawNotIn,
+                    "setMetaMode failure logs both Python messages");
+
+        /* damode != XFLASH -> false without touching the hook. */
+        {
+            SMtkClientConfig cfgL;
+            CDaConfig dcL(cfgL);
+            CDaLoader dlL(tr, cfgL, dcL);
+            dlL.setDa();
+            int hookCalls = 0;
+            dlL.extHooks().setMeta = [&](const std::string &) {
+                ++hookCalls;
+                return true;
+            };
+            TEST_ASSERT(!dlL.setMetaMode("usb") && hookCalls == 0,
+                        "setMetaMode non-XFLASH damode -> false (hook untouched)");
+        }
+    }
+
+    /* 20. upload_da: setup() result ignored + extractEmi + setDa + hook. */
+    {
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg; /* no loaders: setup() fails, result ignored */
+        CDaConfig dc(cfg);
+        CDaLoader dl(tr, cfg, dc);
+        bool hookCalled = false;
+        dl.extHooks().uploadDa = [&hookCalled] {
+            hookCalled = true;
+            return true;
+        };
+        const std::vector<uint8_t> preloader = { 0x01, 0x02, 0x03, 0x04 };
+        TEST_ASSERT(dl.uploadDa(preloader) && hookCalled,
+                    "uploadDa: setup failure ignored + upload hook");
+        TEST_ASSERT(dl.flashMode().has_value() && *dl.flashMode() == EMtkDaMode::Legacy,
+                    "uploadDa runs setDa() (default LEGACY)");
+        hookCalled = false;
+        TEST_ASSERT(dl.uploadDa(std::nullopt) && hookCalled,
+                    "uploadDa nullopt preloader -> extractEmi(nullptr, 0)");
+    }
+
+    /* 21. .state persistence: LEGACY write/reinit roundtrip + JSON keys. */
+    {
+        const std::filesystem::path stateDir = tmpDir / "state_legacy";
+        CLoopbackMtkTransport tr;
+        SMtkClientConfig cfg;
+        cfg.hwcode = 0x6580u;
+        cfg.chipConfig.damode = EMtkDaMode::Legacy;
+        cfg.hwparamPath = stateDir.string();
+        cfg.meid = std::vector<uint8_t>({ 0x86, 0x98, 0x01, 0x23 });
+        cfg.socid = std::vector<uint8_t>(16, 0);
+        SMtkBromTargetConfig tc;
+        tc.sbc = tc.sla = tc.daa = tc.cmdC8 = true;
+        tc.epp = tc.cert = tc.memread = tc.memwrite = false;
+        cfg.targetConfig = tc;
+        cfg.iot = false;
+        CDaConfig dc(cfg);
+        dc.storage().flashType = "emmc";
+        dc.storage().flashSize = 0x10000ULL;
+        CLegacyStorage &ls = dc.legacyStorage();
+        ls.emmc.uaSize = 0x10000;
+        ls.emmc.boot1Size = 0x4000;
+        ls.emmc.boot2Size = 0x4000;
+        ls.emmc.gpSize[0] = 0x1000;
+        ls.emmc.gpSize[1] = 0x2000;
+        ls.emmc.gpSize[2] = 0x3000;
+        ls.emmc.gpSize[3] = 0x4000;
+        ls.nand.nandFlashSize = 0x100000;
+        ls.nor.norFlashSize = 0x80000;
+        ls.sdc.sdmmcUaSize = 0x20000;
+        CDaLoader dl(tr, cfg, dc);
+        dl.setPatch(true);
+        TEST_ASSERT(dl.writeState(), "writeState LEGACY");
+
+        std::ifstream rf(stateDir / ".state", std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(rf)),
+                                std::istreambuf_iterator<char>());
+        const QByteArray jb(bytes.data(), static_cast<int>(bytes.size()));
+        const QJsonDocument doc = QJsonDocument::fromJson(jb, nullptr);
+        TEST_ASSERT(doc.isObject(), ".state parses as a JSON object");
+        const QJsonObject o = doc.object();
+        TEST_ASSERT(qstrToStd(o.value("flashmode").toString()) == "LEGACY",
+                    "flashmode LEGACY persisted");
+        TEST_ASSERT(o.value("hwcode").toInt(-1) == 0x6580, "hwcode persisted");
+        TEST_ASSERT(qstrToStd(o.value("meid").toString()) == "86980123",
+                    "meid persisted as lowercase hex");
+        TEST_ASSERT(qstrToStd(o.value("socid").toString()).size() == 32,
+                    "socid persisted as 32-char hex");
+        TEST_ASSERT(qstrToStd(o.value("flashtype").toString()) == "emmc",
+                    "flashtype persisted");
+        TEST_ASSERT(o.value("flashsize").toInt(-1) == 0x10000, "flashsize persisted");
+        TEST_ASSERT(o.value("patched").toBool(), "patched persisted");
+        const QJsonObject tco = o.value("target_config").toObject();
+        TEST_ASSERT(tco.value("sbc").toBool() && tco.value("sla").toBool() &&
+                        tco.value("daa").toBool() && tco.value("cmdC8").toBool() &&
+                        !tco.value("epp").toBool() && !tco.value("cert").toBool() &&
+                        !tco.value("memread").toBool() && !tco.value("memwrite").toBool(),
+                    "target_config flags persisted");
+        TEST_ASSERT(o.value("m_emmc_ua_size").toInt(-1) == 0x10000,
+                    "m_emmc_ua_size persisted");
+        TEST_ASSERT(o.value("m_emmc_boot1_size").toInt(-1) == 0x4000 &&
+                        o.value("m_emmc_boot2_size").toInt(-1) == 0x4000,
+                    "emmc boot sizes persisted");
+        const QJsonArray gp = o.value("m_emmc_gp_size").toArray();
+        TEST_ASSERT(gp.size() == 4 && gp.at(0).toInt(-1) == 0x1000 &&
+                        gp.at(1).toInt(-1) == 0x2000 && gp.at(2).toInt(-1) == 0x3000 &&
+                        gp.at(3).toInt(-1) == 0x4000,
+                    "m_emmc_gp_size is the 4-wide array");
+        TEST_ASSERT(o.value("m_nand_flash_size").toInt(-1) == 0x100000,
+                    "m_nand_flash_size persisted");
+        TEST_ASSERT(o.value("m_nor_flash_size").toInt(-1) == 0x80000,
+                    "m_nor_flash_size persisted");
+        TEST_ASSERT(o.value("m_sdmmc_ua_size").toInt(-1) == 0x20000,
+                    "m_sdmmc_ua_size persisted (non-IoT)");
+
+        /* reinit on a fresh loader restores everything. */
+        CLoopbackMtkTransport tr2;
+        SMtkClientConfig cfg2;
+        cfg2.hwparamPath = stateDir.string();
+        CDaConfig dc2(cfg2);
+        CDaLoader dl2(tr2, cfg2, dc2);
+        TEST_ASSERT(dl2.reinit(), "reinit LEGACY");
+        TEST_ASSERT(cfg2.hwcode.has_value() && *cfg2.hwcode == 0x6580u,
+                    "reinit restores hwcode");
+        TEST_ASSERT(cfg2.meid.has_value() &&
+                        *cfg2.meid == std::vector<uint8_t>({ 0x86, 0x98, 0x01, 0x23 }),
+                    "reinit restores meid");
+        TEST_ASSERT(cfg2.socid.has_value() && cfg2.socid->size() == 16,
+                    "reinit restores socid");
+        TEST_ASSERT(dl2.flashMode() == EMtkDaMode::Legacy,
+                    "reinit restores flashmode");
+        TEST_ASSERT(cfg2.chipConfig.damode == EMtkDaMode::Legacy,
+                    "reinit damode (0x6580 table entry = Legacy)");
+        TEST_ASSERT(cfg2.targetConfig.has_value() && cfg2.targetConfig->cmdC8 &&
+                        !cfg2.targetConfig->epp,
+                    "reinit restores target_config");
+        TEST_ASSERT(dl2.isPatched(), "reinit restores patched");
+        TEST_ASSERT(dc2.storage().flashType == "emmc" &&
+                        dc2.storage().flashSize.has_value() &&
+                        *dc2.storage().flashSize == 0x10000ULL,
+                    "reinit restores storage flashtype/flashsize");
+        const CLegacyStorage &ls2 = dc2.legacyStorage();
+        TEST_ASSERT(ls2.emmc.uaSize == 0x10000 && ls2.emmc.boot1Size == 0x4000 &&
+                        ls2.emmc.boot2Size == 0x4000,
+                    "reinit restores emmc sizes");
+        TEST_ASSERT(ls2.emmc.gpSize[0] == 0x1000 && ls2.emmc.gpSize[3] == 0x4000,
+                    "reinit restores gp sizes");
+        TEST_ASSERT(ls2.nand.nandFlashSize == 0x100000 &&
+                        ls2.nor.norFlashSize == 0x80000 &&
+                        ls2.sdc.sdmmcUaSize == 0x20000,
+                    "reinit restores nand/nor/sdmmc sizes");
+
+        /* Missing .state -> false. */
+        {
+            SMtkClientConfig cfg3;
+            cfg3.hwparamPath = (tmpDir / "no_state_dir").string();
+            CDaConfig dc3(cfg3);
+            CDaLoader dl3(tr2, cfg3, dc3);
+            TEST_ASSERT(!dl3.reinit(), "reinit missing .state -> false");
+        }
+    }
+
+    /* 22. .state XFLASH/XML reinit: failed probes stay best-effort; the
+     *     initHwcode table entry replaces the restored damode (quirk). */
+    {
+        /* XFLASH: queryStorageInfo/queryChipId fail on the empty rx; the
+         * state-restored storage values must survive; reinit still true. */
+        const std::filesystem::path stateDir = tmpDir / "state_xflash";
+        {
+            CLoopbackMtkTransport tr;
+            SMtkClientConfig cfg;
+            cfg.hwcode = 0x6580u;
+            cfg.chipConfig.damode = EMtkDaMode::XFlash;
+            cfg.hwparamPath = stateDir.string();
+            CDaConfig dc(cfg);
+            dc.storage().flashType = "ufs";
+            dc.storage().flashSize = 0x400000ULL;
+            CDaLoader dl(tr, cfg, dc);
+            TEST_ASSERT(dl.writeState(), "writeState XFLASH");
+        }
+        {
+            CLoopbackMtkTransport tr2; /* empty rx: probes fail */
+            SMtkClientConfig cfg2;
+            cfg2.hwparamPath = stateDir.string();
+            CDaConfig dc2(cfg2);
+            CDaLoader dl2(tr2, cfg2, dc2);
+            TEST_ASSERT(dl2.reinit(), "XFLASH reinit tolerates failed probes");
+            TEST_ASSERT(dl2.flashMode() == EMtkDaMode::XFlash,
+                        "XFLASH reinit flashmode");
+            TEST_ASSERT(cfg2.chipConfig.damode == EMtkDaMode::Legacy,
+                        "initHwcode replaces chipConfig (0x6580 table wins)");
+            TEST_ASSERT(dc2.storage().flashType == "ufs" &&
+                            dc2.storage().flashSize.has_value() &&
+                            *dc2.storage().flashSize == 0x400000ULL,
+                        "failed probes keep the state-restored storage");
+            TEST_ASSERT(!cfg2.meid.has_value(),
+                        "absent meid key leaves nullopt");
+        }
+
+        /* XML: queryHwInfo fails -> error logged, reinit still true. */
+        const std::filesystem::path stateDirX = tmpDir / "state_xml";
+        {
+            CLoopbackMtkTransport tr;
+            SMtkClientConfig cfg;
+            cfg.hwcode = 0x6580u;
+            cfg.chipConfig.damode = EMtkDaMode::Xml;
+            cfg.hwparamPath = stateDirX.string();
+            CDaConfig dc(cfg);
+            dc.storage().flashType = "emmc";
+            dc.storage().flashSize = 0x20000ULL;
+            CDaLoader dl(tr, cfg, dc);
+            TEST_ASSERT(dl.writeState(), "writeState XML");
+        }
+        {
+            CLoopbackMtkTransport tr2;
+            SMtkClientConfig cfg2;
+            cfg2.hwparamPath = stateDirX.string();
+            CDaConfig dc2(cfg2);
+            CDaLoader dl2(tr2, cfg2, dc2);
+            std::vector<std::string> logs;
+            dl2.setLogFn([&logs](const std::string &m) { logs.push_back(m); });
+            TEST_ASSERT(dl2.reinit(), "XML reinit true despite queryHwInfo failure");
+            TEST_ASSERT(dl2.flashMode() == EMtkDaMode::Xml,
+                        "XML reinit flashmode");
+            bool sawErr = false;
+            for (const auto &m : logs)
+                if (m.find("Cannot Reinit daconfig") != std::string::npos)
+                    sawErr = true;
+            TEST_ASSERT(sawErr, "XML reinit logs 'Cannot Reinit daconfig'");
+            TEST_ASSERT(dc2.storage().flashType == "emmc",
+                        "XML reinit keeps the state storage");
+        }
+    }
+
+    std::printf("[PASS] mtk_daloader\n");
+    return 0;
+}
+
+int testSuite24MtkExpTools() {
+    using namespace qunlocking::mtk;
+
+    auto pushU32 = [](std::vector<uint8_t> &buf, uint32_t v) {
+        buf.push_back(static_cast<uint8_t>(v & 0xFFu));
+        buf.push_back(static_cast<uint8_t>((v >> 8) & 0xFFu));
+        buf.push_back(static_cast<uint8_t>((v >> 16) & 0xFFu));
+        buf.push_back(static_cast<uint8_t>((v >> 24) & 0xFFu));
+    };
+
+    /* 1. ARM32 decode + xref + prologue + register resolution */
+    {
+        std::vector<uint8_t> img;
+        /* off 0x00: CMP R1, #0 (0xE3510000); off 0x04: BXEQ LR (0x012FFF1E); off 0x08: PUSH {R4, LR} (0xE92D4010) */
+        pushU32(img, 0xE3510000u);
+        pushU32(img, 0x012FFF1Eu);
+        pushU32(img, 0xE92D4010u);
+        /* off 0x0C: MOVW R0, #0x0024 (VA of "hello" = 0x10000024) -> 0xE3000024 */
+        pushU32(img, 0xE3000024u);
+        /* off 0x10: MOVT R0, #0x1000 -> 0xE3410000 */
+        pushU32(img, 0xE3410000u);
+        /* off 0x14: ADD R1, R0, #4 -> 0xE2801004 */
+        pushU32(img, 0xE2801004u);
+        /* off 0x18: SUB R2, R1, R0 -> 0xE0412000 */
+        pushU32(img, 0xE0412000u);
+        /* off 0x1C: BL +0x10 (pc=0x1000001C, pc+8=0x10000024, imm24=4 -> target=0x10000034) -> 0xEB000004 */
+        pushU32(img, 0xEB000004u);
+        /* off 0x20: BX LR -> 0xE12FFF1E */
+        pushU32(img, 0xE12FFF1Eu);
+        /* off 0x24: "hello\0" */
+        const char kStr[] = "hello";
+        img.insert(img.end(), kStr, kStr + sizeof(kStr));
+        img.resize(0x40, 0);
+
+        CArmTools arm(img, 0x10000000u);
+        TEST_ASSERT(!arm.isPointerAuth(0xD503233Fu), "ARM32 isPointerAuth false");
+        TEST_ASSERT(arm.vaToOffset(0x10000008u) == 0x08u, "vaToOffset");
+        TEST_ASSERT(!arm.vaToOffset(0x0FFFFFFFu).has_value(), "vaToOffset underflow");
+        TEST_ASSERT(arm.offsetToVa(0x08u) == 0x10000008u, "offsetToVa");
+        TEST_ASSERT(arm.findString("hello") == 0x24u, "findString");
+        TEST_ASSERT(arm.findStringXref("hello") == 0x0Cu, "ARM32 MOVW+MOVT xref");
+        TEST_ASSERT(arm.findFunctionStartFromOff(0x1Cu) == 0x00u, "ARM32 CMP+BXEQ prologue");
+        TEST_ASSERT(arm.findFunctionFromString("hello") == 0x00u, "ARM32 findFunctionFromString");
+        TEST_ASSERT(arm.getNextBlFromOff(0x0Cu) == 0x1Cu, "getNextBlFromOff");
+        TEST_ASSERT(arm.getBlTarget(0x1Cu) == 0x10000034LL, "ARM32 BL target");
+        TEST_ASSERT(arm.getPreviousBlFromOff(0x20u) == 0x1Cu, "getPreviousBlFromOff");
+        TEST_ASSERT(arm.resolveRegisterValue(0x0Cu, 2, 16) == 4LL, "ARM32 forward reg resolve");
+        TEST_ASSERT(arm.resolveRegisterValueBack(0x14u, 0, 4) == 0x10000000LL, "ARM32 back reg resolve");
+
+        std::vector<uint8_t> patchBuf(16, 0);
+        arm.forceReturn(patchBuf, 0, 1, false);
+        TEST_ASSERT(patchBuf[0] == 0x01 && patchBuf[3] == 0xE3 && patchBuf[4] == 0x1E && patchBuf[7] == 0xE1,
+                    "ARM32 forceReturn ARM");
+        arm.forceReturn(patchBuf, 8, 0, true);
+        TEST_ASSERT(patchBuf[8] == 0x00 && patchBuf[9] == 0x20 && patchBuf[10] == 0x70 && patchBuf[11] == 0x47,
+                    "ARM32 forceReturn Thumb");
+    }
+
+    /* 2. AArch64 decode + ADRP/ADD xref + prologue + register resolution */
+    {
+        std::vector<uint8_t> img;
+        /* off 0x00: PACIASP -> 0xD503233F */
+        pushU32(img, 0xD503233Fu);
+        /* off 0x04: STP X29, X30, [SP, #-16]! -> 0xA9BF7BFD */
+        pushU32(img, 0xA9BF7BFDu);
+        /* off 0x08: ADRP X0, page(0x40000000) (pc=0x40000008, imm=0 -> 0x90000000) */
+        pushU32(img, 0x90000000u);
+        /* off 0x0C: ADD X0, X0, #0x24 -> 0x91009000 */
+        pushU32(img, 0x91009000u);
+        /* off 0x10: ADRP X8, page(0x40000000) -> 0x90000008 */
+        pushU32(img, 0x90000008u);
+        /* off 0x14: ADD X8, X8, #0x44 -> 0x91011108 */
+        pushU32(img, 0x91011108u);
+        /* off 0x18: SUB X1, X8, X0 -> 0xCB000101 (rn=8, rm=0, rd=1) */
+        pushU32(img, 0xCB000101u);
+        /* off 0x1C: B +0x10 (imm26=4 -> target=0x4000002C) -> 0x14000004 */
+        pushU32(img, 0x14000004u);
+        /* off 0x20: MOV X2, X1 -> 0xAA0103E2 */
+        pushU32(img, 0xAA0103E2u);
+        /* off 0x24: "aarch64\0" */
+        const char kStr64[] = "aarch64";
+        img.insert(img.end(), kStr64, kStr64 + sizeof(kStr64));
+        img.resize(0x40, 0);
+
+        CAarch64Tools a64(img, 0x40000000ULL);
+        TEST_ASSERT(a64.isPointerAuth(0xD503233Fu), "AArch64 isPointerAuth");
+        TEST_ASSERT(a64.findStringXref("aarch64") == 0x0Cu, "AArch64 ADRP+ADD xref");
+        TEST_ASSERT(a64.findFunctionFromString("aarch64") == 0x00u, "AArch64 PACIASP prologue");
+        TEST_ASSERT(a64.resolveRegisterValue(0x08u, 1, 32) == 0x20LL, "AArch64 forward reg resolve");
+        TEST_ASSERT(a64.resolveRegisterValueBack(0x18u, 8, 16) == 0x40000044LL, "AArch64 back reg resolve X8");
+        TEST_ASSERT(a64.resolveRegisterValueBack(0x18u, 0, 16) == 0x40000024LL, "AArch64 back reg resolve X0");
+        TEST_ASSERT(a64.resolveAdrpPart(0x0Cu, 0x00u, 0, 0x24u) == 0x40000024LL, "AArch64 resolveAdrpPart");
+        const auto mov = a64.decodeMovRegister(0xAA0103E2u);
+        TEST_ASSERT(mov.has_value() && mov->rm == 1 && mov->rd == 2, "AArch64 decodeMovRegister");
+
+        std::vector<uint8_t> patchBuf(8, 0);
+        a64.forceReturn(patchBuf, 0, 0, false);
+        TEST_ASSERT(patchBuf[0] == 0x00 && patchBuf[3] == 0xD2 && patchBuf[4] == 0xC0 && patchBuf[7] == 0xD6,
+                    "AArch64 forceReturn");
+    }
+
+    std::printf("[PASS] mtk_exptools\n");
+    return 0;
+}
+
+int testSuiteMtkExploitOffline() {
+    using namespace qunlocking::mtk;
+    TEST_ASSERT(CHeapbait::findPattern({0x10,0x20,0x30,0x40}, "20 ?? 40") == 1, "heapbait wildcard matcher");
+    TEST_ASSERT(!CHeapbait::findPattern({0x10,0x20}, "2"), "heapbait rejects malformed pattern");
+    TEST_ASSERT(CHeapbait::isVulnerable({1,2,3}), "heapbait vulnerable marker absent");
+    const std::string patched="Dest XML file name buffer overflow";
+    TEST_ASSERT(!CHeapbait::isVulnerable(std::vector<uint8_t>(patched.begin(),patched.end())), "heapbait patched marker");
+    TEST_ASSERT(CCarbonara::isPatched({1,1,0x54,0xe3,1,0x14,0xa0,0xe3}), "carbonara v6 signature");
+    SMtkHeapParams hp; SMtkHakuParams h; h.reg_cmd=0x12345678;
+    const std::vector<uint8_t> blob={0x11,0x11,0x11,0x11,0x22,0x22,0x22,0x22,0x33,0x33,0x33,0x33,0x44,0x44,0x44,0x44,0x55,0x55,0x55,0x55,0x66,0x66,0x66,0x66,0x77,0x77,0x77,0x77,0x88,0x88,0x88,0x88}; hp.heap_size=0x500;
+    auto payload=CHeapbait::buildShellcodePayload(blob,h,hp);
+    TEST_ASSERT(payload.size()==0x80+8*4, "heapbait nop sled and blob size");
+    TEST_ASSERT(payload[0x80]==0x78&&payload[0x81]==0x56&&payload[0x82]==0x34&&payload[0x83]==0x12, "heapbait placeholder patch");
+    std::printf("[PASS] mtk_exploit_offline\n"); return 0;
+}
+
+int testSuite25MtkClient() {
+    using namespace qunlocking::mtk;
+
+    class CDummyTransport : public IMtkUsbTransport {
+    public:
+        bool open(const std::string & = "") override { return true; }
+        void close() override {}
+        bool isConnected() const override { return true; }
+        bool write(const uint8_t *, size_t) override { return true; }
+        size_t read(uint8_t *, size_t, uint32_t = 2000) override { return 0; }
+        void clearInHalt() override {}
+        uint32_t maxReadPacketSize() const override { return 512; }
+        uint32_t maxWritePacketSize() const override { return 512; }
+    };
+
+    CDummyTransport tr;
+    SMtkClientConfig cfg;
+    cfg.vid = 0x0E8D;
+    cfg.pid = 0x6000;
+    cfg.interface = -1;
+    cfg.chipConfig.daPayloadAddr = 0x40001000u;
+
+    CMtkClient client(tr, cfg);
+    TEST_ASSERT(cfg.interface == 2, "CMtkClient::setup resolves default interface 2 for 0E8D:6000");
+
+    /* parsePreloader: GFH 0x014D4D4D */
+    {
+        std::vector<uint8_t> pl(0x100, 0xAA);
+        /* magic = 0x014D4D4D */
+        pl[0] = 0x4D; pl[1] = 0x4D; pl[2] = 0x4D; pl[3] = 0x01;
+        /* daaddr at 0x1C = 0x00200000 */
+        pl[0x1C] = 0x00; pl[0x1D] = 0x00; pl[0x1E] = 0x20; pl[0x1F] = 0x00;
+        /* jump_offset at 0x30 = 0x40 */
+        pl[0x30] = 0x40; pl[0x31] = 0x00; pl[0x32] = 0x00; pl[0x33] = 0x00;
+        pl[0x40] = 0x55;
+
+        uint32_t daAddr = 0;
+        std::vector<uint8_t> daData;
+        TEST_ASSERT(client.parsePreloader(pl, daAddr, daData), "parsePreloader GFH");
+        TEST_ASSERT(daAddr == 0x00200040u, "parsePreloader daAddr + jump_offset");
+        TEST_ASSERT(daData.size() == 0xC0u && daData[0] == 0x55, "parsePreloader sliced payload");
+    }
+
+    /* parsePreloader: shellcode fallback */
+    {
+        std::vector<uint8_t> sc = {0x01, 0x02, 0x03, 0x04, 0x05};
+        uint32_t daAddr = 0;
+        std::vector<uint8_t> daData;
+        TEST_ASSERT(client.parsePreloader(sc, daAddr, daData), "parsePreloader shellcode");
+        TEST_ASSERT(daAddr == 0x40001000u, "parsePreloader shellcode fallback daPayloadAddr");
+        TEST_ASSERT(daData == sc, "parsePreloader shellcode data preserved");
+    }
+
+    /* patchPreloaderSecurityDa1 + wildcard hash_check3 + Da2 */
+    {
+        std::vector<uint8_t> da1 = {0xA3, 0x68, 0x7B, 0xB1, 0x28, 0x46,
+                                    0x14, 0x2C, 0xF6, 0x99, 0xFE, 0xE7};
+        bool patched = false;
+        const auto out1 = client.patchPreloaderSecurityDa1(da1, &patched);
+        TEST_ASSERT(patched, "patchPreloaderSecurityDa1 matched");
+        TEST_ASSERT(out1[0] == 0x01 && out1[1] == 0x23 && out1[6] == 0x00 && out1[9] == 0x00,
+                    "patchPreloaderSecurityDa1 oppo + wildcard hash_check3");
+
+        std::vector<uint8_t> da2 = {0x04, 0x00, 0x07, 0xC0}; /* only in da1, not da2 */
+        bool patched2 = true;
+        const auto out2 = client.patchPreloaderSecurityDa2(da2, &patched2);
+        TEST_ASSERT(!patched2 && out2 == da2, "patchPreloaderSecurityDa2 skips da1-only rule");
+    }
+
+    std::printf("[PASS] mtk_client\n");
+    return 0;
+}
+
+int testSuite26MtkDaHandler() {
+    using namespace qunlocking::mtk;
+
+    class CDummyTransport : public IMtkUsbTransport {
+    public:
+        bool open(const std::string & = "") override { return true; }
+        void close() override {}
+        bool isConnected() const override { return true; }
+        bool write(const uint8_t *, size_t) override { return true; }
+        size_t read(uint8_t *, size_t, uint32_t = 2000) override { return 0; }
+        void clearInHalt() override {}
+        uint32_t maxReadPacketSize() const override { return 512; }
+        uint32_t maxWritePacketSize() const override { return 512; }
+    };
+
+    CDummyTransport tr;
+    SMtkClientConfig cfg;
+    cfg.chipConfig.name = "MT6765";
+    cfg.chipConfig.damode = EMtkDaMode::XFlash;
+
+    CMtkClient client(tr, cfg);
+    CDaHandler handler(client);
+    std::vector<std::string> logs;
+    handler.setLogFn([&](const std::string &m) { logs.push_back(m); });
+
+    /* configureDa when reinited short-circuits to true */
+    client.setReinited(true);
+    TEST_ASSERT(handler.configureDa(), "CDaHandler::configureDa reinited returns true");
+
+    /* info command */
+    client.daConfig().storage().flashType = "emmc";
+    client.daConfig().storage().flashSize = 0x10000000ULL;
+    SMtkDaCmdArgs infoArgs;
+    infoArgs.subcmd = "info";
+    TEST_ASSERT(handler.handleDaCmd(infoArgs), "CDaHandler::handleDaCmd info");
+
+    /* meta command with hook */
+    std::string gotMeta;
+    client.daLoader().extHooks().setMeta = [&](const std::string &p) {
+        gotMeta = p;
+        return true;
+    };
+    SMtkDaCmdArgs metaArgs;
+    metaArgs.subcmd = "meta";
+    metaArgs.metaMode = "usb";
+    TEST_ASSERT(handler.handleDaCmd(metaArgs) && gotMeta == "usb",
+                "CDaHandler::handleDaCmd meta");
+
+    /* unknown command returns false */
+    SMtkDaCmdArgs badArgs;
+    badArgs.subcmd = "nonexistent_cmd";
+    TEST_ASSERT(!handler.handleDaCmd(badArgs), "CDaHandler::handleDaCmd unknown -> false");
+
+    std::printf("[PASS] mtk_da_handler\n");
+    return 0;
+}
+
+/* ============================================================================
+ * Suite 27: mtk_pltools_hwcrypto (CMtkHwCrypto, CMtkExploitation, CMtkPlTools)
+ * ============================================================================ */
+int testSuite27MtkPlToolsHwCrypto() {
+    using namespace qunlocking::mtk;
+
+    /* 1. CMtkHwCrypto register helpers (orval/andval/disableHypervisor/blacklist/memRead) */
+    std::map<uint32_t, uint32_t> regs;
+    regs[0x1021a060] = 0x00000010;
+    regs[0x20000000] = 0x44332211;
+    regs[0x20000004] = 0x88776655;
+
+    SMtkCryptoSetup setup;
+    setup.hwcode = 0x0766;
+    setup.gcpu_base = 0x10210000;
+    setup.cqdma_base = 0x10212000;
+    setup.blacklist = {{0x40000000, 0x00010000}};
+    setup.read32 = [&](uint32_t addr, uint32_t) -> std::optional<uint32_t> {
+        auto it = regs.find(addr);
+        if (it == regs.end()) return std::nullopt;
+        return it->second;
+    };
+    setup.write32 = [&](uint32_t addr, const std::vector<uint32_t> &vals) -> bool {
+        if (vals.empty()) return false;
+        regs[addr] = vals[0];
+        return true;
+    };
+
+    CMtkHwCrypto hw(setup);
+    TEST_ASSERT(hw.disableHypervisor(), "disableHypervisor succeeded");
+    TEST_ASSERT(regs[0x1021a060] == 0x00000011, "disableHypervisor ORed bit 0");
+    TEST_ASSERT(hw.andval(0x1021a060, 0xFFFFFF0F), "andval succeeded");
+    TEST_ASSERT(regs[0x1021a060] == 0x00000001, "andval cleared bit 4");
+
+    int refreshCount = 0;
+    auto refreshFn = [&](const std::vector<uint8_t> &cmd) {
+        if (!cmd.empty() && cmd[0] == 0xB1) ++refreshCount;
+    };
+    TEST_ASSERT(hw.disableRangeBlacklist("gcpu", refreshFn), "gcpu disableRangeBlacklist");
+    TEST_ASSERT(hw.disableRangeBlacklist("cqdma", refreshFn), "cqdma disableRangeBlacklist");
+    TEST_ASSERT(refreshCount == 2, "refreshcache called twice with 0xB1");
+    TEST_ASSERT(!hw.disableRangeBlacklist("unknown", refreshFn), "unknown engine rejected");
+
+    const auto mem = hw.cqdma().memRead(0x20000000, 6);
+    TEST_ASSERT(mem.size() == 6 && mem[0] == 0x11 && mem[3] == 0x44 && mem[4] == 0x55 && mem[5] == 0x66,
+                "cqdma memRead little-endian unpack");
+
+    /* 2. CMtkExploitation::fixPayload patches watchdog + uart and pads signature */
+    struct CDummyTransport : IMtkUsbTransport {
+        bool open(const std::string & = "") override { return true; }
+        void close() override {}
+        bool isConnected() const override { return true; }
+        bool write(const uint8_t *, size_t) override { return true; }
+        size_t read(uint8_t *, size_t, uint32_t = 2000) override { return 0; }
+        void clearInHalt() override {}
+        uint32_t maxReadPacketSize() const override { return 512; }
+        uint32_t maxWritePacketSize() const override { return 512; }
+    };
+    CDummyTransport transport;
+    SMtkClientConfig cfg;
+    cfg.initHwcode(0x0766); /* MT6765 */
+    cfg.chipConfig.watchdog = 0x10007777;
+    cfg.chipConfig.uart = 0x11002222;
+    CMtkClient client(transport, cfg);
+
+    CMtkExploitation exp(&client);
+    std::vector<uint8_t> rawPayload = {
+        0xAA, 0xBB,
+        0x00, 0x20, 0x00, 0x11, /* placeholder uart 0x11002000 */
+        0x00, 0x70, 0x00, 0x10  /* placeholder wdt  0x10007000 */
+    };
+    auto fixedDa = exp.fixPayload(rawPayload, true);
+    TEST_ASSERT(fixedDa.size() == 12 + 0x100, "fixPayload aligned to 4 + 0x100 sig");
+    auto fixedNoDa = exp.fixPayload(rawPayload, false);
+    TEST_ASSERT(fixedNoDa.size() == 12, "fixPayload(da=false) aligned to 4");
+    /* Verify patched uart/wdt at tail of original 10-byte buffer (indices 2..9) */
+    TEST_ASSERT(fixedNoDa[2] == 0x22 && fixedNoDa[3] == 0x22 && fixedNoDa[4] == 0x00 && fixedNoDa[5] == 0x11,
+                "fixPayload patched uart placeholder");
+    TEST_ASSERT(fixedNoDa[6] == 0x77 && fixedNoDa[7] == 0x77 && fixedNoDa[8] == 0x00 && fixedNoDa[9] == 0x10,
+                "fixPayload patched watchdog placeholder");
+
+    /* 3. CMtkPlTools basic orchestration */
+    CMtkPlTools plTools(&client);
+    TEST_ASSERT(!plTools.runpayload("nonexistent_payload_file_12345.bin"),
+                "PLTools::runpayload missing file -> false");
+    cfg.meid = std::vector<uint8_t>(16, 0x42);
+    TEST_ASSERT(plTools.crasher(false), "PLTools::crasher skips crash when meid is present");
+
+    std::printf("[PASS] mtk_pltools_hwcrypto\n");
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -2271,6 +6348,17 @@ int main(int argc, char **argv) {
     if (suite == "e2e_fbe_4tier_unlock")              return testSuite15Fbe4TierCrossTu();
     if (suite == "plugin_loader_and_repo")            return testSuite16PluginLoaderAndRepo();
     if (suite == "multi_device_f2fs_and_tee")         return testSuite17MultiDeviceF2fsAndTee();
+    if (suite == "mtk_native_and_surgical")           return testSuite18MtkNativeAndSurgical();
+    if (suite == "mtk_config")                        return testSuite19MtkConfig();
+    if (suite == "mtk_storage")                       return testSuite20MtkStorage();
+    if (suite == "mtk_daconfig")                      return testSuite21MtkDaConfig();
+    if (suite == "mtk_preloader")                     return testSuite22MtkPreloader();
+    if (suite == "mtk_daloader")                      return testSuite23MtkDaLoader();
+    if (suite == "mtk_exptools")                      return testSuite24MtkExpTools();
+    if (suite == "mtk_exploit_offline")                return testSuiteMtkExploitOffline();
+    if (suite == "mtk_client")                        return testSuite25MtkClient();
+    if (suite == "mtk_da_handler")                    return testSuite26MtkDaHandler();
+    if (suite == "mtk_pltools_hwcrypto")              return testSuite27MtkPlToolsHwCrypto();
 
     if (suite == "all") {
         int rc = 0;
@@ -2282,6 +6370,17 @@ int main(int argc, char **argv) {
         rc |= testSuite15Fbe4TierCrossTu();
         rc |= testSuite16PluginLoaderAndRepo();
         rc |= testSuite17MultiDeviceF2fsAndTee();
+        rc |= testSuite18MtkNativeAndSurgical();
+        rc |= testSuite19MtkConfig();
+        rc |= testSuite20MtkStorage();
+        rc |= testSuite21MtkDaConfig();
+        rc |= testSuite22MtkPreloader();
+        rc |= testSuite23MtkDaLoader();
+        rc |= testSuite24MtkExpTools();
+        rc |= testSuiteMtkExploitOffline();
+        rc |= testSuite25MtkClient();
+        rc |= testSuite26MtkDaHandler();
+        rc |= testSuite27MtkPlToolsHwCrypto();
         return rc;
     }
 

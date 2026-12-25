@@ -18,6 +18,11 @@
  */
 #include "qunlocking/plugin_abi.h"
 #include "qunlocking/soc_crypto_engines.h"
+#include "qunlocking/mtk/mtk_transport.h"
+#include "qunlocking/mtk/mtk_xflash.h"
+#include "qunlocking/mtk/mtk_xmlflash.h"
+#include "qunlocking/mtk/mtk_legacy_da.h"
+#include "qunlocking/mtk/surgical_userdata.h"
 
 #include <windows.h>
 #include <bcrypt.h>
@@ -29,6 +34,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -188,147 +194,6 @@ bool isDryRunEnabled() {
     return (env && env[0] == '1');
 }
 
-int runProcessWithLiveTee(const std::string &cmdLine,
-                          const std::filesystem::path &logFile) {
-    /* Stream child stdout+stderr live in raw chunks (`std::fread`) rather than `std::fgets`
-     * because carriage-return (`\r`) progress bars emit tens of thousands of updates without `\n`! */
-    std::string pipeCmd = cmdLine + " 2>&1";
-    FILE *pipe = _popen(pipeCmd.c_str(), "rb");
-    if (!pipe) {
-        return -1;
-    }
-    std::ofstream ofs(logFile, std::ios::binary | std::ios::trunc);
-    char buf[1024];
-    while (true) {
-        size_t got = std::fread(buf, 1, sizeof(buf), pipe);
-        if (got == 0) {
-            break;
-        }
-        std::fwrite(buf, 1, got, stdout);
-        std::fflush(stdout);
-        if (ofs.is_open()) {
-            ofs.write(buf, static_cast<std::streamsize>(got));
-        }
-    }
-    if (ofs.is_open()) {
-        ofs.flush();
-    }
-    return _pclose(pipe);
-}
-
-std::string buildSerialFlagSuffix(const std::string &baseClientCmd) {
-    /* Use libusb + UsbDk backend by default so USB control transfers on `0E8D:0003`
-     * work directly without `COMx` serial driver conflicts; pass `--serialport` only
-     * when `QUNLOCKING_MTK_SERIALPORT` is explicitly requested. */
-    if (toLowerAscii(baseClientCmd).find("--serialport") != std::string::npos) {
-        return std::string();
-    }
-    const char *explicitCom = std::getenv("QUNLOCKING_MTK_SERIALPORT");
-    if (explicitCom && explicitCom[0] != '\0') {
-        std::string portTok(explicitCom);
-        if (isSafeIdentifierToken(portTok)) {
-            return " --serialport " + portTok;
-        }
-    }
-    return std::string();
-}
-
-int executeGuardedReadOnlyMtkCommand(const std::string &baseClientCmd,
-                                     const std::string &verb,
-                                     const std::string &partitionTarget,
-                                     const std::filesystem::path &hostOutFile,
-                                     const std::filesystem::path &auditDir) {
-    const std::string outU8 = hostOutFile.u8string();
-    std::string reason;
-    if (!verifyStrictReadOnlyMtkAction(baseClientCmd, verb, partitionTarget, outU8, &reason)) {
-        std::fprintf(stderr, "[READ-ONLY-GUARD BLOCKED] verb='%s' target='%s': %s\n",
-                     verb.c_str(), partitionTarget.c_str(), reason.c_str());
-        return -1;
-    }
-
-    const std::string serialFlag = buildSerialFlagSuffix(baseClientCmd);
-    /* Place `--serialport` AFTER the subcommand (`mtk.py r ... --serialport [PORT]`)
-     * because in `mtk.py` `--serialport` takes an optional `nargs='?'` value and placing
-     * bare `--serialport` before `r` causes Python `argparse` to consume `r` as the port name! */
-    std::string fullCmd;
-    if (verb == "printgpt") {
-        fullCmd = baseClientCmd + " printgpt" + serialFlag;
-    } else {
-        fullCmd = baseClientCmd + " r " + partitionTarget + " \"" + outU8 + "\"" + serialFlag;
-    }
-
-    /* Append immutable audit record in staging/bundle directory */
-    if (!auditDir.empty()) {
-        std::error_code ec;
-        std::filesystem::create_directories(auditDir, ec);
-        std::ofstream auditLog(auditDir / "readonly_audit.log", std::ios::app);
-        if (auditLog.is_open()) {
-            auditLog << (isDryRunEnabled() ? "[DRY-RUN] " : "[EXEC-RO] ")
-                     << fullCmd << "\n";
-        }
-    }
-
-    if (isDryRunEnabled()) {
-        std::printf("[READ-ONLY DRY-RUN] Would execute: %s\n", fullCmd.c_str());
-        return 0;
-    }
-
-    std::printf("[READ-ONLY GUARD OK] Pre-warmed USB/VCOM listener ready: %s\n", fullCmd.c_str());
-    std::fflush(stdout);
-    if (verb == "printgpt") {
-        return runProcessWithLiveTee(fullCmd, hostOutFile);
-    }
-    std::filesystem::path stepLog = auditDir.empty()
-        ? (hostOutFile.parent_path() / "mtk_read_last.log")
-        : (auditDir / "mtk_read_last.log");
-    return runProcessWithLiveTee(fullCmd, stepLog);
-}
-
-int executeGuardedReadOnlyMtkBatchRead(const std::string &baseClientCmd,
-                                       const std::vector<std::string> &partNames,
-                                       const std::vector<std::filesystem::path> &outFiles,
-                                       const std::filesystem::path &auditDir) {
-    if (partNames.empty() || partNames.size() != outFiles.size()) return -1;
-    std::string joinedParts;
-    std::string joinedFiles;
-    for (size_t i = 0; i < partNames.size(); ++i) {
-        std::string outU8 = outFiles[i].u8string();
-        std::string reason;
-        if (!verifyStrictReadOnlyMtkAction(baseClientCmd, "r", partNames[i], outU8, &reason)) {
-            std::fprintf(stderr, "[READ-ONLY-GUARD BLOCKED] batch target='%s': %s\n",
-                         partNames[i].c_str(), reason.c_str());
-            return -1;
-        }
-        if (i > 0) {
-            joinedParts.push_back(',');
-            joinedFiles.push_back(',');
-        }
-        joinedParts += partNames[i];
-        joinedFiles += "\"" + outU8 + "\"";
-    }
-
-    const std::string serialFlag = buildSerialFlagSuffix(baseClientCmd);
-    std::string fullCmd = baseClientCmd + " r " + joinedParts + " " + joinedFiles + " --generatekeys" + serialFlag;
-    if (!auditDir.empty()) {
-        std::error_code ec;
-        std::filesystem::create_directories(auditDir, ec);
-        std::ofstream auditLog(auditDir / "readonly_audit.log", std::ios::app);
-        if (auditLog.is_open()) {
-            auditLog << (isDryRunEnabled() ? "[DRY-RUN] " : "[EXEC-RO] ")
-                     << fullCmd << "\n";
-        }
-    }
-    if (isDryRunEnabled()) {
-        std::printf("[READ-ONLY DRY-RUN] Would execute single-session batch read:\n  %s\n", fullCmd.c_str());
-        return 0;
-    }
-    std::printf("[READ-ONLY GUARD OK] Pre-warmed single-session batch listener ready:\n  %s\n", fullCmd.c_str());
-    std::fflush(stdout);
-    std::filesystem::path batchLog = auditDir.empty()
-        ? (outFiles[0].parent_path() / "mtk_batch_read.log")
-        : (auditDir / "mtk_batch_read.log");
-    return runProcessWithLiveTee(fullCmd, batchLog);
-}
 /* Auto-detect TEE implementation ID from binary `tee1.img` / `tee2.img` / trustlet signatures */
 int32_t detectTeeTypeFromBinary(const uint8_t *data, size_t len, int32_t fallback) {
     if (!data || len < 4) return fallback;
@@ -560,76 +425,29 @@ public:
             return true;
         }
 
-        /* Mode 3A: External `mtkclient` command bridge (`QUNLOCKING_MTKCLIENT_CMD` / `QUNLOCKING_MTK_CLIENT_CMD` or auto-detected `mtk.py`) */
-        const char *envCmd = std::getenv("QUNLOCKING_MTKCLIENT_CMD");
-        if (!envCmd || envCmd[0] == '\0') {
-            envCmd = std::getenv("QUNLOCKING_MTK_CLIENT_CMD");
-        }
-        auto resolveAutoMtkClientCmd = []() -> std::string {
-            static const char *const kProbePaths[] = {
-                "F:\\tools\\mtkclient\\mtk.py",
-                "F:\\mtkclient\\mtk.py",
-                "C:\\tools\\mtkclient\\mtk.py",
-                "C:\\mtkclient\\mtk.py"
-            };
-            std::error_code ec;
-            for (const char *p : kProbePaths) {
-                if (std::filesystem::is_regular_file(std::filesystem::u8path(p), ec)) {
-                    return std::string("python \"") + p + "\"";
-                }
-            }
-            return std::string("python -m mtk");
-        };
-        if (startsWithNoCase(port, "mtkclient") || (envCmd && envCmd[0] != '\0')) {
-            m_mtkClientCmd = (envCmd && envCmd[0] != '\0') ? std::string(envCmd) : resolveAutoMtkClientCmd();
-            /* Optional `mtkclient:COM4` suffix passes explicit VCOM port */
-            if (startsWithNoCase(port, "mtkclient:") && port.size() > 10) {
-                std::string subPort = port.substr(10);
-                if (isSafeIdentifierToken(subPort)) {
-                    _putenv_s("QUNLOCKING_MTK_SERIALPORT", subPort.c_str());
-                }
+        /* Mode 2B: Native C++17 Read-Only WinUSB/Serial + XFlash + Surgical Userdata (`native[:winusb|COMx]`) */
+        if (startsWithNoCase(port, "native")) {
+            std::string subTarget;
+            if (port.size() > 7 && port[6] == ':') {
+                subTarget = port.substr(7);
             }
             std::error_code ec;
-            /* Write directly to `QUNLOCKING_MTK_OUT_DIR` (e.g. `F:\...\bundles\redmi_note9`) when set
-             * so large `userdata.img` (~110 GB) never fills `C:\Temp` and never needs copying twice! */
             const char *directOutEnv = std::getenv("QUNLOCKING_MTK_OUT_DIR");
             if (directOutEnv && directOutEnv[0] != '\0') {
                 m_bundleDir = std::filesystem::u8path(directOutEnv);
             } else {
-                m_bundleDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtkclient_staging";
+                m_bundleDir = std::filesystem::temp_directory_path(ec) / "qunlocking_mtk_native_staging";
             }
             std::filesystem::create_directories(m_bundleDir, ec);
-            /* Stale-artifact cleanup policy:
-             *  - default temp staging dir: always clean (unless QUNLOCKING_KEEP_STAGING=1);
-             *  - direct output dir (`QUNLOCKING_MTK_OUT_DIR`): clean only when the caller
-             *    explicitly asks for a fresh single-pass run (`--fresh` / `QUNLOCKING_MTK_FRESH=1`),
-             *    so EVERY partition is re-read from offset 0 in ONE BROM session instead of
-             *    resuming partial files across runs. `readonly_audit.log` (append-only audit
-             *    trail) always survives the wipe. */
-            const char *keepStaged = std::getenv("QUNLOCKING_KEEP_STAGING");
-            const char *freshEnv = std::getenv("QUNLOCKING_MTK_FRESH");
-            const bool freshRequested = (freshEnv && freshEnv[0] == '1');
-            const bool directOut = (directOutEnv && directOutEnv[0] != '\0');
-            const bool wipeStale = directOut ? freshRequested : (!keepStaged || keepStaged[0] != '1');
-            if (!isDryRunEnabled() && wipeStale) {
-                for (const auto &entry : std::filesystem::directory_iterator(m_bundleDir, ec)) {
-                    if (entry.is_regular_file(ec) && entry.path().filename() != "readonly_audit.log") {
-                        std::filesystem::remove(entry.path(), ec);
-                    }
-                }
-            }
-            m_mode = Mode::MtkClientBridge;
+            m_mode = Mode::NativeXflash;
             m_hwCode = 0x0707;
             m_teeType = ANDROID_TEE_TRUSTONIC_KINIBI;
-            /* Run single-session batch read directly during `connectDevice` so Python is already
-             * pre-warmed BEFORE cable plug and extracts all keymaster/metadata partitions in ONE
-             * single handshake without dropping back to battery charging between processes! */
-            m_connected = runMtkClientSingleSessionAcquire();
+            m_connected = runNativeReadOnlyAcquire(subTarget);
             queryProviderAssets();
             return m_connected;
         }
 
-        /* Mode 3B: Direct Win32 COMx BROM probe */
+        /* Mode 3A: Direct Win32 COMx BROM probe */
         if (startsWithNoCase(port, "COM")) {
             uint16_t detectedHw = 0;
             if (probeMtkSerialHwCode(port, &detectedHw)) {
@@ -696,11 +514,10 @@ public:
         }
 
         if (regionType == 1U) { /* RPMB */
-            if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
+            if (m_mode == Mode::BundleDir || m_mode == Mode::NativeXflash) {
                 std::filesystem::path rpmbFile = m_bundleDir / "rpmb.bin";
                 std::error_code ec;
                 if (isDryRunEnabled()) {
-                    executeGuardedReadOnlyMtkCommand(m_mtkClientCmd, "r", "rpmb", rpmbFile, m_bundleDir);
                     static const uint8_t kDryRpmb[16] = {'D','R','Y','_','R','U','N','_','R','P','M','B','_','O','K','!'};
                     return callback->onDataChunk(kDryRpmb, sizeof(kDryRpmb));
                 }
@@ -717,28 +534,12 @@ public:
         }
 
         if (regionType == 0U) { /* Full physical dump or selective metadata partitions */
-            if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
-                const char *dumpUserEnv = std::getenv("QUNLOCKING_MTK_DUMP_USERDATA");
-                const bool dumpFullUserdata = (dumpUserEnv && dumpUserEnv[0] == '1');
-
-                if (m_mode == Mode::MtkClientBridge) {
-                    if (isDryRunEnabled()) {
-                        for (const auto &p : m_partitions) {
-                            if (!dumpFullUserdata && p.name == "userdata") continue;
-                            callback->onDataChunk(reinterpret_cast<const uint8_t *>(p.name.data()), p.name.size());
-                        }
-                        return true;
+            if (m_mode == Mode::BundleDir || m_mode == Mode::NativeXflash) {
+                if (m_mode == Mode::NativeXflash && isDryRunEnabled()) {
+                    for (const auto &p : m_partitions) {
+                        callback->onDataChunk(reinterpret_cast<const uint8_t *>(p.name.data()), p.name.size());
                     }
-                    /* When individual `.img` partition files were already written directly into `m_bundleDir`
-                     * on disk, do NOT duplicate 110+ GB into a concatenated `physical.img` file! Instead,
-                     * stream only `gpt.img` (or a small header marker) into `physical.img` so `unlock-fbe`
-                     * mounts `metadata.img` / `md_udc.img` and `userdata.img` directly with zero disk waste. */
-                    inspectExtractedTeeImages(m_bundleDir);
-                    std::error_code ec;
-                    std::filesystem::path gptFile = m_bundleDir / "gpt.img";
-                    if (std::filesystem::is_regular_file(gptFile, ec)) {
-                        return streamFileToCallback(gptFile, callback);
-                    }
+                    return true;
                 }
 
                 std::filesystem::path physImg = m_bundleDir / "physical.img";
@@ -749,9 +550,6 @@ public:
 
                 size_t dumpedCount = 0;
                 for (const auto &p : m_partitions) {
-                    if (m_mode == Mode::MtkClientBridge && !dumpFullUserdata && p.name == "userdata") {
-                        continue;
-                    }
                     if (readPartitionByName(p.name, callback)) {
                         ++dumpedCount;
                     } else if (m_mode == Mode::BundleDir) {
@@ -780,12 +578,12 @@ public:
             return false;
         }
 
-        if (m_mode == Mode::BundleDir || m_mode == Mode::MtkClientBridge) {
+        if (m_mode == Mode::BundleDir || m_mode == Mode::NativeXflash) {
             std::error_code ec;
             std::filesystem::path p1 = m_bundleDir / (partitionName + ".img");
             std::filesystem::path p2 = m_bundleDir / (partitionName + ".bin");
             std::filesystem::path p3 = m_bundleDir / partitionName;
-            if (m_mode == Mode::MtkClientBridge && isDryRunEnabled()) {
+            if (m_mode == Mode::NativeXflash && isDryRunEnabled()) {
                 return callback->onDataChunk(
                     reinterpret_cast<const uint8_t *>(partitionName.data()),
                     partitionName.size());
@@ -812,7 +610,7 @@ private:
         None,
         MockProfile,
         BundleDir,
-        MtkClientBridge,
+        NativeXflash,
         DirectSerial
     };
 
@@ -1036,132 +834,834 @@ private:
         return !m_partitions.empty();
     }
 
-    bool runMtkClientSingleSessionAcquire() {
+    bool runNativeReadOnlyAcquire(const std::string &subTarget) {
         const char *dumpUserEnv = std::getenv("QUNLOCKING_MTK_DUMP_USERDATA");
         const bool dumpFullUserdata = (dumpUserEnv && dumpUserEnv[0] == '1');
         const char *surgicalEnv = std::getenv("QUNLOCKING_MTK_SURGICAL_KEYS");
         const bool surgicalUserdata = (!dumpFullUserdata && surgicalEnv && surgicalEnv[0] == '1');
 
-#if defined(_WIN32)
-        if (surgicalUserdata) {
-            _putenv_s("QUNLOCKING_SURGICAL_USERDATA", "1");
+        if (isDryRunEnabled()) {
+            std::printf("[READ-ONLY DRY-RUN] Native C++ MTK WinUSB/XFlash acquire target='%s' out='%s' surgical=%d\n",
+                        subTarget.empty() ? "winusb" : subTarget.c_str(),
+                        m_bundleDir.u8string().c_str(),
+                        surgicalUserdata ? 1 : 0);
+            m_partitions.clear();
+            m_partitions.push_back({"metadata", 0ULL, 4096ULL, 0U});
+            m_partitions.push_back({"tee1", 4096ULL, 4096ULL, 0U});
+            if (dumpFullUserdata || surgicalUserdata) {
+                m_partitions.push_back({"userdata", 8192ULL, 8192ULL, 0U});
+            }
+            return true;
+        }
+
+        std::unique_ptr<qunlocking::mtk::IMtkUsbTransport> transport;
+        std::string transportErr;
+        if (startsWithNoCase(subTarget, "COM")) {
+            auto ser = std::make_unique<qunlocking::mtk::CMtkSerialTransport>();
+            if (!ser->open(subTarget)) {
+                transportErr = ser->lastError();
+            } else {
+                transport = std::move(ser);
+            }
         } else {
-            _putenv_s("QUNLOCKING_SURGICAL_USERDATA", "0");
-        }
-#endif
-
-        std::vector<std::string> candidateParts = {
-            "gpt", "md_udc", "metadata", "tee1", "tee2", "vbmeta", "nvcfg", "nvdata", "protect1", "seccfg"
-        };
-        if (dumpFullUserdata || surgicalUserdata) {
-            candidateParts.push_back("userdata");
-        }
-
-        /* Snapshot on-disk size of all candidate images so a zero-progress attempt (deterministic
-         * cable/link problem) can stop the auto-retry loop instead of spinning forever. */
-        const auto sumCandidateImgBytes = [&]() -> uint64_t {
-            std::error_code sec;
-            uint64_t total = 0;
-            for (const auto &p : candidateParts) {
-                const std::filesystem::path fImg = m_bundleDir / (p + ".img");
-                if (std::filesystem::is_regular_file(fImg, sec)) {
-                    total += std::filesystem::file_size(fImg, sec);
+            /* Poll up to 15s for MediaTek WinUSB device (VID 0x0E8D) to appear */
+            auto winusb = std::make_unique<qunlocking::mtk::CMtkWinUsbTransport>();
+            bool opened = false;
+            for (int attempt = 0; attempt < 150; ++attempt) {
+                if (winusb->open(subTarget)) {
+                    opened = true;
+                    break;
                 }
-            }
-            return total;
-        };
-
-        /* Bounded auto-retry: a mid-packet USB stall can still abort a batch run even with the
-         * per-partition recovery inside mtkclient (`status()` short-read guard + clear_halt).
-         * Each re-run re-handshakes BROM and mtkclient's `readflash()` resumes partial partitions
-         * from their 64 KB-aligned on-disk size, so transient link errors self-heal within ONE
-         * `acquire-device` invocation. Stops early when an attempt produced no on-disk progress. */
-        const int kMaxAcquireAttempts = 3;
-        int rc = -1;
-        for (int attempt = 0; attempt < kMaxAcquireAttempts; ++attempt) {
-            /* Skip re-reading partitions already extracted completely on disk (> 0 bytes)
-             * so resumed runs proceed straight to remaining partitions (e.g. `userdata`)! */
-            std::error_code ec;
-            std::vector<std::string> targetParts;
-            std::vector<std::filesystem::path> outFiles;
-            for (const auto &p : candidateParts) {
-                std::filesystem::path fImg = m_bundleDir / (p + ".img");
-                if (!isDryRunEnabled() &&
-                    std::filesystem::is_regular_file(fImg, ec) &&
-                    std::filesystem::file_size(fImg, ec) >= 65536ULL &&
-                    p != "tee2" && p != "userdata") {
-                    continue;
-                }
-                /* Also skip `tee2` if its size already matches `tee1` (5 MB) */
-                if (!isDryRunEnabled() && p == "tee2" &&
-                    std::filesystem::is_regular_file(fImg, ec) &&
-                    std::filesystem::file_size(fImg, ec) >= 5242880ULL) {
-                    continue;
-                }
-                /* When switching from an aborted partial sequential userdata dump (< 1 GB non-sparse)
-                 * to `--surgical-keys`, remove the small prefix file; if an NTFS Sparse `userdata.img`
-                 * of full partition size already exists, keep it so `surgical_userdata.py` resumes
-                 * instantly from `FSCTL_QUERY_ALLOCATED_RANGES` without re-reading completed USB blocks! */
-                if (!isDryRunEnabled() && p == "userdata" && surgicalUserdata &&
-                    std::filesystem::is_regular_file(fImg, ec)) {
-                    bool isSparseAttr = false;
+                transportErr = winusb->lastError();
 #if defined(_WIN32)
-                    DWORD attrs = GetFileAttributesW(fImg.c_str());
-                    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_SPARSE_FILE) != 0) {
-                        isSparseAttr = true;
-                    }
+                Sleep(100);
 #endif
-                    if (!isSparseAttr) {
-                        std::filesystem::remove(fImg, ec);
-                    }
-                }
-                targetParts.push_back(p);
-                outFiles.push_back(fImg);
             }
-            if (targetParts.empty()) {
-                loadBundleMetadata(m_bundleDir);
-                return !m_partitions.empty();
+            if (opened) {
+                transport = std::move(winusb);
             }
-
-            const uint64_t bytesBefore = sumCandidateImgBytes();
-            if (attempt > 0) {
-                std::printf("[MTK-BRIDGE] Retry %d/%d after non-zero exit: resuming partial partitions from on-disk state\n",
-                            attempt + 1, kMaxAcquireAttempts - 1);
-                std::fflush(stdout);
-            }
-            rc = executeGuardedReadOnlyMtkBatchRead(m_mtkClientCmd, targetParts, outFiles, m_bundleDir);
-
-            if (isDryRunEnabled()) {
-                m_partitions.clear();
-                uint64_t off = 0;
-                for (const auto &name : targetParts) {
-                    m_partitions.push_back({name, off, 4096ULL, 0U});
-                    off += 4096ULL;
-                }
-                return (rc == 0);
-            }
-            if (rc == 0) {
-                break;
-            }
-
-            const uint64_t bytesAfter = sumCandidateImgBytes();
-            if (bytesAfter <= bytesBefore) {
-                std::fprintf(stderr, "[MTK-BRIDGE] Attempt %d wrote no new bytes (%llu total on disk); "
-                                     "stopping auto-retry — check USB cable/port and re-run to resume.\n",
-                             attempt + 1, static_cast<unsigned long long>(bytesAfter));
-                break;
-            }
-            std::fprintf(stderr, "[MTK-BRIDGE] Batch read exited with code %d after +%.1f MB; re-handshaking BROM to resume...\n",
-                         rc, static_cast<double>(bytesAfter - bytesBefore) / (1024.0 * 1024.0));
         }
-
-        if (rc != 0) {
-            std::fprintf(stderr, "[MTK-BRIDGE] Batch read exited with non-zero code (%d). Re-run to resume remaining blocks.\n", rc);
+        if (!transport) {
+            std::fprintf(stderr, "[MTK-NATIVE] Failed to open native USB/Serial transport (%s): %s\n",
+                         subTarget.empty() ? "winusb" : subTarget.c_str(),
+                         transportErr.c_str());
             return false;
         }
 
-        /* Parse hwCode (`0x0766`, `0x0707`, ...) from live batch log and load extracted `.img` files */
-        parseHwCodeAndPartitionsFromLog(m_bundleDir / "mtk_batch_read.log");
+        qunlocking::mtk::CMtkBromSession brom(*transport);
+        if (!brom.handshake(20)) {
+            std::fprintf(stderr, "[MTK-NATIVE] BROM handshake failed: %s\n", brom.lastError().c_str());
+            return false;
+        }
+        qunlocking::mtk::SMtkBromDeviceInfo devInfo;
+        if (!brom.probeDeviceInfo(devInfo)) {
+            std::fprintf(stderr, "[MTK-NATIVE] BROM probeDeviceInfo failed: %s\n", brom.lastError().c_str());
+            return false;
+        }
+        brom.getSocId(devInfo.socid);
+        if (devInfo.targetConfig.memwrite || !devInfo.targetConfig.sbc) {
+            brom.disableWatchdog(devInfo.hwCode);
+        }
+        m_hwCode = devInfo.hwCode;
+        std::printf("[MTK-NATIVE] Device: hwCode=0x%04X hwSub=0x%04X hwVer=0x%04X swVer=0x%04X mode=%s\n",
+                    static_cast<unsigned>(devInfo.hwCode),
+                    static_cast<unsigned>(devInfo.hwSubCode),
+                    static_cast<unsigned>(devInfo.hwVersion),
+                    static_cast<unsigned>(devInfo.swVersion),
+                    devInfo.isBrom ? "BROM" : "PRELOADER");
+        std::fflush(stdout);
+        if (devInfo.meid.size() >= 16) {
+            std::memcpy(m_hwRootKey, devInfo.meid.data(), 16);
+        }
+
+        /* Load DA container in priority order:
+         *   1. Explicit `QUNLOCKING_MTK_DA_FILE`
+         *   2. `m_daBlob` from `IMtkDataProvider::getDownloadAgent(...)` (UNL/unlocking.db)
+         *   3. Auto-scan `loaders/MTK_AllInOne_DA*.bin` near bundle or executable */
+        queryProviderAssets();
+        qunlocking::mtk::CMtkDaContainer daContainer;
+        const qunlocking::mtk::SMtkDaEntry *daEntry = nullptr;
+        auto tryLoadDaFile = [&](const std::string &path) -> bool {
+            qunlocking::mtk::CMtkDaContainer candidate;
+            if (!candidate.loadFromFile(path)) return false;
+            if (!candidate.findMatchingDa(devInfo.hwCode, devInfo.hwVersion, devInfo.swVersion)) return false;
+            daContainer = std::move(candidate);
+            daEntry = daContainer.findMatchingDa(devInfo.hwCode, devInfo.hwVersion, devInfo.swVersion);
+            return (daEntry != nullptr);
+        };
+
+        const char *daFileEnv = std::getenv("QUNLOCKING_MTK_DA_FILE");
+        if (daFileEnv && daFileEnv[0] != '\0') {
+            tryLoadDaFile(daFileEnv);
+        }
+        if (!daEntry && !m_daBlob.isEmpty()) {
+            qunlocking::mtk::CMtkDaContainer candidate;
+            if (candidate.loadFromMemory(
+                    reinterpret_cast<const uint8_t *>(m_daBlob.constData()),
+                    static_cast<size_t>(m_daBlob.size()),
+                    "provider_da_blob") &&
+                candidate.findMatchingDa(devInfo.hwCode, devInfo.hwVersion, devInfo.swVersion) != nullptr) {
+                daContainer = std::move(candidate);
+                daEntry = daContainer.findMatchingDa(devInfo.hwCode, devInfo.hwVersion, devInfo.swVersion);
+            }
+        }
+        if (!daEntry) {
+            std::error_code ec;
+            std::vector<std::filesystem::path> searchDirs = {
+                m_bundleDir / "loaders",
+                std::filesystem::current_path(ec) / "loaders"
+            };
+#if defined(_WIN32)
+            wchar_t exeBuf[MAX_PATH] = {};
+            if (GetModuleFileNameW(nullptr, exeBuf, MAX_PATH) > 0) {
+                searchDirs.push_back(std::filesystem::path(exeBuf).parent_path() / "loaders");
+            }
+#endif
+            std::vector<std::pair<int, std::filesystem::path>> candidates;
+            for (const auto &dir : searchDirs) {
+                if (!std::filesystem::is_directory(dir, ec)) continue;
+                for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+                    if (!entry.is_regular_file(ec)) continue;
+                    const std::string fname = entry.path().filename().u8string();
+                    if (fname.find("MTK_AllInOne_DA") == std::string::npos &&
+                        fname.find("MTK_DA") == std::string::npos) {
+                        continue;
+                    }
+                    int rank = 10;
+                    if (fname == "MTK_DA_V5.bin") rank = 0;
+                    else if (fname == "MTK_DA_V6.bin") rank = 1;
+                    else if (fname.find("AllInOne") != std::string::npos) rank = 5;
+                    candidates.push_back({ rank, entry.path() });
+                }
+            }
+            std::sort(candidates.begin(), candidates.end(),
+                      [](const auto &a, const auto &b) { return a.first < b.first; });
+            for (const auto &c : candidates) {
+                if (tryLoadDaFile(c.second.u8string())) {
+                    break;
+                }
+            }
+        }
+        if (!daEntry || daEntry->regions.size() < 3) {
+            std::fprintf(stderr, "[MTK-NATIVE] BROM identified hwCode=0x%04X; no matching DA found in --da or loaders/.\n",
+                         static_cast<unsigned>(m_hwCode));
+            return false;
+        }
+
+        std::vector<uint8_t> da1, da2;
+        if (!daContainer.extractRegion(daEntry->regions[1], da1) ||
+            !daContainer.extractRegion(daEntry->regions[2], da2)) {
+            std::fprintf(stderr, "[MTK-NATIVE] Failed to extract DA1/DA2 regions\n");
+            return false;
+        }
+        /* Strip trailing DA2 signature for stock DA boot_to (matches xflash_lib.py:1032 & xml_lib.py:303) */
+        std::vector<uint8_t> da2ForBoot = da2;
+        const uint32_t da2SigLen = daEntry->regions[2].sigLen;
+        if (da2SigLen > 0 && da2SigLen < da2ForBoot.size()) {
+            da2ForBoot.resize(da2ForBoot.size() - da2SigLen);
+        }
+
+        /* Standard OEM BROM authentication (SEND_AUTH 0xE2 / SEND_CERT 0xE0) when DAA/CERT is active */
+        auto readSmallFile = [](const std::filesystem::path &p, std::vector<uint8_t> &out) -> bool {
+            std::ifstream ifs(p, std::ios::binary);
+            if (!ifs.is_open()) return false;
+            out.assign((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+            return !out.empty();
+        };
+        auto findAuthAsset = [&](const char *envName, const char *extMatch) -> std::filesystem::path {
+            const char *ev = std::getenv(envName);
+            if (ev && ev[0] != '\0') return std::filesystem::u8path(ev);
+            std::error_code ec;
+            std::vector<std::filesystem::path> authDirs = {
+                m_bundleDir / "loaders" / "auth",
+                std::filesystem::current_path(ec) / "loaders" / "auth"
+            };
+#if defined(_WIN32)
+            wchar_t exeBuf[MAX_PATH] = {};
+            if (GetModuleFileNameW(nullptr, exeBuf, MAX_PATH) > 0) {
+                authDirs.push_back(std::filesystem::path(exeBuf).parent_path() / "loaders" / "auth");
+            }
+#endif
+            for (const auto &d : authDirs) {
+                if (!std::filesystem::is_directory(d, ec)) continue;
+                for (const auto &e : std::filesystem::directory_iterator(d, ec)) {
+                    if (!e.is_regular_file(ec)) continue;
+                    if (toLowerAscii(e.path().extension().u8string()) == extMatch) {
+                        return e.path();
+                    }
+                }
+            }
+            return std::filesystem::path();
+        };
+
+        auto findAuthConfigFile = [&]() -> std::filesystem::path {
+            const char *ev = std::getenv("QUNLOCKING_MTK_SLA_CONFIG");
+            if (ev && ev[0] != '\0') return std::filesystem::u8path(ev);
+            std::error_code ec;
+            std::vector<std::filesystem::path> cfgDirs = {
+                m_bundleDir / "loaders" / "auth",
+                std::filesystem::current_path(ec) / "loaders" / "auth"
+            };
+#if defined(_WIN32)
+            wchar_t exeBuf[MAX_PATH] = {};
+            if (GetModuleFileNameW(nullptr, exeBuf, MAX_PATH) > 0) {
+                cfgDirs.push_back(std::filesystem::path(exeBuf).parent_path() / "loaders" / "auth");
+            }
+#endif
+            for (const auto &d : cfgDirs) {
+                const auto candidate = d / "sla_config.json";
+                if (std::filesystem::is_regular_file(candidate, ec)) {
+                    return candidate;
+                }
+            }
+            return std::filesystem::path();
+        };
+
+        auto parseUint16Value = [](const QJsonValue &v, uint16_t &out) -> bool {
+            const std::string s = qstrToStd(v.toString());
+            if (!s.empty()) {
+                char *endp = nullptr;
+                const unsigned long parsed = std::strtoul(s.c_str(), &endp, 0);
+                if (endp != s.c_str() && parsed <= 0xFFFFUL) {
+                    out = static_cast<uint16_t>(parsed);
+                    return true;
+                }
+            }
+            const int iv = v.toInt(-1);
+            if (iv >= 0 && iv <= 0xFFFF) {
+                out = static_cast<uint16_t>(iv);
+                return true;
+            }
+            return false;
+        };
+
+        auto matchesUint16Array = [&](const QJsonArray &arr, uint16_t target) -> bool {
+            for (int i = 0; i < arr.size(); ++i) {
+                uint16_t val = 0;
+                if (parseUint16Value(arr.at(i), val) && val == target) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        std::string vendorHint;
+        std::string modelHint;
+        if (const char *ev = std::getenv("QUNLOCKING_MTK_VENDOR")) {
+            vendorHint = toLowerAscii(ev);
+        }
+        if (const char *ev = std::getenv("QUNLOCKING_MTK_DEVICE")) {
+            modelHint = toLowerAscii(ev);
+        } else if (const char *ev2 = std::getenv("QUNLOCKING_MTK_MODEL")) {
+            modelHint = toLowerAscii(ev2);
+        } else if (!m_serialPort.empty()) {
+            modelHint = toLowerAscii(m_serialPort);
+        }
+        if (!m_chipConfigBlob.isEmpty()) {
+            QJsonDocument chipDoc = QJsonDocument::fromJson(m_chipConfigBlob);
+            if (chipDoc.isObject()) {
+                QJsonObject co = chipDoc.object();
+                if (vendorHint.empty()) {
+                    std::string v = qstrToStd(co.value(QString("vendor")).toString());
+                    if (v.empty()) v = qstrToStd(co.value(QString("brand")).toString());
+                    vendorHint = toLowerAscii(v);
+                }
+                if (modelHint.empty()) {
+                    std::string m = qstrToStd(co.value(QString("model")).toString());
+                    if (m.empty()) m = qstrToStd(co.value(QString("device")).toString());
+                    modelHint = toLowerAscii(m);
+                }
+            }
+        }
+
+        std::filesystem::path cfgAuthPath;
+        std::filesystem::path cfgCertPath;
+        std::filesystem::path cfgSlaKeyPath;
+        std::filesystem::path cfgDaKeyPath;
+        const std::filesystem::path slaConfigPath = findAuthConfigFile();
+        if (!slaConfigPath.empty()) {
+            std::vector<uint8_t> cfgBytes;
+            if (readSmallFile(slaConfigPath, cfgBytes)) {
+                QJsonDocument cfgDoc = QJsonDocument::fromJson(
+                    QByteArray(reinterpret_cast<const char *>(cfgBytes.data()),
+                               static_cast<int>(cfgBytes.size())));
+                if (cfgDoc.isObject()) {
+                    const QJsonObject root = cfgDoc.object();
+                    const std::filesystem::path cfgBaseDir = slaConfigPath.parent_path();
+                    auto resolveCfgRelPath = [&](const std::string &rel) -> std::filesystem::path {
+                        if (rel.empty()) return std::filesystem::path();
+                        std::filesystem::path p = std::filesystem::u8path(rel);
+                        if (p.is_relative()) p = cfgBaseDir / p;
+                        std::error_code ec;
+                        return std::filesystem::is_regular_file(p, ec) ? p : std::filesystem::path();
+                    };
+
+                    int bestScore = -1;
+                    std::string bestRuleId;
+                    QJsonObject bestRule;
+                    const QJsonArray rules = root.value(QString("rules")).toArray();
+                    for (int i = 0; i < rules.size(); ++i) {
+                        const QJsonObject r = rules.at(i).toObject();
+                        const QJsonArray hwCodes = r.value(QString("hw_codes")).toArray();
+                        const QJsonArray hwSubCodes = r.value(QString("hw_sub_codes")).toArray();
+                        const QJsonArray hwVers = r.value(QString("hw_versions")).toArray();
+                        const QJsonArray swVers = r.value(QString("sw_versions")).toArray();
+                        const std::string ruleVendor = toLowerAscii(qstrToStd(r.value(QString("vendor")).toString()));
+                        const QJsonArray ruleModels = r.value(QString("models")).toArray();
+
+                        if (hwCodes.isEmpty() && hwSubCodes.isEmpty() && hwVers.isEmpty() &&
+                            swVers.isEmpty() && ruleVendor.empty() && ruleModels.isEmpty()) {
+                            continue;
+                        }
+
+                        int score = 0;
+                        if (!hwCodes.isEmpty()) {
+                            if (!matchesUint16Array(hwCodes, devInfo.hwCode)) continue;
+                            score += 20;
+                        }
+                        if (!hwSubCodes.isEmpty()) {
+                            if (!matchesUint16Array(hwSubCodes, devInfo.hwSubCode)) continue;
+                            score += 10;
+                        }
+                        if (!hwVers.isEmpty()) {
+                            if (!matchesUint16Array(hwVers, devInfo.hwVersion)) continue;
+                            score += 10;
+                        }
+                        if (!swVers.isEmpty()) {
+                            if (!matchesUint16Array(swVers, devInfo.swVersion)) continue;
+                            score += 10;
+                        }
+                        if (!ruleVendor.empty()) {
+                            if (vendorHint.empty() || vendorHint.find(ruleVendor) == std::string::npos) continue;
+                            score += 40;
+                        }
+                        if (!ruleModels.isEmpty()) {
+                            bool modelOk = false;
+                            if (!modelHint.empty()) {
+                                for (int m = 0; m < ruleModels.size(); ++m) {
+                                    const std::string rm = toLowerAscii(qstrToStd(ruleModels.at(m).toString()));
+                                    if (!rm.empty() && modelHint.find(rm) != std::string::npos) {
+                                        modelOk = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!modelOk) continue;
+                            score += 100;
+                        }
+
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestRule = r;
+                            bestRuleId = qstrToStd(r.value(QString("id")).toString());
+                        }
+                    }
+
+                    if (bestScore >= 0) {
+                        cfgSlaKeyPath = resolveCfgRelPath(qstrToStd(bestRule.value(QString("brom_key")).toString()));
+                        cfgDaKeyPath = resolveCfgRelPath(qstrToStd(bestRule.value(QString("da_key")).toString()));
+                        cfgAuthPath = resolveCfgRelPath(qstrToStd(bestRule.value(QString("auth_file")).toString()));
+                        cfgCertPath = resolveCfgRelPath(qstrToStd(bestRule.value(QString("cert_file")).toString()));
+                        std::printf("[MTK-NATIVE] SLA config matched rule '%s' (score=%d, hwCode=0x%04X)\n",
+                                    bestRuleId.c_str(), bestScore, static_cast<unsigned>(devInfo.hwCode));
+                        std::fflush(stdout);
+                    } else {
+                        cfgSlaKeyPath = resolveCfgRelPath(
+                            qstrToStd(root.value(QString("default_brom_key")).toString()));
+                        cfgDaKeyPath = resolveCfgRelPath(
+                            qstrToStd(root.value(QString("default_da_key")).toString()));
+                    }
+                }
+            }
+        }
+
+        if (devInfo.targetConfig.daa || devInfo.targetConfig.sla || devInfo.targetConfig.cert) {
+            std::printf("[MTK-NATIVE] Target security config: SBC=%d SLA=%d DAA=%d CERT=%d (DA=%s, isV6=%d, isOld=%d)\n",
+                        devInfo.targetConfig.sbc ? 1 : 0,
+                        devInfo.targetConfig.sla ? 1 : 0,
+                        devInfo.targetConfig.daa ? 1 : 0,
+                        devInfo.targetConfig.cert ? 1 : 0,
+                        daEntry->loaderPath.c_str(),
+                        daEntry->isV6 ? 1 : 0,
+                        daEntry->isOldLoader ? 1 : 0);
+            std::fflush(stdout);
+        }
+
+        std::filesystem::path authPath = findAuthAsset("QUNLOCKING_MTK_AUTH_FILE", ".auth");
+        if (authPath.empty() && !cfgAuthPath.empty()) authPath = cfgAuthPath;
+        if (!authPath.empty()) {
+            std::vector<uint8_t> authBytes;
+            if (readSmallFile(authPath, authBytes)) {
+                if (!brom.sendAuth(authBytes)) {
+                    std::fprintf(stderr, "[MTK-NATIVE] BROM SEND_AUTH failed: %s\n", brom.lastError().c_str());
+                    return false;
+                }
+            }
+        }
+        std::filesystem::path certPath = findAuthAsset("QUNLOCKING_MTK_CERT_FILE", ".cert");
+        if (certPath.empty() && !cfgCertPath.empty()) certPath = cfgCertPath;
+        if (!certPath.empty()) {
+            std::vector<uint8_t> certBytes;
+            if (readSmallFile(certPath, certBytes)) {
+                if (!brom.sendRootCert(certBytes)) {
+                    std::fprintf(stderr, "[MTK-NATIVE] BROM SEND_CERT failed: %s\n", brom.lastError().c_str());
+                    return false;
+                }
+            }
+        }
+
+        qunlocking::mtk::MtkSlaSignFn slaSigner;
+        std::filesystem::path slaKeyPath;
+        if (const char *ev = std::getenv("QUNLOCKING_MTK_SLA_KEY"); ev && ev[0] != '\0') {
+            slaKeyPath = std::filesystem::u8path(ev);
+        } else if (!cfgSlaKeyPath.empty()) {
+            slaKeyPath = cfgSlaKeyPath;
+        } else {
+            slaKeyPath = findAuthAsset("QUNLOCKING_MTK_SLA_KEY", ".pem");
+            if (slaKeyPath.empty()) {
+                slaKeyPath = findAuthAsset("QUNLOCKING_MTK_SLA_KEY", ".der");
+            }
+        }
+        if (!slaKeyPath.empty()) {
+            std::string slaErr;
+            slaSigner = qunlocking::mtk::createRsaSlaSignerFromFile(slaKeyPath.u8string(), &slaErr);
+            if (!slaSigner) {
+                std::fprintf(stderr, "[MTK-NATIVE] Failed to load SLA key '%s': %s\n",
+                             slaKeyPath.u8string().c_str(), slaErr.c_str());
+                return false;
+            }
+        }
+
+        /* Resolve DA-level RSA-OAEP-SHA256 SLA signer (priority: env -> sla_config da_key -> auto-match loaders/auth/da/) */
+        qunlocking::mtk::MtkDaSlaSignFn daSlaSigner;
+        std::filesystem::path daKeyPath;
+        if (const char *ev = std::getenv("QUNLOCKING_MTK_DA_SLA_KEY"); ev && ev[0] != '\0') {
+            daKeyPath = std::filesystem::u8path(ev);
+        } else if (!cfgDaKeyPath.empty()) {
+            daKeyPath = cfgDaKeyPath;
+        }
+        if (!daKeyPath.empty()) {
+            std::string daErr;
+            daSlaSigner = qunlocking::mtk::createDaRsaOaepSignerFromFile(daKeyPath.u8string(), &daErr);
+            if (!daSlaSigner) {
+                std::fprintf(stderr, "[MTK-NATIVE] Failed to load DA SLA key '%s': %s\n",
+                             daKeyPath.u8string().c_str(), daErr.c_str());
+                return false;
+            }
+        } else {
+            std::error_code ec;
+            std::vector<std::filesystem::path> daDirs = {
+                m_bundleDir / "loaders" / "auth" / "da",
+                std::filesystem::current_path(ec) / "loaders" / "auth" / "da"
+            };
+#if defined(_WIN32)
+            wchar_t exeBuf[MAX_PATH] = {};
+            if (GetModuleFileNameW(nullptr, exeBuf, MAX_PATH) > 0) {
+                daDirs.push_back(std::filesystem::path(exeBuf).parent_path() / "loaders" / "auth" / "da");
+            }
+#endif
+            for (const auto &d : daDirs) {
+                std::string matchedKey;
+                daSlaSigner = qunlocking::mtk::matchDaSlaSignerFromDir(da2, d.u8string(), &matchedKey);
+                if (daSlaSigner) {
+                    std::printf("[MTK-NATIVE] Auto-matched DA SLA key against DA2 modulus: %s\n",
+                                matchedKey.c_str());
+                    std::fflush(stdout);
+                    break;
+                }
+            }
+        }
+
+        /* Run BROM SLA (0xE3) BEFORE SEND_DA only on DA v6 (XML) BROM devices (matches mtk_preloader.py:336) */
+        if (daEntry->isV6 && devInfo.isBrom && devInfo.targetConfig.sla && slaSigner) {
+            if (!brom.handleSlaChallenge(slaSigner)) {
+                std::printf("[MTK-NATIVE] Pre-SEND_DA BROM SLA note: %s\n", brom.lastError().c_str());
+                std::fflush(stdout);
+            }
+        }
+
+        if (devInfo.isBrom && devInfo.targetConfig.daa && authPath.empty()) {
+            std::fprintf(stderr,
+                         "[MTK-NATIVE] Warning: Target requires DAA=1 (CERT=%d) but no OEM .auth file was provided "
+                         "(set QUNLOCKING_MTK_AUTH_FILE / QUNLOCKING_MTK_CERT_FILE or place .auth/.cert in loaders/auth/).\n",
+                         devInfo.targetConfig.cert ? 1 : 0);
+        }
+
+        const qunlocking::mtk::MtkSlaSignFn effectiveSendDaSla =
+            (devInfo.isBrom && !devInfo.targetConfig.daa) ? slaSigner :
+            (devInfo.isBrom && !authPath.empty()) ? slaSigner : qunlocking::mtk::MtkSlaSignFn();
+
+        if (!brom.sendDa(daEntry->regions[1].loadAddr,
+                         daEntry->regions[1].length,
+                         daEntry->regions[1].sigLen,
+                         da1,
+                         effectiveSendDaSla) ||
+            !brom.jumpDa(daEntry->regions[1].loadAddr)) {
+            std::fprintf(stderr, "[MTK-NATIVE] BROM SEND_DA/JUMP_DA failed: %s\n", brom.lastError().c_str());
+            if (devInfo.targetConfig.daa && authPath.empty()) {
+                std::fprintf(stderr,
+                             "[MTK-NATIVE] Root cause: Target enforces DAA=1 CERT=%d SLA=%d. "
+                             "Authorized OEM flow requires matching .auth/.cert (and signed DA) — "
+                             "BROM exploit bypass is intentionally disabled in Strict Read-Only mode.\n",
+                             devInfo.targetConfig.cert ? 1 : 0,
+                             devInfo.targetConfig.sla ? 1 : 0);
+            } else if (!devInfo.isBrom && (devInfo.targetConfig.daa || devInfo.targetConfig.sla)) {
+                std::fprintf(stderr,
+                             "[MTK-NATIVE] Hint: Device is in PRELOADER mode (not BROM) with DAA=%d SLA=%d CERT=%d. "
+                             "Provide an OEM-signed DA / .auth / .cert file or enter BROM mode.\n",
+                             devInfo.targetConfig.daa ? 1 : 0,
+                             devInfo.targetConfig.sla ? 1 : 0,
+                             devInfo.targetConfig.cert ? 1 : 0);
+            }
+            return false;
+        }
+
+        static const char *const kTargetParts[] = {
+            "md_udc", "metadata", "tee1", "tee2", "vbmeta", "nvcfg", "nvdata", "protect1", "seccfg"
+        };
+
+        auto toHexStr = [](const std::vector<uint8_t> &buf) -> std::string {
+            std::string out;
+            out.reserve(buf.size() * 2U);
+            static const char kHex[] = "0123456789abcdef";
+            for (uint8_t b : buf) {
+                out.push_back(kHex[(b >> 4) & 0x0FU]);
+                out.push_back(kHex[b & 0x0FU]);
+            }
+            return out;
+        };
+        auto exportNativeHwJson = [&](const qunlocking::mtk::SMtkStorageInfo &st,
+                                      const std::vector<uint8_t> &hrid,
+                                      const std::vector<uint8_t> &randId) {
+            inspectExtractedTeeImages(m_bundleDir);
+            std::error_code ec;
+            const std::filesystem::path keysPath = m_bundleDir / "keys.json";
+            if (!std::filesystem::is_regular_file(keysPath, ec)) {
+                QJsonObject obj;
+                char hwHex[16];
+                std::snprintf(hwHex, sizeof(hwHex), "0x%04x", static_cast<unsigned>(m_hwCode));
+                obj.insert(QString("hw_code"), QJsonValue(QString::fromUtf8(hwHex)));
+                obj.insert(QString("type"), QJsonValue(static_cast<int>(m_teeType)));
+                if (!devInfo.meid.empty()) {
+                    obj.insert(QString("meid"), QJsonValue(QString::fromUtf8(toHexStr(devInfo.meid).c_str())));
+                }
+                if (!st.cid.empty()) {
+                    obj.insert(QString("cid"), QJsonValue(QString::fromUtf8(toHexStr(st.cid).c_str())));
+                }
+                if (!hrid.empty()) {
+                    obj.insert(QString("hrid"), QJsonValue(QString::fromUtf8(toHexStr(hrid).c_str())));
+                }
+                if (!randId.empty()) {
+                    obj.insert(QString("random_id"), QJsonValue(QString::fromUtf8(toHexStr(randId).c_str())));
+                }
+                QByteArray jb = QJsonDocument(obj).toJson();
+                std::ofstream ofs(keysPath, std::ios::binary | std::ios::trunc);
+                if (ofs.is_open()) {
+                    ofs.write(jb.constData(), static_cast<std::streamsize>(jb.size()));
+                }
+            }
+        };
+
+        if (daEntry->isOldLoader) {
+            /* Legacy DA Read-Only path */
+            qunlocking::mtk::CMtkLegacyDaSession legacy(*transport);
+            if (!legacy.syncAndSetupStage2(devInfo.bromVer, devInfo.blVer, devInfo.hwCode)) {
+                std::fprintf(stderr, "[MTK-NATIVE] Legacy DA stage 2 sync failed: %s\n", legacy.lastError().c_str());
+                return false;
+            }
+            legacy.checkUsbStatus();
+            std::vector<qunlocking::mtk::SMtkGptPartition> gptParts;
+            if (!legacy.readGptPartitions(gptParts, 512U, 0U)) {
+                std::fprintf(stderr, "[MTK-NATIVE] Legacy DA GPT read failed: %s\n", legacy.lastError().c_str());
+                return false;
+            }
+            for (const auto &gp : gptParts) {
+                const std::string lowName = toLowerAscii(gp.name);
+                bool wantNormal = false;
+                for (const char *tp : kTargetParts) {
+                    if (lowName == tp) { wantNormal = true; break; }
+                }
+                if (wantNormal) {
+                    legacy.readFlashToFile(gp.byteOffset, gp.byteSize,
+                                           (m_bundleDir / (lowName + ".img")).u8string(), 0U);
+                } else if (lowName == "userdata" && (dumpFullUserdata || surgicalUserdata)) {
+                    const std::string outImg = (m_bundleDir / "userdata.img").u8string();
+                    if (surgicalUserdata) {
+                        auto readFn = [&](uint64_t relOff, uint64_t len, std::vector<uint8_t> &out) {
+                            return legacy.readFlashToBuffer(gp.byteOffset + relOff, len, out, 0U);
+                        };
+                        qunlocking::mtk::dumpSurgicalUserdataFromReader(gp.byteSize, outImg, readFn);
+                    } else {
+                        legacy.readFlashToFile(gp.byteOffset, gp.byteSize, outImg, 0U);
+                    }
+                }
+            }
+            exportNativeHwJson(qunlocking::mtk::SMtkStorageInfo{}, {}, {});
+        } else if (daEntry->isV6) {
+            /* DA v6 (XMLFlash) Read-Only path (Strict Read-Only enforced) */
+            qunlocking::mtk::CMtkXmlFlashSession xmlf(*transport);
+            xmlf.waitForStart(5000);
+            if (!xmlf.setupRuntimeEnvironment()) {
+                std::fprintf(stderr, "[MTK-NATIVE] XMLFlash DA v6 setup failed: %s\n", xmlf.lastError().c_str());
+                return false;
+            }
+            xmlf.setupHwInit();
+            xmlf.setupHostInfo();
+            if (!xmlf.bootToStage2(daEntry->regions[2].loadAddr, da2ForBoot)) {
+                std::fprintf(stderr, "[MTK-NATIVE] XMLFlash DA v6 Stage 2 CMD:BOOT-TO failed: %s\n",
+                             xmlf.lastError().c_str());
+                return false;
+            }
+            xmlf.setupHwInit();
+            xmlf.canHigherUsbSpeed();
+            bool xmlSlaEnabled = false;
+            if (xmlf.checkSlaEnabled(xmlSlaEnabled) && xmlSlaEnabled) {
+                if (!xmlf.handleDaSla(daSlaSigner)) {
+                    std::fprintf(stderr, "[MTK-NATIVE] XMLFlash DA v6 SLA auth failed: %s\n", xmlf.lastError().c_str());
+                    return false;
+                }
+            }
+            qunlocking::mtk::SMtkStorageInfo storage;
+            xmlf.queryHwInfo(storage);
+            const uint32_t sectorSize = (storage.blockSize >= 512) ? storage.blockSize : 512U;
+            const std::string regionName =
+                (storage.type == qunlocking::mtk::EMtkStorageType::Ufs) ? "UFS-LU2" : "EMMC-USER";
+
+            std::vector<qunlocking::mtk::SMtkGptPartition> gptParts;
+            if (!xmlf.readGptPartitions(gptParts, sectorSize, regionName)) {
+                std::fprintf(stderr, "[MTK-NATIVE] XMLFlash GPT read failed: %s\n", xmlf.lastError().c_str());
+                return false;
+            }
+            for (const auto &gp : gptParts) {
+                const std::string lowName = toLowerAscii(gp.name);
+                bool wantNormal = false;
+                for (const char *tp : kTargetParts) {
+                    if (lowName == tp) { wantNormal = true; break; }
+                }
+                if (wantNormal) {
+                    xmlf.readFlashToFile(gp.byteOffset, gp.byteSize,
+                                         (m_bundleDir / (lowName + ".img")).u8string(), regionName);
+                } else if (lowName == "userdata" && (dumpFullUserdata || surgicalUserdata)) {
+                    const std::string outImg = (m_bundleDir / "userdata.img").u8string();
+                    if (surgicalUserdata) {
+                        auto readFn = [&](uint64_t relOff, uint64_t len, std::vector<uint8_t> &out) {
+                            return xmlf.readFlashToBuffer(gp.byteOffset + relOff, len, out, regionName);
+                        };
+                        qunlocking::mtk::dumpSurgicalUserdataFromReader(gp.byteSize, outImg, readFn);
+                    } else {
+                        xmlf.readFlashToFile(gp.byteOffset, gp.byteSize, outImg, regionName);
+                    }
+                }
+            }
+            exportNativeHwJson(storage, {}, {});
+        } else {
+            /* DA v5 (XFlash) Read-Only path */
+            qunlocking::mtk::CMtkXflashSession xflash(*transport);
+            if (!xflash.syncAndSetupStage1()) {
+                std::fprintf(stderr, "[MTK-NATIVE] XFlash Stage 1 sync failed: %s\n", xflash.lastError().c_str());
+                return false;
+            }
+            xflash.setResetKey(0x68U);
+            xflash.setBatteryOpt(0x2U);
+            xflash.setChecksumLevel(0x0U);
+
+            /* If connected via BROM stage 1, initialize external DRAM via Preloader EMI if available
+             * (priority: explicit QUNLOCKING_MTK_PRELOADER_FILE -> CID[:8] content match -> hwCode/name hints) */
+            if (xflash.getConnectionAgent() == "brom") {
+                qunlocking::mtk::SMtkStorageInfo stage1Storage;
+                xflash.queryStorageInfo(stage1Storage);
+                std::vector<uint8_t> cidNeedle;
+                if (!stage1Storage.cid.empty()) {
+                    const size_t prefixLen =
+                        (stage1Storage.type == qunlocking::mtk::EMtkStorageType::Emmc)
+                            ? (std::min)(stage1Storage.cid.size(), static_cast<size_t>(8U))
+                            : stage1Storage.cid.size();
+                    cidNeedle.assign(stage1Storage.cid.begin(),
+                                     stage1Storage.cid.begin() + static_cast<std::ptrdiff_t>(prefixLen));
+                }
+
+                std::vector<std::filesystem::path> preloaderCandidates;
+                const char *plEnv = std::getenv("QUNLOCKING_MTK_PRELOADER_FILE");
+                if (plEnv && plEnv[0] != '\0') {
+                    preloaderCandidates.push_back(std::filesystem::u8path(plEnv));
+                } else {
+                    std::error_code ec;
+                    char hwHexBuf[8];
+                    std::snprintf(hwHexBuf, sizeof(hwHexBuf), "%04x", static_cast<unsigned>(m_hwCode));
+                    const std::string hwHex(hwHexBuf);
+                    std::vector<std::string> hwHints = { hwHex };
+                    if (m_hwCode == 0x0707U) {
+                        hwHints.insert(hwHints.end(), { "merlin", "k68v1", "lancelot", "mt6768", "mt6769", "6768", "6769" });
+                    } else if (m_hwCode == 0x0766U) {
+                        hwHints.insert(hwHints.end(), { "mt6765", "mt6762", "6765", "6762" });
+                    }
+                    std::vector<std::filesystem::path> plDirs = {
+                        m_bundleDir / "loaders" / "Preloader",
+                        std::filesystem::current_path(ec) / "loaders" / "Preloader"
+                    };
+#if defined(_WIN32)
+                    wchar_t exeBuf[MAX_PATH] = {};
+                    if (GetModuleFileNameW(nullptr, exeBuf, MAX_PATH) > 0) {
+                        plDirs.push_back(std::filesystem::path(exeBuf).parent_path() / "loaders" / "Preloader");
+                    }
+#endif
+                    std::vector<std::pair<int, std::filesystem::path>> ranked;
+                    for (const auto &dir : plDirs) {
+                        if (!std::filesystem::is_directory(dir, ec)) continue;
+                        for (const auto &entry : std::filesystem::recursive_directory_iterator(dir, ec)) {
+                            if (!entry.is_regular_file(ec)) continue;
+                            const std::string lowName = toLowerAscii(entry.path().filename().u8string());
+                            int rank = 999;
+                            if (lowName.rfind(hwHex + "_", 0) == 0) {
+                                rank = 0;
+                            } else {
+                                for (size_t hi = 0; hi < hwHints.size(); ++hi) {
+                                    if (lowName.find(hwHints[hi]) != std::string::npos) {
+                                        rank = static_cast<int>(hi) + 1;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (rank < 999) {
+                                ranked.push_back({ rank, entry.path() });
+                            } else if (!cidNeedle.empty()) {
+                                /* Keep non-hinted preloaders at lower rank so CID[:8] content match can still find them */
+                                ranked.push_back({ 500, entry.path() });
+                            }
+                        }
+                    }
+                    std::sort(ranked.begin(), ranked.end(),
+                              [](const auto &a, const auto &b) { return a.first < b.first; });
+                    for (const auto &item : ranked) {
+                        preloaderCandidates.push_back(item.second);
+                    }
+                }
+
+                auto tryPreloaderList = [&](bool requireCidMatch) -> bool {
+                    for (const auto &plPath : preloaderCandidates) {
+                        std::ifstream pfs(plPath, std::ios::binary);
+                        if (!pfs.is_open()) continue;
+                        std::vector<uint8_t> plBytes((std::istreambuf_iterator<char>(pfs)),
+                                                      std::istreambuf_iterator<char>());
+                        if (requireCidMatch) {
+                            if (cidNeedle.empty() ||
+                                std::search(plBytes.begin(), plBytes.end(),
+                                            cidNeedle.begin(), cidNeedle.end()) == plBytes.end()) {
+                                continue;
+                            }
+                        }
+                        int emiVer = 0;
+                        std::vector<uint8_t> emiBytes;
+                        if (qunlocking::mtk::extractEmiFromPreloader(plBytes.data(), plBytes.size(), emiVer, emiBytes)) {
+                            if (xflash.sendEmi(emiBytes)) {
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
+                };
+                if (cidNeedle.empty() || !tryPreloaderList(true)) {
+                    (void)tryPreloaderList(false);
+                }
+            }
+
+            if (!xflash.bootToStage2(daEntry->regions[2].loadAddr, da2ForBoot)) {
+                std::fprintf(stderr, "[MTK-NATIVE] XFlash Stage 2 boot failed: %s\n", xflash.lastError().c_str());
+                return false;
+            }
+
+            uint32_t daSlaStatus = 0;
+            if (xflash.querySlaEnabledStatus(daSlaStatus) && daSlaStatus != 0) {
+                if (!xflash.handleDaSla(daSlaSigner)) {
+                    std::fprintf(stderr, "[MTK-NATIVE] XFlash DA v5 SLA auth failed: %s\n", xflash.lastError().c_str());
+                    return false;
+                }
+            }
+
+            qunlocking::mtk::SMtkStorageInfo storage;
+            xflash.queryStorageInfo(storage);
+            uint32_t wLen = 0, rLen = 0;
+            xflash.queryPacketLength(wLen, rLen);
+            qunlocking::mtk::SMtkChipId chipId;
+            xflash.queryChipId(chipId);
+            std::vector<uint8_t> randId, hrid;
+            xflash.queryRandomId(randId);
+            xflash.queryHrid(hrid);
+            const uint32_t storageType = (storage.type == qunlocking::mtk::EMtkStorageType::Ufs) ? 4U : 1U;
+            const uint32_t partType = (storage.type == qunlocking::mtk::EMtkStorageType::Ufs) ? 3U : 8U;
+            const uint32_t sectorSize = (storage.blockSize >= 512) ? storage.blockSize : 512U;
+
+            if (storage.type == qunlocking::mtk::EMtkStorageType::Emmc && storage.rpmbSize > 0) {
+                xflash.readRpmbToFile(storage.rpmbSize, (m_bundleDir / "rpmb.bin").u8string(), storageType);
+            }
+
+            std::vector<qunlocking::mtk::SMtkGptPartition> gptParts;
+            if (!xflash.readGptPartitions(gptParts, sectorSize, storageType, partType)) {
+                std::fprintf(stderr, "[MTK-NATIVE] Failed to read GPT: %s\n", xflash.lastError().c_str());
+                return false;
+            }
+
+            for (const auto &gp : gptParts) {
+                const std::string lowName = toLowerAscii(gp.name);
+                bool wantNormal = false;
+                for (const char *tp : kTargetParts) {
+                    if (lowName == tp) { wantNormal = true; break; }
+                }
+                if (wantNormal) {
+                    const std::string outImg = (m_bundleDir / (lowName + ".img")).u8string();
+                    xflash.readFlashToFile(gp.byteOffset, gp.byteSize, outImg, true, storageType, partType);
+                } else if (lowName == "userdata" && (dumpFullUserdata || surgicalUserdata)) {
+                    const std::string outImg = (m_bundleDir / "userdata.img").u8string();
+                    if (surgicalUserdata) {
+                        qunlocking::mtk::dumpSurgicalUserdataMtk(xflash, gp, outImg, nullptr, nullptr, storageType, partType);
+                    } else {
+                        xflash.readFlashToFile(gp.byteOffset, gp.byteSize, outImg, true, storageType, partType);
+                    }
+                }
+            }
+            exportNativeHwJson(storage, hrid, randId);
+        }
+
         loadBundleMetadata(m_bundleDir);
         return !m_partitions.empty();
     }
@@ -1173,7 +1673,6 @@ private:
     uint8_t                                    m_hwRootKey[16] = {};
     qunlocking::IMtkDataProvider              *m_dataProvider = nullptr;
     std::filesystem::path                      m_bundleDir;
-    std::string                                m_mtkClientCmd;
     std::string                                m_serialPort;
     QByteArray                                 m_chipConfigBlob;
     QByteArray                                 m_daBlob;
