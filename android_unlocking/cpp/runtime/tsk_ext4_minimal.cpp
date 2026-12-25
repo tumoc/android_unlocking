@@ -480,6 +480,15 @@ bool CExt4Volume::resolveExtentTree(const uint8_t *ehBytes,
     if (!readFsBlock(leafBlk, childBuf.data())) {
         return false;
     }
+    /* Guard against cyclic/corrupt extent trees: child eh_depth MUST strictly decrease */
+    if (childBuf.size() < sizeof(Ext4ExtentHeader)) {
+        return false;
+    }
+    Ext4ExtentHeader childEh{};
+    std::memcpy(&childEh, childBuf.data(), sizeof(childEh));
+    if (childEh.eh_magic != EXT4_EXTENT_MAGIC || childEh.eh_depth >= eh.eh_depth) {
+        return false;
+    }
     return resolveExtentTree(childBuf.data(), childBuf.size(), logicalBlock, outPhysicalBlock, outIsSparse);
 }
 

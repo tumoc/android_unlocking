@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <mutex>
 
 namespace edl {
 
@@ -40,24 +41,28 @@ std::string wideToUtf8Log(const std::wstring &w) {
 } // namespace
 
 struct CWin32SerialChannel::Impl {
-    HANDLE       hComm         = nullptr;      /* +0x00 */
-    COMMTIMEOUTS savedTimeouts = {};           /* +0x30..+0x43 */
-    OVERLAPPED   ovRead        = {};           /* +0x48..+0x67 (`hEvent` at +0x60) */
-    OVERLAPPED   ovWrite       = {};           /* +0x68..+0x87 (`hEvent` at +0x80) */
-    bool         opened        = false;        /* +0x88 */
+    HANDLE       hComm            = nullptr;   /* +0x00 */
+    COMMTIMEOUTS savedTimeouts    = {};        /* +0x30..+0x43 */
+    bool         hasSavedTimeouts = false;
+    OVERLAPPED   ovRead           = {};        /* +0x48..+0x67 (`hEvent` at +0x60) */
+    OVERLAPPED   ovWrite          = {};        /* +0x68..+0x87 (`hEvent` at +0x80) */
+    bool         opened           = false;     /* +0x88 */
+    std::recursive_mutex ioMutex;
 
     void cancelOverlapped(LPOVERLAPPED ov) {
         if (!hComm || !ov) return;
         DWORD transferred = 0;
         BOOL ok = GetOverlappedResult(hComm, ov, &transferred, FALSE);
         DWORD err = GetLastError();
-        if (!ok && err != ERROR_IO_PENDING) {
+        if (!ok && err == ERROR_IO_INCOMPLETE) {
             if (!CancelIoEx(hComm, ov)) {
                 DWORD cancelErr = GetLastError();
                 if (cancelErr != ERROR_NOT_FOUND) {
                     qCritical() << "'CancelIoEx' failed: " << static_cast<uint32_t>(cancelErr); // SerialPortImpl.cpp:405
                 }
             }
+            /* Wait for cancelled overlapped I/O to complete before freeing OVERLAPPED/event */
+            (void)GetOverlappedResult(hComm, ov, &transferred, TRUE);
         }
     }
 };
@@ -78,23 +83,28 @@ void *CWin32SerialChannel::nativeHandle() const noexcept {
 }
 
 bool CWin32SerialChannel::applyConfig(const SSerialConfig &cfg) {
+    if (!m_impl) {
+        return false;
+    }
+    std::lock_guard<std::recursive_mutex> lk(m_impl->ioMutex);
     m_cfg = cfg;
-    if (!m_impl || !m_impl->hComm) {
+    if (!m_impl->hComm) {
         return false;
     }
 
     COMMTIMEOUTS timeouts = {};
-    timeouts.ReadIntervalTimeout         = MAXDWORD;
-    timeouts.ReadTotalTimeoutMultiplier  = MAXDWORD;
-    timeouts.ReadTotalTimeoutConstant    = MAXDWORD;
-    timeouts.WriteTotalTimeoutMultiplier = MAXDWORD;
-
-    if (m_cfg.readTimeoutMs != 0) {
-        timeouts.ReadTotalTimeoutConstant   = m_cfg.readTimeoutMs;
-        timeouts.ReadTotalTimeoutMultiplier = MAXDWORD;
+    if (m_cfg.readTimeoutMs == 0) {
+        /* Documented Win32 non-blocking immediate-return combination */
+        timeouts.ReadIntervalTimeout        = MAXDWORD;
+        timeouts.ReadTotalTimeoutMultiplier = 0;
+        timeouts.ReadTotalTimeoutConstant   = 0;
+    } else {
         timeouts.ReadIntervalTimeout        = (m_cfg.readIntervalMs != 0) ? m_cfg.readIntervalMs : MAXDWORD;
+        timeouts.ReadTotalTimeoutMultiplier = MAXDWORD;
+        timeouts.ReadTotalTimeoutConstant   = m_cfg.readTimeoutMs;
     }
-    timeouts.WriteTotalTimeoutConstant = (m_cfg.writeTimeoutMs != 0) ? m_cfg.writeTimeoutMs : MAXDWORD;
+    timeouts.WriteTotalTimeoutMultiplier = 0;
+    timeouts.WriteTotalTimeoutConstant   = m_cfg.writeTimeoutMs;
 
     if (!SetCommTimeouts(m_impl->hComm, &timeouts)) {
         DWORD err = GetLastError();
@@ -165,10 +175,10 @@ bool CWin32SerialChannel::open(const std::wstring &portName, const SSerialConfig
     }
     m_cfg = cfg;
 
-    /* Prefix `\\.\` when port starts with `COM` and COM number > 8 (`FUN_140100200`: `8 < lVar2`) */
+    /* Prefix `\\.\` when port starts with `COM` (case-insensitive) and COM number > 8 */
     std::wstring normalizedPath = portName;
     if (normalizedPath.size() > 3 &&
-        normalizedPath.compare(0, 3, L"COM") == 0) {
+        _wcsnicmp(normalizedPath.c_str(), L"COM", 3) == 0) {
         long comNum = std::wcstol(normalizedPath.c_str() + 3, nullptr, 10);
         if (comNum > 8) {
             normalizedPath = L"\\\\.\\" + normalizedPath;
@@ -201,7 +211,7 @@ bool CWin32SerialChannel::open(const std::wstring &portName, const SSerialConfig
     }
 
     m_impl->ovWrite = {};
-    m_impl->ovWrite.hEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    m_impl->ovWrite.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!m_impl->ovWrite.hEvent) {
         DWORD err = GetLastError();
         qCritical() << "'CreateEventW' failed: " << static_cast<uint32_t>(err); // SerialPortImpl.cpp:249
@@ -222,6 +232,7 @@ bool CWin32SerialChannel::open(const std::wstring &portName, const SSerialConfig
         close();
         return false;
     }
+    m_impl->hasSavedTimeouts = true;
 
     if (!applyConfig(m_cfg)) {
         close();
@@ -241,11 +252,13 @@ bool CWin32SerialChannel::open(const std::wstring &portName, const SSerialConfig
 
 void CWin32SerialChannel::close() {
     if (!m_impl) return;
+    std::lock_guard<std::recursive_mutex> lk(m_impl->ioMutex);
     if (m_impl->hComm != nullptr) {
-        if (!SetCommTimeouts(m_impl->hComm, &m_impl->savedTimeouts)) {
+        if (m_impl->hasSavedTimeouts && !SetCommTimeouts(m_impl->hComm, &m_impl->savedTimeouts)) {
             DWORD err = GetLastError();
             qCritical() << "'SetCommTimeouts' failed: " << static_cast<uint32_t>(err); // SerialPortImpl.cpp:285
         }
+        m_impl->hasSavedTimeouts = false;
         if (m_impl->ovRead.hEvent != nullptr) {
             m_impl->cancelOverlapped(&m_impl->ovRead);
             CloseHandle(m_impl->ovRead.hEvent);
@@ -263,7 +276,11 @@ void CWin32SerialChannel::close() {
 }
 
 size_t CWin32SerialChannel::read(void *dst, size_t maxBytes) {
-    if (!m_impl || !m_impl->opened || maxBytes == 0 || !dst) {
+    if (!m_impl || maxBytes == 0 || !dst) {
+        return 0;
+    }
+    std::lock_guard<std::recursive_mutex> lk(m_impl->ioMutex);
+    if (!m_impl->opened) {
         return 0;
     }
 
@@ -277,9 +294,9 @@ size_t CWin32SerialChannel::read(void *dst, size_t maxBytes) {
         return 0;
     }
 
-    size_t toRead = maxBytes;
+    size_t toRead = std::min<size_t>(maxBytes, static_cast<size_t>(0xFFFFFFFFU));
     if (m_cfg.readTimeoutMs == 0) {
-        toRead = std::min<size_t>(maxBytes, static_cast<size_t>(comStat.cbInQue));
+        toRead = std::min<size_t>(toRead, static_cast<size_t>(comStat.cbInQue));
         if (toRead == 0) {
             return 0;
         }
@@ -308,36 +325,30 @@ size_t CWin32SerialChannel::read(void *dst, size_t maxBytes) {
 }
 
 size_t CWin32SerialChannel::write(const void *src, size_t numBytes) {
-    if (!m_impl || !m_impl->opened || !src || numBytes == 0) {
+    if (!m_impl || !src || numBytes == 0) {
+        return 0;
+    }
+    std::lock_guard<std::recursive_mutex> lk(m_impl->ioMutex);
+    if (!m_impl->opened) {
         return 0;
     }
 
+    const size_t clampedBytes = std::min<size_t>(numBytes, static_cast<size_t>(0xFFFFFFFFU));
     ResetEvent(m_impl->ovWrite.hEvent);
     DWORD bytesWritten = 0;
-    BOOL ok = WriteFile(m_impl->hComm, src, static_cast<DWORD>(numBytes), &bytesWritten, &m_impl->ovWrite);
+    BOOL ok = WriteFile(m_impl->hComm, src, static_cast<DWORD>(clampedBytes), &bytesWritten, &m_impl->ovWrite);
     DWORD err = GetLastError();
-
-    if (m_cfg.writeTimeoutMs == 0) {
-        DWORD status = ok ? 0 : err;
-        if (status == ERROR_INVALID_USER_BUFFER || status == ERROR_NOT_ENOUGH_MEMORY ||
-            status == ERROR_OPERATION_ABORTED) {
-            return 0;
-        }
-        if (status == ERROR_SUCCESS || status == ERROR_IO_PENDING) {
-            return numBytes;
-        }
-        qCritical() << "'WriteFile' failed: " << static_cast<uint32_t>(err); // SerialPortImpl.cpp:388
-        return 0;
-    }
 
     if (!ok && err != ERROR_SUCCESS && err != ERROR_IO_PENDING) {
         qCritical() << "'WriteFile' failed: " << static_cast<uint32_t>(err); // SerialPortImpl.cpp:359
         return 0;
     }
 
+    /* Always wait for overlapped write completion so caller buffers and `ovWrite`
+     * cannot be freed/reused while kernel I/O is still in-flight. */
     if (GetOverlappedResult(m_impl->hComm, &m_impl->ovWrite, &bytesWritten, TRUE)) {
         DWORD ovErr = GetLastError();
-        if (ovErr != ERROR_OPERATION_ABORTED && static_cast<size_t>(bytesWritten) != numBytes) {
+        if (ovErr != ERROR_OPERATION_ABORTED && static_cast<size_t>(bytesWritten) != clampedBytes) {
             qWarning() << "write timeout. err: " << static_cast<uint32_t>(ovErr); // SerialPortImpl.cpp:375
         }
         return static_cast<size_t>(bytesWritten);
@@ -349,7 +360,11 @@ size_t CWin32SerialChannel::write(const void *src, size_t numBytes) {
 }
 
 void CWin32SerialChannel::flushAndPurge() {
-    if (!m_impl || !m_impl->opened) {
+    if (!m_impl) {
+        return;
+    }
+    std::lock_guard<std::recursive_mutex> lk(m_impl->ioMutex);
+    if (!m_impl->opened) {
         return;
     }
     uint32_t savedReadTimeout = m_cfg.readTimeoutMs;

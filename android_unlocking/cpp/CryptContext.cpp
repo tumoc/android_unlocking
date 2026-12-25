@@ -35,6 +35,7 @@
 
 #include "qunlocking/CryptContext.h"
 
+#include <intrin.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -200,10 +201,9 @@ void freeAndResetMsvcString(MsvcStdString *s)
  * Trả về giá trị CŨ (Ghidra so sánh old == 1). Precedent PhysicalCracker.cpp:241. */
 int atomicDecAndTestOld(void *ctrl, int offset)
 {
-    int *slot = reinterpret_cast<int *>(reinterpret_cast<char *>(ctrl) + offset);
-    const int oldValue = *slot;
-    *slot = oldValue - 1;
-    return oldValue;
+    volatile long *slot = reinterpret_cast<volatile long *>(
+        reinterpret_cast<char *>(ctrl) + offset);
+    return static_cast<int>(_InterlockedDecrement(slot) + 1);
 }
 
 } // namespace
@@ -2337,8 +2337,13 @@ undefined8 unwrapAndSelectUfsSlot(longlong param_1, undefined8 *param_2,
             if (0xf < (ulonglong)param_2[3]) {
                 param_2 = reinterpret_cast<undefined8 *>(*param_2);
             }
-            /* Ghidra 1452: idx = byte cuối param_2 (*local_48 − 1). */
-            _Var10 = (__uint64)*(char *)((longlong)param_2 + (*local_48 - 1));
+            if (*local_48 == 0) {
+                goto lab_140493f47;
+            }
+            /* Ghidra 1452: idx = byte cuối param_2 (*local_48 − 1), unsigned. */
+            _Var10 = static_cast<__uint64>(
+                *reinterpret_cast<const uint8_t *>(
+                    reinterpret_cast<const char *>(param_2) + (*local_48 - 1)));
             /* Ghidra 1453: table.size ≤ idx*0x40 ⇒ "Invalid key index: ". */
             if (uVar7 <= _Var10 * 0x40) {
                 /* Ghidra 1454-1463: logger pair — FUN_1400e1f80() +

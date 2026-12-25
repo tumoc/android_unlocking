@@ -269,7 +269,10 @@ bool CTskPhysicalImage::parseSuperDynamicPartitions(const SVolumePartition &supe
     }
 
     const uint64_t tablesBase = hdrOffset + hdr.header_size;
-    if (tablesBase + hdr.tables_size > superPart.imageView->size()) {
+    if (hdr.tables_size > (64U * 1024U * 1024U) ||
+        tablesBase < hdrOffset ||
+        tablesBase + hdr.tables_size < tablesBase ||
+        tablesBase + hdr.tables_size > superPart.imageView->size()) {
         return false;
     }
 
@@ -314,6 +317,9 @@ bool CTskPhysicalImage::parseSuperDynamicPartitions(const SVolumePartition &supe
         std::vector<SDmLinearExtent> dmExtents;
         uint64_t logicalCursor = 0;
         for (uint32_t e = 0; e < lp.num_extents; ++e) {
+            if (e > UINT32_MAX - lp.first_extent_index) {
+                break;
+            }
             const uint32_t extIdx = lp.first_extent_index + e;
             if (extIdx >= hdr.extents.num_entries) {
                 break;
@@ -325,7 +331,13 @@ bool CTskPhysicalImage::parseSuperDynamicPartitions(const SVolumePartition &supe
             }
             LpMetadataExtentDisk ext{};
             std::memcpy(&ext, tables.data() + eOff, sizeof(ext));
+            if (ext.num_sectors > (UINT64_MAX / 512ULL) || ext.target_data > (UINT64_MAX / 512ULL)) {
+                break;
+            }
             const uint64_t spanBytes = ext.num_sectors * 512ULL;
+            if (UINT64_MAX - logicalCursor < spanBytes) {
+                break;
+            }
             if (ext.target_type == 0U && spanBytes > 0) {
                 SDmLinearExtent dm;
                 dm.logicalOffset = logicalCursor;
@@ -388,6 +400,10 @@ bool CTskPhysicalImage::loadPartitions()
             probeCryptoFooter(part.imageView, 0ULL, part);
             if (!part.hasCryptoFooter && part.byteLength > 0x4000ULL) {
                 probeCryptoFooter(part.imageView, part.byteLength - 0x4000ULL, part);
+            }
+
+            if (fs_str::toLower(part.name) == QString::fromLatin1("userdata") && m_keyring) {
+                m_keyring->setPartitionStartLba(part.byteOffset / 512ULL);
             }
 
             if (fs_str::toLower(part.name) == QString::fromLatin1("super")) {

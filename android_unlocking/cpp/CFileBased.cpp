@@ -1354,7 +1354,7 @@ MsvcStdString *decryptProfileKey(void **param1, MsvcStdString *out,
         memset(&suffix1, 0, sizeof(MsvcStdString));
         {
             char digits[8];
-            char *end = digits + 1;              /* Ghidra: local_5c + 1 */
+            char *end = digits + sizeof(digits);
             char *p = end;
             uint32_t v = 0x67;                   /* Ghidra 6558 */
             do {
@@ -1422,7 +1422,7 @@ MsvcStdString *decryptProfileKey(void **param1, MsvcStdString *out,
         memset(&suffix2, 0, sizeof(MsvcStdString));
         {
             char digits[8];
-            char *end = digits + 1;
+            char *end = digits + sizeof(digits);
             char *p = end;
             uint32_t v = 1000;                           /* Ghidra 6645 */
             uint32_t q;
@@ -3700,6 +3700,11 @@ uint64_t parseSyntheticPasswordBlobFile(void **param1,
 
         const uint8_t *begin = reinterpret_cast<const uint8_t *>(msvcStrData(&raw));
         const uint8_t *end = begin + raw.size;
+        if (raw.size < 0x1e) {
+            if (raw.capacity > 0xF)
+                thunk_FUN_140e3676c(raw.u.heap_ptr);
+            return 0;
+        }
         size_t payloadLen = static_cast<size_t>(raw.size - 0x1e);
 
         MsvcStdVectorBytes cursor = {};
@@ -4055,7 +4060,8 @@ uint64_t parseSyntheticPasswordPwdFile(void **param1,
 
             MsvcStdString *str48Dst =
                 reinterpret_cast<MsvcStdString *>(outScryptAndHandle + 3);
-            if (readCountedBytes(&cursor, str48Dst,
+            if (saltOrFieldLen >= 0 &&
+                readCountedBytes(&cursor, str48Dst,
                                  static_cast<size_t>(saltOrFieldLen))) {
                 headerValid = true;
                 if (cursor.begin + 4 > cursor.end) {
@@ -4817,7 +4823,7 @@ uint64_t unwrapSpblobOuterLayer(void **param1,
     ksEntry.str.capacity = 0xF;
     buildKeystoreEntry(param1, reinterpret_cast<long long *>(&ksEntry),
                        static_cast<uint64_t>(spData->spHandle),
-                       reinterpret_cast<uint *>(outIv));
+                       userIdPtr);
 
     long long *attrTree = static_cast<long long *>(FUN_140e361a4(0x58));
     attrTree[0] = reinterpret_cast<long long>(attrTree);

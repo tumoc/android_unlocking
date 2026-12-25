@@ -339,14 +339,15 @@ bool CFscryptInodeCipher::decryptFilename(const void *cipherIn,
             return false;
         }
     } else {
-        if (m_derivedKey.size() < 32U) {
+        const std::vector<uint8_t> &fnKey = !m_filenameKey.empty() ? m_filenameKey : m_derivedKey;
+        if (fnKey.size() < 32U) {
             return false;
         }
         uint8_t iv[16]{};
         std::memcpy(iv, m_ivSeed, 16);
         const size_t written = qunlocking_cng::aesCbcCtsCrypt(
             false,
-            m_derivedKey.data(),
+            fnKey.data(),
             32U,
             iv,
             static_cast<const uint8_t *>(cipherIn),
@@ -580,11 +581,19 @@ std::shared_ptr<CFscryptInodeCipher> CFscryptKeyring::createCipherFromXattr(
 
         if (matched != nullptr) {
             std::vector<uint8_t> derived64;
+            std::vector<uint8_t> fnDerived64;
             bool keyOk = false;
             if ((ctx1.flags & 0x10U) != 0 && matched->rawKey.size() >= 64) {
                 derived64.assign(
                     reinterpret_cast<const uint8_t *>(matched->rawKey.constData()),
                     reinterpret_cast<const uint8_t *>(matched->rawKey.constData()) + 64U);
+                /* MediaTek inline-crypto uses raw 64B master key for 512B LBA XTS content,
+                 * while filenames still require standard v1 AES-128-ECB nonce derivation. */
+                (void)fscryptDeriveKeyV1(
+                    reinterpret_cast<const uint8_t *>(matched->rawKey.constData()),
+                    static_cast<size_t>(matched->rawKey.size()),
+                    ctx1.nonce,
+                    fnDerived64);
                 keyOk = true;
             } else {
                 keyOk = fscryptDeriveKeyV1(
@@ -606,6 +615,9 @@ std::shared_ptr<CFscryptInodeCipher> CFscryptKeyring::createCipherFromXattr(
                     derived64,
                     zeroIv);
                 cipher->setPartitionStartLba(m_partitionStartLba);
+                if (!fnDerived64.empty()) {
+                    cipher->setFilenameKey(fnDerived64);
+                }
                 return cipher;
             }
         }
@@ -628,6 +640,7 @@ std::shared_ptr<CFscryptInodeCipher> CFscryptKeyring::createCipherFromXattr(
         if (matched != nullptr) {
             uint8_t ivSeed[16]{};
             std::vector<uint8_t> derivedKey(64U, 0);
+            std::vector<uint8_t> fnDerivedKey;
             bool ok = false;
 
             if ((ctx2.flags & 0x04U) != 0 && m_volumeUuid.size() == 16) {
@@ -644,6 +657,21 @@ std::shared_ptr<CFscryptInodeCipher> CFscryptKeyring::createCipherFromXattr(
                     sizeof(modeAndUuid),
                     derivedKey.data(),
                     derivedKey.size());
+                /* Derive separate filename key using filenames_encryption_mode */
+                if (ok && ctx2.filenames_encryption_mode != ctx2.contents_encryption_mode) {
+                    modeAndUuid[0] = ctx2.filenames_encryption_mode;
+                    fnDerivedKey.assign(32U, 0);
+                    if (!fscryptHkdfSha512(
+                            reinterpret_cast<const uint8_t *>(matched->rawKey.constData()),
+                            static_cast<size_t>(matched->rawKey.size()),
+                            3U /* HKDF_CONTEXT_IV_INO_LBLK_64_KEY */,
+                            modeAndUuid,
+                            sizeof(modeAndUuid),
+                            fnDerivedKey.data(),
+                            fnDerivedKey.size())) {
+                        fnDerivedKey.clear();
+                    }
+                }
                 std::memcpy(ivSeed + 4, &inodeNum, sizeof(inodeNum));
             } else {
                 ok = fscryptHkdfSha512(
@@ -660,13 +688,17 @@ std::shared_ptr<CFscryptInodeCipher> CFscryptKeyring::createCipherFromXattr(
                 if (m_totalModes == 0) {
                     m_totalModes = 4; /* 2 v2 modes * 2 sector sizes in FUN_140492900 */
                 }
-                return std::make_shared<CFscryptInodeCipher>(
+                auto cipher = std::make_shared<CFscryptInodeCipher>(
                     2U,
                     ctx2.contents_encryption_mode,
                     ctx2.filenames_encryption_mode,
                     ctx2.flags,
                     derivedKey,
                     ivSeed);
+                if (!fnDerivedKey.empty()) {
+                    cipher->setFilenameKey(fnDerivedKey);
+                }
+                return cipher;
             }
         }
     }
@@ -1132,7 +1164,8 @@ bool CRamdiskFilesystem::extractBootRamdiskSlice(std::vector<uint8_t> &outCpioBy
             pageSize = 2048U;
         }
         const uint64_t ramdiskOff = bootBase + alignUp(2112ULL, pageSize);
-        if (vendorRamdiskSize == 0 || ramdiskOff + vendorRamdiskSize > totalAvail) {
+        if (vendorRamdiskSize == 0 || vendorRamdiskSize > (256U * 1024U * 1024U) ||
+            ramdiskOff + vendorRamdiskSize > totalAvail) {
             return false;
         }
         outCpioBytes.resize(vendorRamdiskSize, 0);
@@ -1188,7 +1221,7 @@ bool CRamdiskFilesystem::parseCpioNewc(const uint8_t *data, size_t len)
         const uint32_t mtime    = parseHex8(data + pos + 46, ok);
         const uint32_t filesize = parseHex8(data + pos + 54, ok);
         const uint32_t namesize = parseHex8(data + pos + 94, ok);
-        if (!ok || namesize == 0) {
+        if (!ok || namesize == 0 || namesize > 65536U || filesize > (256U * 1024U * 1024U)) {
             break;
         }
 

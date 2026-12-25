@@ -2337,10 +2337,10 @@ void *c_FUN_14030de90(void *vecRaw, void * /*where*/, const void *valRaw) {
     for (size_t i = 0; i < oldSize; ++i) {
         newArr[i] = v->begin[i];
     }
+    qunlocking_abi::msvcStrCopyConstruct(&newArr[oldSize], static_cast<const MsvcStdString *>(valRaw));
     if (v->begin) {
         qunlocking_abi::msvcFreeBytes(v->begin, oldCap * sizeof(MsvcStdString));
     }
-    qunlocking_abi::msvcStrCopyConstruct(&newArr[oldSize], static_cast<const MsvcStdString *>(valRaw));
     v->begin = newArr;
     v->end   = newArr + oldSize + 1;
     v->cap   = newArr + newCap;

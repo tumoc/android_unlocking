@@ -78,31 +78,46 @@ void scryptBlockMix(const uint32_t *B, uint32_t *Y, size_t r) noexcept {
     }
 }
 
-void scryptRoMix(uint8_t *B, uint64_t N, size_t r) noexcept {
+bool scryptRoMix(uint8_t *B, uint64_t N, size_t r) noexcept {
+    if (r == 0 || r > (SIZE_MAX / 128U) || N < 2 || (N & (N - 1)) != 0) {
+        return false;
+    }
     const size_t wordsPerBlock = 32 * r;
     const size_t bytesPerBlock = 128 * r;
-    std::vector<uint32_t> X(wordsPerBlock);
-    std::vector<uint32_t> Y(wordsPerBlock);
-    std::vector<uint32_t> V(static_cast<size_t>(N) * wordsPerBlock);
+    if (N > (SIZE_MAX / bytesPerBlock)) {
+        return false;
+    }
+    const uint64_t vBytes = N * static_cast<uint64_t>(bytesPerBlock);
+    if (vBytes > (512ULL * 1024ULL * 1024ULL)) {
+        return false;
+    }
+    try {
+        std::vector<uint32_t> X(wordsPerBlock);
+        std::vector<uint32_t> Y(wordsPerBlock);
+        std::vector<uint32_t> V(static_cast<size_t>(N) * wordsPerBlock);
 
-    memcpy(X.data(), B, bytesPerBlock);
-    for (uint64_t i = 0; i < N; ++i) {
-        memcpy(&V[static_cast<size_t>(i) * wordsPerBlock], X.data(), bytesPerBlock);
-        scryptBlockMix(X.data(), Y.data(), r);
-        X.swap(Y);
-    }
-    for (uint64_t i = 0; i < N; ++i) {
-        uint64_t jLow  = X[(2 * r - 1) * 16];
-        uint64_t jHigh = X[(2 * r - 1) * 16 + 1];
-        uint64_t j = ((jHigh << 32) | jLow) & (N - 1);
-        const uint32_t *Vj = &V[static_cast<size_t>(j) * wordsPerBlock];
-        for (size_t k = 0; k < wordsPerBlock; ++k) {
-            X[k] ^= Vj[k];
+        memcpy(X.data(), B, bytesPerBlock);
+        for (uint64_t i = 0; i < N; ++i) {
+            memcpy(&V[static_cast<size_t>(i) * wordsPerBlock], X.data(), bytesPerBlock);
+            scryptBlockMix(X.data(), Y.data(), r);
+            X.swap(Y);
         }
-        scryptBlockMix(X.data(), Y.data(), r);
-        X.swap(Y);
+        for (uint64_t i = 0; i < N; ++i) {
+            uint64_t jLow  = X[(2 * r - 1) * 16];
+            uint64_t jHigh = X[(2 * r - 1) * 16 + 1];
+            uint64_t j = ((jHigh << 32) | jLow) & (N - 1);
+            const uint32_t *Vj = &V[static_cast<size_t>(j) * wordsPerBlock];
+            for (size_t k = 0; k < wordsPerBlock; ++k) {
+                X[k] ^= Vj[k];
+            }
+            scryptBlockMix(X.data(), Y.data(), r);
+            X.swap(Y);
+        }
+        memcpy(B, X.data(), bytesPerBlock);
+        return true;
+    } catch (...) {
+        return false;
     }
-    memcpy(B, X.data(), bytesPerBlock);
 }
 
 void gf128MulAlpha(uint8_t tweak[16]) noexcept {
@@ -165,12 +180,15 @@ bool computeHash(HashAlg alg,
     if (!algName) {
         return false;
     }
+    if (!data && dataLen > 0) {
+        return false;
+    }
     BCRYPT_ALG_HANDLE hAlg = nullptr;
     if (BCryptOpenAlgorithmProvider(&hAlg, algName, nullptr, 0) < 0) {
         return false;
     }
     uint8_t dummy = 0;
-    const PUCHAR pIn = data ? static_cast<PUCHAR>(const_cast<void *>(data)) : &dummy;
+    const PUCHAR pIn = (data && dataLen > 0) ? static_cast<PUCHAR>(const_cast<void *>(data)) : &dummy;
     NTSTATUS st = BCryptHash(hAlg, nullptr, 0,
                              pIn, static_cast<ULONG>(dataLen),
                              outDigest, static_cast<ULONG>(dlen));
@@ -254,16 +272,28 @@ bool computeScrypt(const void *pass, size_t passLen,
     if (!outKey || outKeyLen == 0 || N < 2 || (N & (N - 1)) != 0 || r == 0 || p == 0) {
         return false;
     }
-    const size_t blockSize = static_cast<size_t>(128 * r);
-    const size_t totalLen = blockSize * static_cast<size_t>(p);
-    std::vector<uint8_t> B(totalLen, 0);
-    if (!computePbkdf2(kHashSha256, pass, passLen, salt, saltLen, 1, B.data(), totalLen)) {
+    if (r > (SIZE_MAX / 128U) || p > (SIZE_MAX / (128U * static_cast<size_t>(r)))) {
         return false;
     }
-    for (size_t i = 0; i < static_cast<size_t>(p); ++i) {
-        scryptRoMix(B.data() + i * blockSize, N, static_cast<size_t>(r));
+    const size_t blockSize = static_cast<size_t>(128 * r);
+    const size_t totalLen = blockSize * static_cast<size_t>(p);
+    if (totalLen > (512U * 1024U * 1024U)) {
+        return false;
     }
-    return computePbkdf2(kHashSha256, pass, passLen, B.data(), totalLen, 1, outKey, outKeyLen);
+    try {
+        std::vector<uint8_t> B(totalLen, 0);
+        if (!computePbkdf2(kHashSha256, pass, passLen, salt, saltLen, 1, B.data(), totalLen)) {
+            return false;
+        }
+        for (size_t i = 0; i < static_cast<size_t>(p); ++i) {
+            if (!scryptRoMix(B.data() + i * blockSize, N, static_cast<size_t>(r))) {
+                return false;
+            }
+        }
+        return computePbkdf2(kHashSha256, pass, passLen, B.data(), totalLen, 1, outKey, outKeyLen);
+    } catch (...) {
+        return false;
+    }
 }
 
 bool aesEcbCrypt(bool encrypt,
@@ -853,21 +883,21 @@ int EVP_MD_size(const void *md) {
 }
 
 unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
-    static unsigned char s_buf[20];
+    thread_local unsigned char s_buf[20];
     unsigned char *out = md ? md : s_buf;
     qunlocking_cng::computeHash(qunlocking_cng::kHashSha1, d, n, out, 20);
     return out;
 }
 
 unsigned char *SHA256(const unsigned char *d, size_t n, unsigned char *md) {
-    static unsigned char s_buf[32];
+    thread_local unsigned char s_buf[32];
     unsigned char *out = md ? md : s_buf;
     qunlocking_cng::computeHash(qunlocking_cng::kHashSha256, d, n, out, 32);
     return out;
 }
 
 unsigned char *SHA512(const unsigned char *d, size_t n, unsigned char *md) {
-    static unsigned char s_buf[64];
+    thread_local unsigned char s_buf[64];
     unsigned char *out = md ? md : s_buf;
     qunlocking_cng::computeHash(qunlocking_cng::kHashSha512, d, n, out, 64);
     return out;
@@ -878,7 +908,7 @@ unsigned char *HMAC(const void *evp_md,
                     const void *key, int key_len,
                     const unsigned char *d, size_t n,
                     unsigned char *md, unsigned int *md_len) {
-    static unsigned char s_buf[64];
+    thread_local unsigned char s_buf[64];
     const auto *m = evp_md ? static_cast<const FakeEvpMd *>(evp_md) : &kMdSha256;
     unsigned char *out = md ? md : s_buf;
     size_t macLen = 0;
@@ -1001,7 +1031,7 @@ int EVP_CIPHER_CTX_ctrl(void *ctx, int type, int arg, void *ptr) {
         c->tagLen = static_cast<size_t>(arg);
         return 1;
     }
-    return 1;
+    return 0;
 }
 
 int EVP_DecryptInit_ex(void *ctx, const void *cipher, void * /*impl*/,
@@ -1010,9 +1040,9 @@ int EVP_DecryptInit_ex(void *ctx, const void *cipher, void * /*impl*/,
     if (!c) return 0;
     if (cipher) {
         c->cipher = static_cast<const FakeEvpCipher *>(cipher);
-        if (c->ivLen == 0) {
-            c->ivLen = c->cipher->defaultIvLen;
-        }
+        c->ivLen = c->cipher->defaultIvLen;
+        c->tagLen = 0;
+        memset(c->tag, 0, sizeof(c->tag));
         c->aad.clear();
         c->ct.clear();
         c->pendingOut = nullptr;
@@ -1150,6 +1180,15 @@ int EVP_PKEY_derive(void *ctx, unsigned char *key, size_t *keylen) {
     auto *c = static_cast<FakeScryptPkeyCtx *>(ctx);
     if (!c || !keylen) return 0;
     if (!key) return 1;
+    if (c->maxmem > 0 && c->N > 0 && c->r > 0) {
+        if (c->r > (UINT64_MAX / 128ULL) || c->N > (UINT64_MAX / (128ULL * c->r))) {
+            return 0;
+        }
+        const uint64_t estMem = 128ULL * c->r * c->N;
+        if (estMem > c->maxmem) {
+            return 0;
+        }
+    }
     return qunlocking_cng::computeScrypt(c->pass.data(), c->pass.size(),
                                          c->salt.data(), c->salt.size(),
                                          c->N, c->r, c->p,

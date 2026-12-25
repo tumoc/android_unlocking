@@ -384,12 +384,10 @@ IFsEntry *CPhysicalImageSource::resolvePathToEntry(const QString &path,
             if (relStd == mp[0] || (hasTrailingSlash && relStd.rfind(mp[0], 0) == 0)) {
                 SVolumePartition *cand = findPartition(QString::fromLatin1(mp[1]));
                 if (cand != nullptr && cand->filesystem != nullptr) {
-                    if (fs_str::toLower(cand->name) != QString::fromLatin1("single partition")) {
-                        targetPart = cand->name;
-                        relStd = relStd.substr(prefLen);
-                        relPath = fs_str::fromUtf8Std(relStd);
-                        break;
-                    }
+                    targetPart = cand->name;
+                    relStd = relStd.substr(prefLen);
+                    relPath = fs_str::fromUtf8Std(relStd);
+                    break;
                 }
             }
         }

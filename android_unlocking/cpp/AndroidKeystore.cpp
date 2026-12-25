@@ -24,6 +24,7 @@
 
 #include "qunlocking/AndroidKeystore.h"
 
+#include <intrin.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2557,7 +2558,7 @@ bool loadKeystoreEntryFromChrFiles(int64_t self, const KeystoreCompositeKey *key
             if (blobData.size >= 0x28U) {
                 uint8_t hdr[0x28];
                 memcpy(hdr, msvcStrData(&blobData), 0x28);
-                FUN_140e33af0(hdr + 0x24, &blobData);
+                FUN_140e33af0(hdr + 0x24, hdr + 0x28);
 
                 uint8_t blobType = hdr[1];
                 uint32_t hdrFlags = *reinterpret_cast<const uint32_t *>(hdr);
@@ -2757,8 +2758,8 @@ inline void retainSharedCtrl(void *ctrl)
 {
     if (ctrl != nullptr) {
         /* QAtomicInt _Uses (LOCK ++*(int*)(ctrl+0x08)) */
-        int *uses = reinterpret_cast<int *>(static_cast<char *>(ctrl) + 0x08);
-        ++(*uses);
+        volatile long *uses = reinterpret_cast<volatile long *>(static_cast<char *>(ctrl) + 0x08);
+        _InterlockedIncrement(uses);
     }
 }
 
@@ -2767,16 +2768,14 @@ inline void releaseSharedCtrl(void *ctrl)
     if (ctrl == nullptr)
         return;
     /* QAtomicInt _Uses (LOCK *(int*)(ctrl+0x08)--) */
-    int *uses = reinterpret_cast<int *>(static_cast<char *>(ctrl) + 0x08);
-    int oldUses = *uses;
-    *uses = oldUses - 1;
+    volatile long *uses = reinterpret_cast<volatile long *>(static_cast<char *>(ctrl) + 0x08);
+    long oldUses = _InterlockedDecrement(uses) + 1;
     if (oldUses == 1) {
         void (**vft)(void *) = *reinterpret_cast<void (***)(void *)>(ctrl);
         vft[0](ctrl);
         /* QAtomicInt _Weak (LOCK *(int*)(ctrl+0x0C)--) */
-        int *weaks = reinterpret_cast<int *>(static_cast<char *>(ctrl) + 0x0C);
-        int oldWeaks = *weaks;
-        *weaks = oldWeaks - 1;
+        volatile long *weaks = reinterpret_cast<volatile long *>(static_cast<char *>(ctrl) + 0x0C);
+        long oldWeaks = _InterlockedDecrement(weaks) + 1;
         if (oldWeaks == 1)
             vft[1](ctrl);
     }
@@ -2786,8 +2785,8 @@ inline void releaseSharedCtrl(void *ctrl)
 inline void retainIntrusiveAt10(void *obj)
 {
     if (obj != nullptr) {
-        int *rc = reinterpret_cast<int *>(static_cast<char *>(obj) + 0x10);
-        ++(*rc);
+        volatile long *rc = reinterpret_cast<volatile long *>(static_cast<char *>(obj) + 0x10);
+        _InterlockedIncrement(rc);
     }
 }
 
@@ -2795,9 +2794,8 @@ inline void releaseIntrusiveAt10(void *obj)
 {
     if (obj == nullptr)
         return;
-    int *rc = reinterpret_cast<int *>(static_cast<char *>(obj) + 0x10);
-    int oldRc = *rc;
-    *rc = oldRc - 1;
+    volatile long *rc = reinterpret_cast<volatile long *>(static_cast<char *>(obj) + 0x10);
+    long oldRc = _InterlockedDecrement(rc) + 1;
     if (oldRc == 1) {
         void (**vft)(void *, int) = *reinterpret_cast<void (***)(void *, int)>(obj);
         vft[3](obj, 1); /* vft +0x18 */

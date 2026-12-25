@@ -717,6 +717,9 @@ bool CKeystoreDbLoader::initialize() {
         }
         ofs.write(sqliteBytes.data(), static_cast<std::streamsize>(sqliteBytes.size()));
         if (!ofs.good()) {
+            ofs.close();
+            std::error_code rmEc;
+            std::filesystem::remove(m_tempSqliteFile, rmEc);
             return false;
         }
     }

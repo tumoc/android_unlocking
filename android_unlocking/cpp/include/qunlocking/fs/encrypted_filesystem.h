@@ -172,6 +172,7 @@ public:
                              uint64_t physicalBlockIndex = 0) const;
 
     void setPartitionStartLba(uint64_t lba) { m_partitionStartLba = lba; }
+    void setFilenameKey(const std::vector<uint8_t> &key) { m_filenameKey = key; }
 
     /* Decrypt an encrypted directory entry filename or symlink target via AES-256-CBC-CTS
      * (delegates to qunlocking::decryptFilenameCts FUN_140493770 when m_legacyCtx != nullptr,
@@ -189,6 +190,7 @@ private:
     uint8_t                               m_filenameMode = 4;
     uint8_t                               m_flags = 2;
     std::vector<uint8_t>                  m_derivedKey;
+    std::vector<uint8_t>                  m_filenameKey;
     uint8_t                               m_ivSeed[16]{};
     uint64_t                              m_partitionStartLba = 0;
 };

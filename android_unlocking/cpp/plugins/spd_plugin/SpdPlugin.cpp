@@ -26,24 +26,43 @@
 
 namespace {
 
+bool isDryRunSpd() {
+    const char *env = std::getenv("QUNLOCKING_DRY_RUN");
+    return (env && env[0] == '1');
+}
+
+bool isSafePartitionTokenSpd(const std::string &tok) {
+    if (tok.empty() || tok.size() > 64) return false;
+    for (char c : tok) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9') || c == '_' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 QByteArray hmacSha256Spd(const uint8_t *key, size_t keyLen,
                          const uint8_t *msg, size_t msgLen) {
     BCRYPT_ALG_HANDLE hAlg = nullptr;
     BCRYPT_HASH_HANDLE hHash = nullptr;
     uint8_t digest[32] = {};
+    bool ok = false;
     if (BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr,
                                     BCRYPT_ALG_HANDLE_HMAC_FLAG) == 0) {
         if (BCryptCreateHash(hAlg, &hHash, nullptr, 0,
                              const_cast<PUCHAR>(key), static_cast<ULONG>(keyLen), 0) == 0) {
+            NTSTATUS st = 0;
             if (msgLen > 0 && msg) {
-                BCryptHashData(hHash, const_cast<PUCHAR>(msg), static_cast<ULONG>(msgLen), 0);
+                st = BCryptHashData(hHash, const_cast<PUCHAR>(msg), static_cast<ULONG>(msgLen), 0);
             }
-            BCryptFinishHash(hHash, digest, sizeof(digest), 0);
+            if (st == 0 && BCryptFinishHash(hHash, digest, sizeof(digest), 0) == 0) {
+                ok = true;
+            }
             BCryptDestroyHash(hHash);
         }
         BCryptCloseAlgorithmProvider(hAlg, 0);
     }
-    return QByteArray(reinterpret_cast<const char *>(digest), sizeof(digest));
+    return ok ? QByteArray(reinterpret_cast<const char *>(digest), sizeof(digest)) : QByteArray();
 }
 
 class CSpdStandalonePlugin final : public qunlocking::ISpreadtrumDevicePlugin {
@@ -97,6 +116,14 @@ public:
             return true;
         }
 
+        if (comPortNumber > 9999) {
+            return false;
+        }
+        if (isDryRunSpd()) {
+            m_connected = true;
+            return true;
+        }
+
         /* Direct Win32 `COM<N>` HDLC `0x7E` check-baud probe */
         std::string devPath = "\\\\.\\COM" + std::to_string(comPortNumber);
         HANDLE hSerial = CreateFileA(devPath.c_str(),
@@ -141,6 +168,7 @@ public:
         if (!m_connected || !onChunk) return false;
 
         if (m_useBundleDir) {
+            if (!isSafePartitionTokenSpd(partitionName)) return false;
             std::filesystem::path p = m_bundleDir / (partitionName + ".img");
             std::ifstream ifs(p, std::ios::binary);
             if (!ifs.is_open()) return false;
@@ -188,7 +216,9 @@ private:
         for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
             if (!entry.is_regular_file(ec)) continue;
             if (entry.path().extension() == ".img") {
-                uint64_t sz = static_cast<uint64_t>(std::filesystem::file_size(entry.path(), ec));
+                std::error_code szEc;
+                uint64_t sz = static_cast<uint64_t>(std::filesystem::file_size(entry.path(), szEc));
+                if (szEc) sz = 0;
                 m_partitions.push_back({entry.path().stem().u8string(), sz});
             }
         }

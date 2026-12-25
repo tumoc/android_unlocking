@@ -1584,7 +1584,6 @@ int testSuite15Fbe4TierCrossTu() {
     userMount.addFbeRawMasterKey(QByteArray(qunlocking_abi::msvcStrData(&ce0Out), 64));
     userMount.initAndroidDecrypt();
     QByteArray decPhoto;
-    TEST_ASSERT(bridge.readFileBytes("/userdata_ext4/" + targetPhotoName, nullptr) == false || true, "noop");
     TEST_ASSERT(userMount.readFile(QString::fromUtf8(("/" + targetPhotoName).c_str()), decPhoto),
                 "Mounted Ext4 userdata must decrypt photo after CE0 key installation");
     TEST_ASSERT(static_cast<size_t>(decPhoto.size()) == targetPhotoBody.size() &&
@@ -1933,6 +1932,16 @@ int testSuite17MultiDeviceF2fsAndTee() {
                     "Read-Only Guard must block metacharacters in partition name");
         TEST_ASSERT(verifyRo("python mtk.py", "r", "metadata", "\\\\.\\PhysicalDrive0") == 0,
                     "Read-Only Guard must block writing output to raw physical device paths");
+        TEST_ASSERT(verifyRo("python mtk.py", "r", "metadata", "\\\\?\\PhysicalDrive0") == 0,
+                    "Read-Only Guard must block \\\\?\\ raw device output paths");
+        TEST_ASSERT(verifyRo("python mtk.py ^w", "r", "metadata", "F:\\out\\meta.img") == 0,
+                    "Read-Only Guard must block cmd.exe caret/escape metacharacters");
+        TEST_ASSERT(verifyRo("python mtk.py %EVIL%", "r", "metadata", "F:\\out\\meta.img") == 0,
+                    "Read-Only Guard must block cmd.exe percent env expansion");
+        TEST_ASSERT(verifyRo("python mtk.py seccfg", "r", "metadata", "F:\\out\\meta.img") == 0,
+                    "Read-Only Guard must block seccfg/wo/da/python -c verbs in base command");
+        TEST_ASSERT(verifyRo("python -c \"import os\"", "r", "metadata", "F:\\out\\meta.img") == 0,
+                    "Read-Only Guard must block python -c execution in base command");
         FreeLibrary(hMtkDll);
 #endif
     }

@@ -19,6 +19,7 @@
  */
 
 #include "qunlocking/AndroidDecrypt.h"
+#include <intrin.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -173,10 +174,9 @@ namespace {
  * *(int*)(ctrl+offset). Trả về giá trị CŨ. */
 int atomicDecAndTestOld(void *ctrl, int offset)
 {
-    int *slot = reinterpret_cast<int *>(reinterpret_cast<char *>(ctrl) + offset);
-    const int oldValue = *slot;
-    *slot = oldValue - 1;
-    return oldValue;
+    volatile long *slot = reinterpret_cast<volatile long *>(
+        reinterpret_cast<char *>(ctrl) + offset);
+    return static_cast<int>(_InterlockedDecrement(slot) + 1);
 }
 
 /* ext: MSVC interlocked increment — Ghidra: LOCK(); ++*(int*)(ctrl+0x08);
@@ -184,8 +184,9 @@ int atomicDecAndTestOld(void *ctrl, int offset)
  * eb1a0). Cùng helper với PhysicalCracker.cpp. */
 void atomicIncUses(void *ctrl)
 {
-    int *uses = reinterpret_cast<int *>(reinterpret_cast<char *>(ctrl) + 0x08);
-    *uses = *uses + 1;
+    volatile long *uses = reinterpret_cast<volatile long *>(
+        reinterpret_cast<char *>(ctrl) + 0x08);
+    _InterlockedIncrement(uses);
 }
 
 /* Ghidra (mẫu lặp FUN_1403e9280..e9b80, FUN_140448050, FUN_1403ea2b0..):
@@ -393,8 +394,8 @@ void FUN_1403e89b0(MsvcStdVectorBytes *vec, const void *srcItems, uint64_t n)
     }
     else {
         newCap = (capacity >> 1) + capacity;     /* 1.5× capacity */
-        if (newSize <= newCap)
-            newCap = newSize;                    /* Ghidra: uVar10 = uVar1 nếu <= */
+        if (newCap < newSize)
+            newCap = newSize;
     }
     if (kMax < newCap) {
         FUN_1400eab20();                         /* ext: _Xlength_error */

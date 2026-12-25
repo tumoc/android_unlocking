@@ -4462,14 +4462,19 @@ bool FUN_140484540(part2_detail::InMemorySqliteDb *self, const MsvcStdString *sq
     const char *pzTail  = nullptr;
     if (sqlite3_prepare_v2(self->dbBox->db, sqlPtr, sqlLen, &stmt, &pzTail) == 0) {
         int colCount = sqlite3_column_count(stmt);
+        if (colCount <= 0) {
+            sqlite3_finalize(stmt);
+            destroyCallback();
+            return false;
+        }
         if (colCount > 0) {
             int stepRc = sqlite3_step(stmt);
             while (true) {
-                /* SQLITE_ROW == 100 */
+                /* SQLITE_ROW == 100, SQLITE_DONE == 101 */
                 if (stepRc != 100) {
                     sqlite3_finalize(stmt);
                     destroyCallback();
-                    return true;
+                    return (stepRc == 101);
                 }
 
                 part2_detail::SqlRowMap rowMap{};
@@ -4487,6 +4492,7 @@ bool FUN_140484540(part2_detail::InMemorySqliteDb *self, const MsvcStdString *sq
                     FUN_140484d70(&colVal, stmt, col);
 
                     const char *colName = sqlite3_column_name(stmt, col);
+                    if (!colName) colName = "";
                     MsvcStdString colNameStr{};
                     memset(&colNameStr, 0, sizeof(colNameStr));
                     FUN_1400ff800(&colNameStr, colName, strlen(colName));
@@ -4585,7 +4591,9 @@ part2_detail::InMemorySqliteDb *FUN_140484a00(part2_detail::InMemorySqliteDb *ou
     }
 
     const uint64_t dbSize = rawDbBytes->size;
-    auto *sqliteBuf = static_cast<uint8_t *>(sqlite3_malloc(static_cast<int>(dbSize & 0xffffffffULL)));
+    auto *sqliteBuf = (dbBox != nullptr && dbSize <= 0x7fffffffULL)
+        ? static_cast<uint8_t *>(sqlite3_malloc(static_cast<int>(dbSize)))
+        : nullptr;
     if (sqliteBuf == nullptr) {
         part2_detail::retainRefCount(srcCtrl);
         void *copyPair[2] = {srcPair[0], srcPair[1]};
@@ -4619,7 +4627,7 @@ part2_detail::InMemorySqliteDb *FUN_140484a00(part2_detail::InMemorySqliteDb *ou
             FUN_140436dd0(reinterpret_cast<int64_t>(sourceSharedPtr));
             return outDb;
         }
-        sqlite3_free(sqliteBuf);
+        /* SQLITE_DESERIALIZE_FREEONCLOSE takes ownership of sqliteBuf even on error */
         part2_detail::retainRefCount(srcCtrl);
         void *copyPair[2] = {srcPair[0], srcPair[1]};
         part2_detail::SqliteHandleBox *nullBox = nullptr;
@@ -5174,6 +5182,13 @@ part2_detail::CryptoExpectedString *FUN_1404858f0(part2_detail::CryptoExpectedSt
     }
 
     if (cipherMode == 0) {
+        /* EVP_CTRL_GCM_SET_IVLEN == 0x09 */
+        if (EVP_CIPHER_CTX_ctrl(ctx, 0x09, static_cast<int>(iv->size), nullptr) != 1) {
+            makeErrLiteral("EVP_CIPHER_CTX_ctrl(IVLEN)", 0x1a);
+            part2_detail::freeStrHeap(&plainBuf);
+            EVP_CIPHER_CTX_free(ctx);
+            return outRes;
+        }
         /* EVP_CTRL_GCM_SET_TAG == 0x11, 16-byte tag located at end of ciphertext */
         uint8_t gcmTag[16];
         memcpy(gcmTag, ctBytes + payloadLen, 16);
@@ -6118,6 +6133,10 @@ bool FUN_140488be0(QDataStream *stream, MsvcStdString *outStr)
         return false;
     }
 
+    if (byteLen > 64U * 1024U * 1024U) {
+        return false;
+    }
+
     outStr->size = 0;
     part2_detail::strData(outStr)[0] = '\0';
 
@@ -6143,7 +6162,7 @@ bool FUN_140488be0(QDataStream *stream, MsvcStdString *outStr)
     }
     int readCount = part2_detail::QDataStreamStandIn::readRawData(
         stream, part2_detail::strData(outStr), static_cast<int>(outStr->size));
-    return readCount != -1;
+    return readCount == static_cast<int>(byteLen);
 }
 
 /* [VA: 0x140488d10 | MOBILeditForensic.exe.c:756212 | FUN_140488d10]
@@ -6250,16 +6269,16 @@ MsvcStdString *FUN_140489000(void *self, MsvcStdString *outKeyMaterial,
             }
         }
         if (diff == 0) {
+            if (blobSpan->size < 8) {
+                /* WARNING: Subroutine does not return */
+                FUN_1404571c0();
+            }
             if (hdr[7] > 1U) {
                 /* QMessageLogger — AndroidDecryptTrustyKeymaster.cpp:49 (0x31), QtMsgType 2 */
                 qWarning() << "Trusty keymaster_key_blob has invalid keyMint value";
                 part2_detail::initEmptyStr(outKeyMaterial);
                 FUN_140487cf0(&blob);
                 return outKeyMaterial;
-            }
-            if (blobSpan->size < 8) {
-                /* WARNING: Subroutine does not return */
-                FUN_1404571c0();
             }
             blobSpan->data = hdr + 8;
             blobSpan->size = blobSpan->size - 8;

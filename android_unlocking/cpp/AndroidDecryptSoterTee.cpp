@@ -181,15 +181,17 @@ struct SoterRsaParams {
  *   +0x70 OUT hmac material (min(0x20, size-0x19) B tại handle+0x19),
  *   +0x90 dword flags = 0. */
 struct SoterGkHmacParams {
-    const uint8_t *data;             /* +0x00 — password_handle_t */
-    uint64_t       size;             /* +0x08 */
-    MsvcStdString  derivedKey;       /* +0x10 OUT */
-    char           pad18[0x18];      /* +0x18..+0x2F UNKNOWN */
-    char           header19[0x19];   /* +0x30 — 0x19 byte đầu (Ghidra 131) */
-    char           pad49[0x27];      /* +0x49..+0x6F UNKNOWN */
-    char           hmacMaterial[0x20];/* +0x70 OUT */
-    uint32_t       flags;            /* +0x90 — = 0 khi thành công (Ghidra 146) */
+    const uint8_t *data;              /* +0x00 — password_handle_t */
+    uint64_t       size;              /* +0x08 */
+    MsvcStdString  derivedKey;        /* +0x10..+0x2F OUT (0x20 B) */
+    char           header19[0x19];    /* +0x30..+0x48 — 0x19 byte đầu */
+    char           pad49[0x27];       /* +0x49..+0x6F */
+    char           hmacMaterial[0x20];/* +0x70..+0x8F OUT */
+    uint32_t       flags;             /* +0x90 — = 0 khi thành công */
 };
+static_assert(offsetof(SoterGkHmacParams, header19) == 0x30, "SoterGkHmacParams::header19 offset");
+static_assert(offsetof(SoterGkHmacParams, hmacMaterial) == 0x70, "SoterGkHmacParams::hmacMaterial offset");
+static_assert(offsetof(SoterGkHmacParams, flags) == 0x90, "SoterGkHmacParams::flags offset");
 
 /* ---- ext khai báo cần struct cục bộ (đặt sau struct) ---- */
 
@@ -259,8 +261,8 @@ bool FUN_140457770(const SoterBlobView *blobConst)
             (p[0] == 'p' && p[1] == 'K' && p[2] == 'M' && p[3] == 'b' &&
              p[4] == 'l' && p[5] == 'o' && p[6] == 'b');
         if (magicOk) {
-            if (p[7] > 1) return false;
             if (view->size < 8) return false;
+            if (p[7] > 1) return false;
             view->data += 8;
             view->size -= 8;
         }
@@ -394,10 +396,8 @@ MsvcStdString *CAndroidDecryptSoterTee::decryptKeymasterBlob(
             FUN_1403d2fd0(out, written, '\0');         /* Ghidra 76: resize */
         }
         else {                                         /* Ghidra 78 */
-            /* Ghidra 79-82: new(0x20), 0x11 byte đầu = 0 — buffer d3 rỗng. */
-            MsvcStdString emptyIv;
-            emptyIv.u.heap_ptr = nullptr;
-            emptyIv.size = 0;
+            /* Ghidra 79-82: zero-initialized 16+ byte empty IV buffer. */
+            MsvcStdString emptyIv = {};
             initEmptyMsvcString(out);                 /* Ghidra 88-92 */
             FUN_1403d2fd0(out, blob->size + 0x10, '\0'); /* Ghidra 93: reserve */
             char *outBuf = stringData(out);            /* Ghidra 94-97 */
@@ -529,18 +529,16 @@ bool CAndroidDecryptSoterTee::getAesKeyMaterial(SoterAesParams *params)
                     for (int si = 0; si < 2 && !hit; ++si) {
                         const uint64_t curSize = sizes[si];
                         const uint64_t len = decrypted.size; /* Ghidra 232/244 */
-                        if (len == curSize) {             /* Ghidra 236 */
+                        if (len < curSize) {
                             continue;
                         }
-                        uint64_t off = 0;                /* Ghidra 235 */
-                        do {                             /* Ghidra 237-245 */
+                        for (uint64_t off = 0; off + curSize <= len; ++off) {
                             if (FUN_14045db10(&ctx, off, curSize) != 0) {
                                 m_aesKeyOffset = off;     /* Ghidra 240 */
                                 hit = true;
                                 break;                   /* Ghidra 241 */
                             }
-                            ++off;                       /* Ghidra 243 */
-                        } while (off < len - curSize);   /* Ghidra 245 */
+                        }
                     }
                     if (hit) {
                         found = true;                    /* Ghidra 264: LAB_14045e20a */
@@ -715,6 +713,11 @@ bool CAndroidDecryptSoterTee::getRsaKeyMaterial(SoterRsaParams *params)
                                 QString expNum =
                                     QString::number(static_cast<uint>(expWord), 16);
                                 QByteArray expUtf8 = expNum.toUtf8();          /* Ghidra 487 */
+                                if ((expUtf8.size() & 1) != 0) {
+                                    QByteArray padded("0", 1);
+                                    padded.append(expUtf8);
+                                    expUtf8 = padded;
+                                }
                                 QByteArray expHex = QByteArray::fromHex(expUtf8); /* Ghidra 488 */
                                 MsvcStdString expStr;
                                 QByteArray_toStdString(&expHex, &expStr);      /* Ghidra 489 */
@@ -850,11 +853,10 @@ QByteArray *CAndroidDecryptSoterTee::hashHuk(QByteArray *out,
     /* Ghidra 684: ~QByteArray(local_30 = acc) — RAII thay thế. */
     QByteArray acc2(mid);                            /* Ghidra 685: copy → local_30 */
     acc2.append(*tee06);                             /* Ghidra 686 */
-    /* Ghidra 687: QByteArray(local_res8, pQVar1) — copy vào slot out. */
-    *outSlot = acc2;
-    /* Ghidra 688: ~QByteArray(local_30 = acc2) — RAII thay thế. */
     /* QCryptographicHash::Sha256 == 4 (verified from PE assembly `41 b8 04 00 00 00`) */
-    QCryptographicHash::hash(outSlot, outSlot, 4);
+    QByteArray digestOut;
+    QCryptographicHash::hash(&digestOut, &acc2, 4);
+    *outSlot = digestOut;
     /* Ghidra 690-692: ~QByteArray(local_res8/local_res20/local_28) —
      * RAII thay thế. */
     return outSlot;                                  /* Ghidra 693 */
@@ -863,11 +865,14 @@ QByteArray *CAndroidDecryptSoterTee::hashHuk(QByteArray *out,
 /* C-linkage vftable bridges so `AndroidDecrypt.cpp` can wire `CAndroidDecryptSoterTee::vftable`
  * cleanly across translation units without duplicate class declarations. */
 namespace {
-void *soterTeeDtorThunk(::CAndroidDecryptTee *self, uint32_t /*flags*/) {
+void *soterTeeDtorThunk(::CAndroidDecryptTee *self, uint32_t flags) {
     if (!self) return nullptr;
     auto *s = reinterpret_cast<MsvcStdString *>(reinterpret_cast<char *>(self) + 0x30);
     freeMsvcStringHeapBlock(s);
     initEmptyMsvcString(s);
+    if ((flags & 1U) != 0U) {
+        thunk_FUN_140e3676c(self);
+    }
     return self;
 }
 bool soterTeeInitThunk(::CAndroidDecryptTee *self) {

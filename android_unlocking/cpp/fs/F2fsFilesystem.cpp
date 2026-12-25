@@ -354,21 +354,27 @@ bool CF2fsVolumeEngine::readAndSelectCheckpoint()
     std::vector<uint8_t> bitmapPool;
     const uint32_t payloadBlks = m_sb.cp_payload;
     if (payloadBlks > 0 && payloadBlks < m_blocksPerSeg) {
-        bitmapPool.resize(static_cast<size_t>(payloadBlks) * F2FS_BLKSIZE +
-                          sizeof(m_ckpt.sit_nat_version_bitmap), 0);
-        for (uint32_t p = 0; p < payloadBlks; ++p) {
-            readBlock(packStart + 1ULL + p, bitmapPool.data() + static_cast<size_t>(p) * F2FS_BLKSIZE, true);
-        }
-        std::memcpy(bitmapPool.data() + static_cast<size_t>(payloadBlks) * F2FS_BLKSIZE,
+        /* Linux F2FS layout: inline sit_nat_version_bitmap FIRST, followed by cp_payload blocks */
+        bitmapPool.resize(sizeof(m_ckpt.sit_nat_version_bitmap) +
+                          static_cast<size_t>(payloadBlks) * F2FS_BLKSIZE, 0);
+        std::memcpy(bitmapPool.data(),
                     m_ckpt.sit_nat_version_bitmap,
                     sizeof(m_ckpt.sit_nat_version_bitmap));
+        for (uint32_t p = 0; p < payloadBlks; ++p) {
+            if (!readBlock(packStart + 1ULL + p,
+                           bitmapPool.data() + sizeof(m_ckpt.sit_nat_version_bitmap) +
+                               static_cast<size_t>(p) * F2FS_BLKSIZE,
+                           true)) {
+                return false;
+            }
+        }
     } else {
         bitmapPool.assign(m_ckpt.sit_nat_version_bitmap,
                           m_ckpt.sit_nat_version_bitmap + sizeof(m_ckpt.sit_nat_version_bitmap));
     }
 
     size_t sitOff = 0;
-    if ((m_ckpt.ckpt_flags & CP_LARGE_NAT_BITMAP_FLAG) != 0 && payloadBlks == 0) {
+    if ((m_ckpt.ckpt_flags & CP_LARGE_NAT_BITMAP_FLAG) != 0) {
         /* CP_LARGE_NAT_BITMAP_FLAG places 4B CRC at sit_nat_version_bitmap[0..3], followed by NAT then SIT */
         sitOff = 4U;
         const size_t natSz = std::min<size_t>(m_ckpt.nat_ver_bitmap_bytesize,
@@ -575,40 +581,65 @@ bool CF2fsVolumeEngine::readXattrAttribute(const F2fsInode &inode,
                                            std::vector<uint8_t> &outValue) const
 {
     outValue.clear();
-    std::vector<uint8_t> blob;
-    if (!readRawXattrBlob(inode, blob)) {
-        return false;
-    }
-
     const size_t targetNameLen = (attrName != nullptr) ? std::strlen(attrName) : 0U;
-    size_t pos = sizeof(F2fsXattrHeader); /* +24 */
 
-    while (pos + sizeof(F2fsXattrEntry) <= blob.size()) {
-        F2fsXattrEntry ent{};
-        std::memcpy(&ent, blob.data() + pos, sizeof(ent));
-        if (ent.e_name_index == 0 && ent.e_name_len == 0 && ent.e_value_size == 0) {
-            break;
+    auto scanXattrRegion = [&](const uint8_t *region, size_t regionLen) -> bool {
+        if (!region || regionLen < sizeof(F2fsXattrHeader)) {
+            return false;
         }
-        const size_t nameOff = pos + sizeof(F2fsXattrEntry);
-        const size_t valOff = nameOff + ent.e_name_len;
-        if (valOff + ent.e_value_size > blob.size()) {
-            break;
+        F2fsXattrHeader hdr{};
+        std::memcpy(&hdr, region, sizeof(hdr));
+        if (hdr.h_magic != F2FS_XATTR_MAGIC) {
+            return false;
         }
+        size_t pos = sizeof(F2fsXattrHeader); /* +24 */
+        while (pos + sizeof(F2fsXattrEntry) <= regionLen) {
+            F2fsXattrEntry ent{};
+            std::memcpy(&ent, region + pos, sizeof(ent));
+            if (ent.e_name_index == 0 && ent.e_name_len == 0 && ent.e_value_size == 0) {
+                break;
+            }
+            const size_t nameOff = pos + sizeof(F2fsXattrEntry);
+            const size_t valOff = nameOff + ent.e_name_len;
+            if (valOff + ent.e_value_size > regionLen) {
+                break;
+            }
+            if (ent.e_name_index == nameIndex &&
+                ent.e_name_len == targetNameLen &&
+                (targetNameLen == 0 ||
+                 std::memcmp(region + nameOff, attrName, targetNameLen) == 0)) {
+                outValue.assign(region + valOff, region + valOff + ent.e_value_size);
+                return true;
+            }
+            const size_t rawEntrySize = sizeof(F2fsXattrEntry) + ent.e_name_len + ent.e_value_size;
+            const size_t alignedSize = (rawEntrySize + 3U) & ~size_t(3U);
+            if (alignedSize == 0) {
+                break;
+            }
+            pos += alignedSize;
+        }
+        return false;
+    };
 
-        if (ent.e_name_index == nameIndex &&
-            ent.e_name_len == targetNameLen &&
-            (targetNameLen == 0 ||
-             std::memcmp(blob.data() + nameOff, attrName, targetNameLen) == 0)) {
-            outValue.assign(blob.data() + valOff, blob.data() + valOff + ent.e_value_size);
+    /* 1. Scan inline xattr region independently so its zero-sentinel never hides external xattrs */
+    const size_t inlSize = inlineXattrBytes(inode);
+    if (inlSize >= sizeof(F2fsXattrHeader) && inlSize <= sizeof(inode.i_addr)) {
+        const uint8_t *inlPtr = reinterpret_cast<const uint8_t *>(inode.i_addr) +
+                                (sizeof(inode.i_addr) - inlSize);
+        if (scanXattrRegion(inlPtr, inlSize)) {
             return true;
         }
+    }
 
-        const size_t rawEntrySize = sizeof(F2fsXattrEntry) + ent.e_name_len + ent.e_value_size;
-        const size_t alignedSize = (rawEntrySize + 3U) & ~size_t(3U);
-        if (alignedSize == 0) {
-            break;
+    /* 2. Scan external xattr node block (`i_xattr_nid`) independently */
+    if (inode.i_xattr_nid != 0) {
+        uint8_t xattrNode[F2FS_BLKSIZE]{};
+        if (readNodeByNid(inode.i_xattr_nid, xattrNode)) {
+            constexpr size_t kXattrNodePayload = F2FS_BLKSIZE - sizeof(F2fsNodeFooter); /* 4072 B */
+            if (scanXattrRegion(xattrNode, kXattrNodePayload)) {
+                return true;
+            }
         }
-        pos += alignedSize;
     }
     return false;
 }

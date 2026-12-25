@@ -20,6 +20,26 @@
 
 namespace {
 
+bool isDryRunExn() {
+    const char *env = std::getenv("QUNLOCKING_DRY_RUN");
+    return (env && env[0] == '1');
+}
+
+bool isStrictComPortExn(const std::string &port) {
+    if (port.size() < 4 || port.size() > 8) return false;
+    if ((port[0] != 'C' && port[0] != 'c') ||
+        (port[1] != 'O' && port[1] != 'o') ||
+        (port[2] != 'M' && port[2] != 'm')) {
+        return false;
+    }
+    unsigned long num = 0;
+    for (size_t i = 3; i < port.size(); ++i) {
+        if (port[i] < '0' || port[i] > '9') return false;
+        num = num * 10UL + static_cast<unsigned long>(port[i] - '0');
+    }
+    return num >= 1UL && num <= 9999UL;
+}
+
 std::string qstrToStdExn(const QString &s) {
     QByteArray b = s.toUtf8();
     return b.isEmpty() ? std::string() : std::string(b.constData(), static_cast<size_t>(b.size()));
@@ -37,6 +57,15 @@ public:
 
         const char *envMock = std::getenv("QUNLOCKING_EXN_MOCK");
         if (port == "COM0" || (envMock && envMock[0] == '1')) {
+            m_connected = true;
+            m_mockMode = true;
+            return true;
+        }
+
+        if (!isStrictComPortExn(port)) {
+            return false;
+        }
+        if (isDryRunExn()) {
             m_connected = true;
             m_mockMode = true;
             return true;
@@ -86,6 +115,9 @@ public:
         const QByteArray &payload,
         const std::map<std::string, QByteArray> &ramdiskAndObexFiles) override {
         if (!m_connected) {
+            return false;
+        }
+        if (!m_mockMode && isDryRunExn()) {
             return false;
         }
         if (payload.isEmpty() && ramdiskAndObexFiles.empty()) {

@@ -1092,6 +1092,7 @@ int cmdAcquireDevice(int argc, char **argv) {
 
     int maxWaitSec = std::atoi(waitSecOpt.c_str());
     if (maxWaitSec <= 0) maxWaitSec = 120;
+    if (maxWaitSec > 86400) maxWaitSec = 86400;
     const uint32_t connectTimeoutMs = static_cast<uint32_t>(maxWaitSec) * 1000U;
 
     /* Check if a target USB device is ALREADY attached right now before waiting */
@@ -1292,6 +1293,11 @@ int cmdAcquireDevice(int argc, char **argv) {
     }
 
     if (soc == "spd" || soc == "unisoc") {
+        if (dryRun) {
+            std::printf("[READ-ONLY DRY-RUN] Would execute Spreadtrum/Unisoc read-only acquisition on %s -> %s\n",
+                        port.c_str(), outDir.c_str());
+            return 0;
+        }
         qunlocking::CSpreadtrumSource spd(pkgDb, nullptr);
         int comNum = 0;
         if (port.size() > 3 && (port.rfind("COM", 0) == 0 || port.rfind("com", 0) == 0)) {
@@ -1349,6 +1355,11 @@ int cmdAcquireDevice(int argc, char **argv) {
     }
 
     if (soc == "exn" || soc == "exynos") {
+        if (dryRun) {
+            std::printf("[READ-ONLY DRY-RUN] Would verify Exynos Odin session on %s -> %s\n",
+                        port.c_str(), outDir.c_str());
+            return 0;
+        }
         qunlocking::CExynosSource exn(pkgDb, nullptr);
         int comNum = 0;
         if (port.size() > 3 && (port.rfind("COM", 0) == 0 || port.rfind("com", 0) == 0)) {
@@ -1365,8 +1376,18 @@ int cmdAcquireDevice(int argc, char **argv) {
     }
 
     if (soc == "edl") {
+        if (dryRun) {
+            std::printf("[READ-ONLY DRY-RUN] Would execute Qualcomm EDL 9008 read-only dump on %s -> %s\n",
+                        port.c_str(), outDir.c_str());
+            return 0;
+        }
         qunlocking::CEdlSource edl(pkgDb);
-        uint16_t portIdx = static_cast<uint16_t>(std::strtoul(port.c_str(), nullptr, 0));
+        uint16_t portIdx = 0;
+        if (port.size() > 3 && (port.rfind("COM", 0) == 0 || port.rfind("com", 0) == 0)) {
+            portIdx = static_cast<uint16_t>(std::strtoul(port.c_str() + 3, nullptr, 10));
+        } else {
+            portIdx = static_cast<uint16_t>(std::strtoul(port.c_str(), nullptr, 0));
+        }
         if (!edl.connectAndLoadProgrammer(portIdx)) {
             std::fprintf(stderr, "Error: EDL connect failed (%s)\n",
                          qstrToStd(edl.lastError()).c_str());
